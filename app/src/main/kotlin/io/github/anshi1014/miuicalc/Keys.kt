@@ -1,0 +1,52 @@
+package io.github.anshi1014.miuicalc
+
+enum class Kind { NUM, FN, OP, AC, EQ }
+/** 键帽：画成算式、折线图标，或者跟着状态变的文字 */
+class Key(val id: String, val kind: Kind, val face: List<Node>, val shift: String? = null, val zh: String, val en: String, val scale: Float = 1f, val icon: List<FloatArray>? = null, val legend: String? = null)
+
+object Keys {
+    val all = LinkedHashMap<String, Key>()
+    private val arrow = mapOf("up" to floatArrayOf(6f, 15f, 12f, 9f, 18f, 15f), "down" to floatArrayOf(6f, 9f, 12f, 15f, 18f, 9f), "left" to floatArrayOf(15f, 6f, 9f, 12f, 15f, 18f), "right" to floatArrayOf(9f, 6f, 15f, 12f, 9f, 18f))
+    private fun fr(a: String = "x", b: String = "y") = Node(T.FRAC, "", listOf(listOf(ch(a)), listOf(ch(b))))
+    private fun up(s: String) = Node(T.POW, "", listOf(listOf(ch(s))))
+    private fun rt(i: String? = null) = if (i == null) Node(T.SQRT, "", listOf(listOf(ch("x")))) else Node(T.ROOT, "", listOf(listOf(ch(i)), listOf(ch("x"))))
+    private fun k(id: String, kind: Kind, face: List<Node>, zh: String, en: String, shift: String? = null, scale: Float = 1f, legend: String? = null, icon: List<FloatArray>? = null) { all[id] = Key(id, kind, face, shift, zh, en, scale, icon, legend) }
+
+    init {
+        val F = Kind.FN
+        k("shift", F, listOf(ch("SHIFT")), "第二功能", "Second function"); k("deg", F, listOf(ch("DEG")), "角度或弧度", "Degrees or radians"); k("ans", F, listOf(ch("Ans")), "上次结果", "Last answer", "e")
+        for ((id, zh, en) in listOf(Triple("up", "光标上移", "Move up"), Triple("down", "光标下移", "Move down"), Triple("left", "光标左移", "Move left"), Triple("right", "光标右移", "Move right"))) k(id, F, emptyList(), zh, en, icon = listOf(arrow[id]!!))
+        for (f in listOf("sin", "cos", "tan")) { k(f, F, listOf(ch(f)), f, f, "a$f"); k("a$f", F, listOf(ch(f), up("−1")), "反 $f", "inverse $f", legend = "$f⁻¹") }
+        k("ln", F, listOf(ch("ln")), "ln", "ln", "expe"); k("log", F, listOf(ch("log")), "log", "log", "exp10")
+        k("expe", F, listOf(ch("e"), up("x")), "e 的次方", "e to the power", legend = "eˣ"); k("exp10", F, listOf(ch("10"), up("x")), "10 的次方", "10 to the power", legend = "10ˣ")
+        k("pow", F, listOf(ch("x"), up("y")), "任意次方", "Power"); k("root", F, listOf(rt("n")), "n 次方根", "nth root"); k("inv", F, listOf(ch("x"), up("−1")), "倒数", "Reciprocal"); k("fact", F, chars("x!"), "阶乘", "Factorial")
+        k("abs", F, listOf(Node(T.ABS, "", listOf(listOf(ch("x"))))), "绝对值", "Absolute value", "logb"); k("logb", F, listOf(ch("logₐb")), "任意底对数", "Log with any base", legend = "logₐb")
+        k("lp", F, listOf(ch("(")), "左括号", "Open bracket"); k("rp", F, listOf(ch(")")), "右括号", "Close bracket"); k("pi", F, listOf(ch("π")), "π", "pi"); k("e", F, listOf(ch("e")), "e", "e")
+        k("exp", F, listOf(ch("×10"), up("x")), "科学记数", "Times ten to the power", "pi")
+        k("frac", F, listOf(fr()), "分数", "Fraction", "mixed", .82f); k("mixed", F, listOf(ch("a"), fr()), "带分数", "Mixed fraction", scale = .82f, legend = "a b/c")
+        k("sq", F, listOf(ch("x"), up("2")), "平方", "Square", "cube"); k("cube", F, listOf(ch("x"), up("3")), "立方", "Cube", legend = "x³"); k("sqrt", F, listOf(rt()), "平方根", "Square root", "cbrt"); k("cbrt", F, listOf(rt("3")), "立方根", "Cube root", legend = "³√")
+        k("ac", Kind.AC, listOf(ch("AC")), "全部清除", "Clear all"); k("del", Kind.AC, emptyList(), "删除", "Delete", icon = listOf(floatArrayOf(9f, 5.5f, 20.5f, 5.5f, 20.5f, 18.5f, 9f, 18.5f, 3.5f, 12f, 9f, 5.5f), floatArrayOf(12f, 9.6f, 17f, 14.4f), floatArrayOf(17f, 9.6f, 12f, 14.4f)))
+        k("pct", Kind.OP, listOf(ch("%")), "百分号", "Percent"); k("div", Kind.OP, listOf(ch("÷")), "除", "Divide", "ncr"); k("mul", Kind.OP, listOf(ch("×")), "乘", "Multiply", "npr"); k("sub", Kind.OP, listOf(ch("−")), "减", "Minus", "mminus"); k("add", Kind.OP, listOf(ch("+")), "加", "Plus", "mplus"); k("eq", Kind.EQ, listOf(ch("=")), "等于", "Equals")
+        k("ncr", F, chars("nCr"), "组合", "Combinations", legend = "nCr"); k("npr", F, chars("nPr"), "排列", "Permutations", legend = "nPr"); k("mplus", F, chars("M+"), "加到 M", "Add to M", "mminus", legend = "M+"); k("mminus", F, chars("M−"), "从 M 减去", "Subtract from M", legend = "M−"); k("mr", F, listOf(ch("M")), "取出 M", "Recall M")
+        k("sd", Kind.NUM, listOf(fr(), ch("⇄"), ch("0.5")), "分数和小数互换", "Switch fraction and decimal", "mixsd", .62f); k("mixsd", Kind.NUM, listOf(ch("="), ch("a"), fr()), "显示带分数", "Show as mixed fraction", scale = .8f, legend = "a b/c")
+        k("dot", Kind.NUM, listOf(ch(".")), "小数点", "Decimal point"); for (d in 0..9) k("$d", Kind.NUM, listOf(ch("$d")), "$d", "$d")
+    }
+    val core = (0..9).map { "$it" }.toSet() + setOf("dot", "eq", "ac", "del", "add", "sub", "mul", "div")
+    val flow = "shift deg ans up down sin cos tan ln log pow root inv fact abs lp rp pi e exp frac sq sqrt left right ac del pct div 7 8 9 mul 4 5 6 sub 1 2 3 add sd 0 dot eq".split(" ")
+    val casio = "shift deg left up down right frac sqrt sq pow log ln abs inv root sin cos tan fact lp rp pct sd mplus 7 8 9 del ac 4 5 6 mul div 1 2 3 add sub 0 dot exp ans eq".split(" ")
+    fun valid(a: List<String>?, d: List<String>) = if (a != null && a.size == d.size && a.all { it in all }) a else d
+}
+
+/** 外观。keys 分两套布局保存。 */
+data class Look(
+    val theme: String = "system", val accent: Int = 0xFFFF6900.toInt(), val layout: String = "flow", val r: Int = 62, val gap: Int = 8, val size: Int = 100, val kop: Int = 100,
+    val fs: Int = 100, val font: String = "sys", val wt: Int = 400, val bg: Boolean = false, val blur: Int = 12, val dim: Int = 45,
+    val speed: Int = 100, val bounce: Int = 22, val anim: Boolean = true, val haptic: Boolean = true, val flow: List<String> = Keys.flow, val casio: List<String> = Keys.casio,
+) {
+    val isCasio get() = layout == "casio"
+    val keys get() = if (isCasio) casio else flow
+    fun withKeys(k: List<String>) = if (isCasio) copy(casio = k) else copy(flow = k)
+}
+data class Rules(val deg: Boolean = true, val first: String = "auto", val fix: Int = -1, val sep: Boolean = false, val pct: Boolean = false)
+class Preset(val name: String, val look: Look)
+class Past(val c: List<Node>, var r: List<Node>)

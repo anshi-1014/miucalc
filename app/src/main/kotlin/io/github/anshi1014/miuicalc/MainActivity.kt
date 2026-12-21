@@ -1,0 +1,255 @@
+package io.github.anshi1014.miuicalc
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color as AColor
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ColorPicker
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import java.io.File
+import kotlin.math.max
+
+val LocalZh = staticCompositionLocalOf { true }
+@Composable fun tr(zh: String, en: String) = if (LocalZh.current) zh else en
+
+class MainActivity : ComponentActivity() {
+    private lateinit var state: CalcState
+    private lateinit var store: Store
+    private lateinit var board: Board
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        state = CalcState(); store = Store(this)
+        if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) state.look = state.look.copy(anim = false)
+        store.load(state); state.save = { store.save(state) }
+        board = Board(state, Pen()); board.open.snap(if (state.open) 1f else 0f)
+        val view = window.decorView
+        board.haptic = { if (state.look.haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        state.toast = { zh, en -> Toast.makeText(this, if (board.zh) zh else en, Toast.LENGTH_SHORT).show() }
+        board.copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("result", it)); state.toast("已复制 $it", "Copied $it") }
+        setContent { App(board) { dark -> val st = if (dark) SystemBarStyle.dark(AColor.TRANSPARENT) else SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT); enableEdgeToEdge(st, st) } }
+    }
+    override fun onStop() { super.onStop(); store.save(state) }
+}
+
+private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
+private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE }
+
+@Composable
+private fun App(b: Board, bars: (Boolean) -> Unit) {
+    val s = b.s; val l = s.look; val dark = if (l.theme == "system") isSystemInDarkTheme() else l.theme == "dark"
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current; val zh = if (s.lang == "system") conf.locales[0].language == "zh" else s.lang == "zh"
+    val ac = Color(l.accent); val on = if (1.05f / (ac.luminance() + .05f) > 2.6f) Color.White else Color(0xFF1A1A1A)
+    b.zh = zh; Motion.on = l.anim; Motion.speed = l.speed / 100f; Motion.bounce = l.bounce / 100f; b.pen.font(l.font, l.wt)
+    LaunchedEffect(dark) { bars(dark) }
+    val theme = remember(l.accent, dark) {
+        val soft = mix(ac, if (dark) Color(0xFF242424) else Color.White, if (dark) .65f else .7f); val tint = mix(ac, if (dark) Color(0xFF242424) else Color.White, if (dark) .8f else .9f)
+        ThemeController(
+            if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light,
+            lightColors = lightColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft),
+            darkColors = darkColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft),
+        )
+    }
+    val pal = remember(l.accent, dark, l.layout) { Palette(dark, l.isCasio, l.accent, on.toArgb()) }
+
+    LaunchedEffect(b) { for (x in b.wake) { var last = 0L; var go = true; while (go) withFrameNanos { now -> val dt = if (last == 0L) .016f else ((now - last) / 1e9f).coerceIn(.001f, .034f); last = now; go = b.tick(dt) } } }
+
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val file = remember { File(ctx.filesDir, "bg.jpg") }; var bg by remember { mutableStateOf<ImageBitmap?>(null) }; val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { bg = withContext(Dispatchers.IO) { if (file.exists()) BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val img = withContext(Dispatchers.IO) { try { loadImage(ctx, uri)?.also { m -> file.outputStream().use { m.compress(Bitmap.CompressFormat.JPEG, 88, it) } } } catch (_: Exception) { null } }
+            if (img == null) s.toast("这张图片打不开，换一张试试", "Couldn't open that image. Try another one.") else { bg = img.asImageBitmap(); s.applyLook(s.look.copy(bg = true, kop = if (s.look.kop == 100) 70 else s.look.kop)) }
+        }
+    }
+
+    var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }
+    fun open(x: Sheet) { sheet = x; sheetOn = true }
+    b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
+    val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
+    LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
+
+    BackHandler(b.pageShown && b.pageOpen || s.editing || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+
+    CompositionLocalProvider(LocalZh provides zh) {
+        MiuixTheme(theme) {
+            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -(1 - b.page.v.coerceIn(0f, 1f)) * .24f * size.width }) {
+                    val m = bg; if (l.bg && m != null) {
+                        Image(m, null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }.then(if (l.blur > 0) Modifier.blur(l.blur.dp) else Modifier), contentScale = ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = l.dim / 100f)))
+                    }
+                    CalcScreen(b, pal, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
+                }
+                if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
+                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { s.lang = it; s.save() }
+                }
+                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look") }
+                WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
+                    val close = { sheetOn = false }
+                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun loadImage(ctx: android.content.Context, uri: Uri): Bitmap? {
+    fun open() = ctx.contentResolver.openInputStream(uri)
+    if (Build.VERSION.SDK_INT >= 28) return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { d, i, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; val k = 1600f / max(i.size.width, i.size.height); if (k < 1) d.setTargetSize((i.size.width * k).toInt().coerceAtLeast(1), (i.size.height * k).toInt().coerceAtLeast(1)) }
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; open()?.use { BitmapFactory.decodeStream(it, null, o) }; var n = 1; while (max(o.outWidth, o.outHeight) / n > 1600) n *= 2
+    return open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = n }) }
+}
+
+/** 静态的二维算式 */
+@Composable
+private fun MathImage(b: Board, c: List<Node>, z: Float, maxW: Float, alpha: Float = 1f) {
+    val ink = MiuixTheme.colorScheme.onSurface.toArgb(); val op = MiuixTheme.colorScheme.primary.toArgb(); val name = toText(c)
+    val x = remember(c, z, maxW, b.s.look.font, b.s.look.wt) { val r = rowOf(c); val f = lay(r, z, b.pen); if (f.w > maxW) lay(r, max(11f, z * maxW / f.w), b.pen) else f }
+    Spacer(Modifier.size((x.w + 4).coerceAtMost(maxW + 4).dp, (x.a + x.d + 4).dp).semantics { contentDescription = name }.drawBehind { val g = drawContext.canvas.nativeCanvas; g.save(); g.scale(density, density); b.pen.draw(g, x, 2f, x.a + 2, ink, op, alpha); g.restore() })
+}
+@Composable private fun Note(t: String) = Text(t, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = TextAlign.Center)
+
+@Composable
+private fun History(b: Board, close: () -> Unit) {
+    val s = b.s; if (s.past.isEmpty()) return Note(tr("还没有记录。按 = 算完的算式会留在这里。", "Nothing here yet. Press = and your calculation is kept here."))
+    val w = b.W - 72; val eq = remember { Node(T.VAR, "=") }
+    Card(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.heightIn(max = (b.H * .5f).dp)) {
+            items(s.past.size) { i ->
+                val h = s.past[i]
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalAlignment = Alignment.End) {
+                    Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { s.load(h.c); close() }, contentAlignment = Alignment.CenterEnd) { MathImage(b, h.c, 19f, w, .7f) }
+                    Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { s.insert(h.r); close() }, contentAlignment = Alignment.CenterEnd) { MathImage(b, remember(h) { listOf(eq) + h.r }, 27f, w) }
+                }
+                if (i < s.past.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            }
+        }
+    }
+    Note(tr("点算式可以重新编辑，点结果会填进当前算式。", "Tap a calculation to edit it, or a result to use it."))
+    TextButton(tr("清空记录", "Clear history"), { s.past.clear(); s.save(); close() }, Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun Vars(b: Board, close: () -> Unit) {
+    val s = b.s
+    Card(Modifier.fillMaxWidth()) {
+        for (n in listOf("A", "B", "C", "D", "E", "F", "M")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(n, Modifier.width(30.dp), color = MiuixTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, b.W - 190) }
+            TextButton(tr("存入", "Store"), { if (s.store(n)) s.toast("已存到 $n", "Stored in $n") else s.toast("先算出一个结果再存", "Work out a result first, then store it") }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+    Note(tr("“存入”会保存现在的结果，点数值会把变量填进算式。", "Store keeps the current result. Tap a value to use the variable."))
+}
+
+@Composable
+private fun PickKey(b: Board, pal: Palette, id: String, close: () -> Unit) {
+    val l = b.s.look; val keys = l.keys; val path = remember { Path() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in Keys.all.values.filter { it.id !in Keys.core }.chunked(5)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in row) { val used = k.id in keys && k.id != id; val name = if (b.zh) k.zh else k.en
+                Spacer(Modifier.weight(1f).height(48.dp).semantics { contentDescription = name }.clickable(role = Role.Button) {
+                    val n = keys.toMutableList(); val i = n.indexOf(id); val j = n.indexOf(k.id); if (i >= 0) { if (j >= 0) n[j] = id; n[i] = k.id }; b.s.applyLook(l.withKeys(n)); b.arrange(true); close()
+                }.graphicsLayer { alpha = if (used) .5f else 1f }.drawBehind { keyCap(b.pen, l.copy(kop = 100), pal, k.id, b.s.rules.deg, 17f, path, dashed = k.id == id) }) }
+            repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    Note(tr("颜色较淡的键已经在键盘上，选它会互换位置。", "Faded keys are already on the keypad. Choosing one swaps the two."))
+}
+
+@Composable
+private fun Colour(start: Int, done: (Int) -> Unit) {
+    var c by remember { mutableStateOf(Color(start)) }
+    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) { ColorPicker(c, { c = it }) }
+    TextButton(tr("使用这个颜色", "Use this colour"), { done(c.copy(alpha = 1f).toArgb()) }, Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+}
+
+@Composable
+private fun SaveLook(s: CalcState, close: () -> Unit) {
+    var n by remember { mutableStateOf("") }; val auto = tr("我的方案", "My look") + " ${s.presets.size + 1}"
+    TextField(n, { n = it.take(16) }, Modifier.fillMaxWidth(), label = tr("方案名称", "Name"), singleLine = true)
+    TextButton(tr("保存", "Save"), { s.presets += Preset(n.trim().ifEmpty { auto }, s.look); s.save(); s.toast("已保存", "Saved"); close() }, Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+}

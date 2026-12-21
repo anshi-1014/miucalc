@@ -1,0 +1,108 @@
+package io.github.anshi1014.miuicalc
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** 算式、结果和设置。界面只读这里，按键只改这里。 */
+class CalcState {
+    var look by mutableStateOf(Look())
+    var rules by mutableStateOf(Rules())
+    var lang by mutableStateOf("system")
+    var open by mutableStateOf(false)
+    var shift by mutableStateOf(false)
+    var editing by mutableStateOf(false)
+    val past = mutableStateListOf<Past>()
+    val presets = mutableStateListOf<Preset>()
+    val vars = mutableStateMapOf<String, V>()
+    var ans: V? = null
+    val ed = Editor()
+
+    /** 每次显示内容变了就加一，显示区据此重排 */
+    var rev by mutableIntStateOf(0); private set
+    var done = false; private set
+    var result: V? = null; private set
+    var forms: List<Engine.Form> = emptyList(); private set
+    var form: Engine.Form? = null; private set
+    var err: Err? = null; private set
+    var fly = 0f
+    /** 上下移动要看排版位置，由显示区提供 */
+    var vertical: (Int) -> Unit = {}
+    var toast: (String, String) -> Unit = { _, _ -> }
+    var save: () -> Unit = {}
+    private var kept: String? = null
+
+    private fun ctx() = Engine.Ctx(rules.deg, ans, vars, rules.pct)
+    private fun changed() { rev++; save() }
+    fun applyLook(l: Look) { look = l; save() }
+
+    private fun begin(keep: Boolean = false) { if (!done) return; done = false; kept = null; fly = 70f; ed.reset(); if (keep) ed.ins(Node(T.VAR, "Ans")) }
+    private fun put(s: String, keep: Boolean = false) { begin(keep); ed.type(s) }
+
+    fun press(id0: String) {
+        var id = id0; val was = shift
+        if (id != "shift" && shift) { shift = false; if (look.isCasio) Keys.all[id]?.shift?.let { id = it } }
+        err = null
+        when (id) {
+            in Keys.core.filter { it.length == 1 } -> put(id)
+            "dot" -> put("."); "pi" -> put("π"); "e" -> put("e"); "lp" -> put("("); "rp" -> put(")")
+            "add" -> put("+", true); "sub" -> put("−", true); "mul" -> put("×", true); "div" -> put("÷", true); "pct" -> put("%", true); "fact" -> put("!", true); "ncr" -> put("C", true); "npr" -> put("P", true)
+            "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log" -> { begin(); ed.ins(Node(T.FN, id)) }
+            "frac" -> { begin(); ed.struct(T.FRAC) }; "mixed" -> { begin(); ed.struct(T.MIXED) }; "sqrt" -> { begin(); ed.struct(T.SQRT) }; "root" -> { begin(); ed.struct(T.ROOT) }; "abs" -> { begin(); ed.struct(T.ABS) }; "logb" -> { begin(); ed.struct(T.LOGB) }
+            "cbrt" -> { begin(); ed.struct(T.ROOT); ed.type("3"); ed.right() }
+            "exp" -> { begin(true); ed.into(ed.ins(Node(T.SCI)), 0) }
+            "pow" -> { begin(true); ed.power() }; "sq" -> { begin(true); ed.power("2") }; "cube" -> { begin(true); ed.power("3") }; "inv" -> { begin(true); ed.power("−1") }
+            "expe" -> { begin(); ed.type("e"); ed.power() }; "exp10" -> { begin(); ed.type("10"); ed.power() }
+            "ans" -> insVar("Ans"); "mr" -> insVar("M")
+            "left" -> if (done) edit(ed.root.c.size) else ed.left()
+            "right" -> if (done) edit(0) else ed.right()
+            "up" -> if (!done) vertical(-1); "down" -> if (!done) vertical(1)
+            "del" -> if (done) done = false else ed.back()
+            "ac" -> { done = false; kept = null; fly = 50f; ed.reset() }
+            "shift" -> { shift = !was; return }
+            "deg" -> { rules = rules.copy(deg = !rules.deg); done = false }
+            "sd" -> { cycle(null); return }; "mixsd" -> { cycle("mixed"); return }
+            "mplus", "mminus" -> { val v = value(); if (v != null) try { val m = vars["M"] ?: V.of(0); val n = if (id == "mplus") Engine.add(m, v) else Engine.sub(m, v); vars["M"] = n; val s = "M = " + toText(short(n)); toast(s, s) } catch (e: CalcError) { err = e.e }; changed(); return }
+            "eq" -> { equals(); return }
+        }
+        update()
+    }
+    private fun edit(i: Int) { done = false; ed.row = ed.root; ed.i = i }
+    fun insVar(n: String) { begin(); ed.ins(Node(T.VAR, n)) }
+    fun caretAt(r: Row, i: Int) { done = false; ed.row = r; ed.i = i; err = null; update() }
+    fun resume() { done = false }
+
+    fun value(): V? = try { if (done) result else Engine.evaluate(ed.root, ctx()) } catch (e: CalcError) { err = e.e; null }
+    fun short(v: V) = Engine.forms(v, rules.fix, rules.sep)[0].c
+
+    private fun hasDot(r: Row): Boolean = r.c.any { it.isCh(".") || it.s.any(::hasDot) }
+    private fun show(v: V) {
+        result = v; forms = Engine.forms(v, rules.fix, rules.sep)
+        form = forms.find { it.kind == kept } ?: if (rules.first == "dec" || (rules.first == "auto" && hasDot(ed.root))) forms.last() else forms.first()
+    }
+    private fun equals() {
+        if (done || ed.empty) return
+        try { val v = Engine.evaluate(ed.root, ctx()); show(v); done = true; ans = v; past.add(0, Past(ed.root.c.map { it.copy() }, form!!.c)); while (past.size > 100) past.removeAt(past.size - 1) }
+        catch (e: CalcError) { err = e.e; forms = emptyList(); form = null }
+        changed()
+    }
+    private fun cycle(kind: String?) {
+        if (forms.isEmpty()) return
+        if (forms.size < 2) return toast("这个结果只有一种写法", "This result has only one form")
+        val f = if (kind != null) forms.find { it.kind == kind } ?: form!! else forms[(forms.indexOf(form) + 1) % forms.size]
+        form = f; kept = f.kind; if (done && past.isNotEmpty()) past[0] = Past(past[0].c, f.c); changed()
+    }
+    fun update() {
+        forms = emptyList(); form = null
+        if (!ed.empty && !ed.root.c.all { it.isCh("0123456789.") }) try { show(Engine.evaluate(ed.root, ctx())) } catch (_: CalcError) {}
+        changed()
+    }
+    fun applyRules(r: Rules) { rules = r; kept = null; if (done) { show(result!!); changed() } else update() }
+    fun load(c: List<Node>) { done = false; kept = null; err = null; ed.reset(c); update() }
+    fun insert(c: List<Node>) { begin(); err = null; ed.nodes(c); update() }
+    fun insertVar(n: String) { err = null; insVar(n); update() }
+    fun store(n: String): Boolean { if (ed.empty) return false; val v = value() ?: return false; vars[n] = v; save(); return true }
+}
