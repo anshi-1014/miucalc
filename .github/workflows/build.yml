@@ -27,7 +27,7 @@ jobs:
         run: if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/sign.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/sign.jks" >> "$GITHUB_ENV"; fi
       - name: Test and build
         env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}" }
-        run: gradle :app:testReleaseUnitTest :app:assembleRelease --no-daemon --console=plain
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
       - uses: actions/upload-artifact@v4
         with: { name: MiuiCalc-apk, path: app/build/outputs/apk/release/*.apk }
 
@@ -52,5 +52,5 @@ jobs:
       - name: Save output
         if: always() && github.ref == 'refs/heads/miuix'
         run: |
-          mkdir -p out && cp app/build/outputs/apk/release/*.apk out/ || true
+          mkdir -p out && (cp app/build/outputs/apk/release/*.apk out/ || echo none > out/none.txt)
           cd out && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
