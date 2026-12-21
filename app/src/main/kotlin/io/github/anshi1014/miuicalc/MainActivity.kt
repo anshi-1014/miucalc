@@ -29,7 +29,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         state = CalcState(); store = Store(this)
         if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) state.look = state.look.copy(anim = false)
-        store.load(state); state.save = { store.save(state) }
+        store.load(state); state.update(); state.save = { store.save(state) }
         board = Board(state, Pen()); board.open.snap(if (state.open) 1f else 0f)
         val view = window.decorView
         board.haptic = { if (state.look.haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
@@ -151,6 +154,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
 
     BackHandler(b.pageShown && b.pageOpen || s.editing || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
 
+    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
@@ -167,7 +171,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look") }
                 WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
-                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
                         when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close) }
                     }
                 }
