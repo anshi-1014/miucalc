@@ -69,7 +69,7 @@ fun lay(row: Row, z: Float, m: Measure, label: Boolean = false, path: String = "
             }
             T.SQRT, T.ROOT -> {
                 val r = sub(if (n.t == T.ROOT) 1 else 0, z); val hk = z * .5f; var ix = 0f
-                if (n.t == T.ROOT) { val q = sub(0, low(.5f, 13f)); ix = max(0f, q.w - hk * .42f); val up = (r.a + r.d) * .5f - r.d + z * .1f; mv(q, x + max(0f, hk * .42f - q.w) + z * .02f, -up); a = max(a, up + q.a) }
+                if (n.t == T.ROOT) { val q = sub(0, low(.5f, 13f)); val lap = hk * if (label) .1f else .42f; ix = max(0f, q.w - lap); val up = (r.a + r.d) * .5f - r.d + z * if (label) .2f else .1f; mv(q, x + max(0f, lap - q.w) + z * .02f, -up); a = max(a, up + q.a) }
                 val top = r.a + z * .13f; b.items += Item(name(n, "rad"), K.RAD, x + ix, -top, hk + r.w + z * .1f, top + r.d, z)
                 mv(r, x + ix + hk + z * .02f, 0f); x += ix + hk + r.w + z * .16f; a = max(a, top + z * .04f); d = max(d, r.d)
             }

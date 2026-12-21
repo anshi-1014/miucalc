@@ -48,7 +48,22 @@ jobs:
           disable-animations: false
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
+            adb push ci/bg.jpg /sdcard/Pictures/bg.jpg
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/bg.jpg
             python3 ci/shots.py out
+      - name: Screenshots on Android 8
+        if: github.ref == 'refs/heads/miuix'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          target: google_apis
+          arch: x86_64
+          profile: pixel
+          avd-name: old
+          disable-animations: false
+          script: |
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            python3 ci/shots.py out/old basic
       - name: Save output
         if: always() && github.ref == 'refs/heads/miuix'
         run: |
