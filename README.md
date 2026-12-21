@@ -1,36 +1,43 @@
 # Miucalc
 
-小米 HyperOS 风格的安卓科学计算器，用 [miuix](https://github.com/compose-miuix-ui/miuix) 制作。
-A HyperOS-style scientific calculator for Android, in Chinese and English.
+**English** | [简体中文](README.zh-CN.md)
 
-![Miucalc 界面预览](docs/preview.jpg)
+A HyperOS-style scientific calculator for Android, built with [miuix](https://github.com/compose-miuix-ui/miuix).
 
-## 下载
+![Miucalc screenshots](docs/preview.jpg)
 
-到 [Releases](https://github.com/anshi-1014/miuicalc/releases/latest) 下载最新的 `.apk`，安卓 7.0 以上可用。
+## Download
 
-## 功能
+Get the latest `.apk` from [Releases](https://github.com/anshi-1014/miuicalc/releases/latest). It needs Android 7.0 or later.
 
-- **真正的分数**：上下式显示，可以一层套一层，还能一键切换分数和小数
-- **精确结果**：√8 显示 2√2，1/3 + 1/6 显示 1/2
-- **科学计算**：次方、根号、三角函数、对数、阶乘、排列组合
-- **两种键盘**：上滑展开科学键，或切换成经典样式
-- **自由定制**：按键位置、主题色、圆角、字体、背景图，整套外观可以存成方案
-- **流畅动画**：弹簧动画随时可以打断，速度和弹性可以调
-- **历史记录和变量**：都存在手机里，App 不需要联网
+The app comes in English and Chinese. It follows your phone's language, and you can change it in Settings.
 
-## 自己编译
+## Features
 
-需要 JDK 17、Android SDK 37 和 Gradle 9.7.1：
+- **Real fractions**: shown stacked, can be nested, and switch to decimals with one tap
+- **Exact results**: √8 gives 2√2, and 1/3 + 1/6 gives 1/2
+- **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
+- **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
+- **Your own look**: move keys around, change the theme colour, corners, font and background, and save it all as a preset
+- **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce
+- **History and variables**: kept on your phone, and the app never needs the internet
+
+## Build it yourself
+
+You need JDK 17, Android SDK 37 and Gradle 9.7.1:
 
 ```
 gradle :app:assembleRelease
 ```
 
-推送到 `main` 后，GitHub Actions 也会自动编译。
+GitHub Actions also builds every push to `main`.
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/anshi-1014/miuicalc/issues), in English or Chinese.
 
 ---
 
-以 [Apache License 2.0](LICENSE) 授权。用到的开源项目见 App 设置里的“开源授权”。
+Licensed under the [Apache License 2.0](LICENSE). The open-source projects used in the app are listed under **Open-source licences** in its settings.
 
-个人作品，与小米没有关系。
+A personal project, not affiliated with Xiaomi.
