@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
-private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE }
+private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE }
 
 @Composable
 private fun App(b: Board, bars: (Boolean) -> Unit) {
@@ -166,13 +166,13 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                     CalcScreen(b, pal, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
                 }
                 if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
-                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { s.lang = it; s.save() }
+                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.LICENSE) }
                 }
-                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look") }
+                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences") }
                 WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
-                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close) }
+                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp) }
                     }
                 }
             }
@@ -256,4 +256,10 @@ private fun SaveLook(s: CalcState, close: () -> Unit) {
     var n by remember { mutableStateOf("") }; val auto = tr("我的方案", "My look") + " ${s.presets.size + 1}"
     TextField(n, { n = it.take(16) }, Modifier.fillMaxWidth(), label = tr("方案名称", "Name"), singleLine = true)
     TextButton(tr("保存", "Save"), { s.presets += Preset(n.trim().ifEmpty { auto }, s.look); s.save(); s.toast("已保存", "Saved"); close() }, Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+}
+
+@Composable
+private fun Licenses(maxH: androidx.compose.ui.unit.Dp) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val parts = remember { ctx.assets.open("licenses.txt").bufferedReader().use { it.readText() }.split("\n\n") }
+    Card(Modifier.fillMaxWidth()) { LazyColumn(Modifier.heightIn(max = maxH), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { items(parts) { Text(it.trim(), fontSize = 13.sp) } } }
 }

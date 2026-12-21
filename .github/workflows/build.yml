@@ -29,7 +29,7 @@ jobs:
         env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}" }
         run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
       - uses: actions/upload-artifact@v4
-        with: { name: MiuiCalc-apk, path: app/build/outputs/apk/release/*.apk }
+        with: { name: Miucalc-apk, path: app/build/outputs/apk/release/*.apk }
 
       # 只在开发分支：开模拟器点一遍并截图，结果放到临时分支 ci-out
       - name: Enable KVM

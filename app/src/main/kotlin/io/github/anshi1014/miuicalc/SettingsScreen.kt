@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
 private class Swatch(val zh: String, val en: String, val c: Int)
 private val swatches = listOf(Swatch("小米橙", "Xiaomi orange", 0xFFFF6900.toInt()), Swatch("蓝", "Blue", 0xFF3482FF.toInt()), Swatch("青", "Teal", 0xFF00A6A6.toInt()), Swatch("绿", "Green", 0xFF1FAE54.toInt()), Swatch("黄", "Yellow", 0xFFF2A900.toInt()), Swatch("红", "Red", 0xFFF0413E.toInt()), Swatch("粉", "Pink", 0xFFF0568C.toInt()), Swatch("紫", "Purple", 0xFF8457F0.toInt()), Swatch("灰", "Grey", 0xFF6B7280.toInt()))
 private class Built(val zh: String, val en: String, val look: Look)
-private val built = listOf(Built("默认小米橙", "Default orange", Look()), Built("卡西欧", "Casio", Look(layout = "casio", r = 34)), Built("圆润深色", "Round dark", Look(theme = "dark", r = 100, gap = 10)), Built("方正紧凑", "Square compact", Look(r = 18, gap = 4, wt = 500)))
+private val built = listOf(Built("默认小米橙", "Default orange", Look()), Built("经典", "Classic", Look(layout = "casio", r = 34)), Built("圆润深色", "Round dark", Look(theme = "dark", r = 100, gap = 10)), Built("方正紧凑", "Square compact", Look(r = 18, gap = 4, wt = 500)))
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) { SmallTitle(title); Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) { content() } }
@@ -76,7 +76,7 @@ private fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onLicense: () -> Unit) {
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
     Scaffold(topBar = { SmallTopAppBar(tr("设置", "Settings"), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(MiuixIcons.Back, back) } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
@@ -84,7 +84,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
                 item {
                     Group(tr("键盘", "Keypad")) {
-                        Pick(tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("卡西欧样式", "Casio style")), l.layout) { set(l.copy(layout = it), true) }
+                        Pick(tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("经典样式", "Classic style")), l.layout) { set(l.copy(layout = it), true) }
                         ArrowPreference(tr("自定义按键位置", "Rearrange keys"), summary = tr("拖动换位，点按可以换成别的功能", "Drag to move, tap to change what a key does"), onClick = { b.showPage(false); b.edit(true) })
                     }
                 }
@@ -151,6 +151,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                         ArrowPreference(tr("保存现在的外观", "Save the current look"), summary = tr("包括按键位置", "Includes key positions"), onClick = onSave)
                     }
                 }
+                item { Group(tr("关于", "About")) { ArrowPreference(tr("开源授权", "Open-source licences"), summary = "Miucalc 2.0.1", onClick = onLicense) } }
             }
         }
     }

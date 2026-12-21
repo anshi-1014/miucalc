@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MiuiCalc"
+rootProject.name = "Miucalc"
 include(":app")
