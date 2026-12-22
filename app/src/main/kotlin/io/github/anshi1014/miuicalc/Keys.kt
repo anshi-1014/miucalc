@@ -51,7 +51,7 @@ data class Look(
     val speed: Int = 100, val bounce: Int = 22, val anim: Boolean = true, val haptic: Boolean = true, val flow: List<String> = Keys.flow, val casio: List<String> = Keys.casio,
     /** 显示区：算式和结果靠左 l、居中 c、靠右 r；上下位置 pad 贴近键盘、mid 居中、split 上下分开 */
     val ex: String = "r", val rx: String = "r", val vy: String = "pad",
-    /** flat 扁平，glass 玻璃，lite 轻玻璃（半透明，不做实时模糊） */
+    /** flat 扁平，glass 玻璃 */
     val skin: String = "flat",
 ) {
     val isGlass get() = skin != "flat"

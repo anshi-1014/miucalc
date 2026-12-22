@@ -43,6 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -76,12 +81,12 @@ private class Built(val zh: String, val en: String, val look: Look)
 private val built = listOf(Built("默认小米橙", "Default orange", Look()), Built("经典", "Classic", Look(layout = "casio", r = 34)), Built("圆润深色", "Round dark", Look(theme = "dark", r = 100, gap = 10)), Built("方正紧凑", "Square compact", Look(r = 18, gap = 4, wt = 500)))
 
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) { SmallTitle(title); Card(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) { content() } }
+private fun Group(title: String, content: @Composable () -> Unit) { SmallTitle(title); Panel(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) { content() } }
 
 @Composable
 private fun Pick(title: String?, options: List<Pair<String, String>>, value: String, set: (String) -> Unit) {
     if (title != null) Text(title, Modifier.padding(start = 16.dp, top = 14.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-    TabRowWithContour(options.map { it.second }, options.indexOfFirst { it.first == value }.coerceAtLeast(0), { set(options[it].first) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), maxWidth = 200.dp)
+    TabRowWithContour(options.map { it.second }, options.indexOfFirst { it.first == value }.coerceAtLeast(0), { set(options[it].first) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), colors = tabColors(), maxWidth = 200.dp)
 }
 
 @Composable
@@ -95,15 +100,14 @@ private fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (
 fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
-    Scaffold(topBar = { SmallTopAppBar(tr("设置", "Settings"), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }) { pad ->
+    val glass = LocalPage.current != null
+    Scaffold(containerColor = clearIfGlass(MiuixTheme.colorScheme.surface), topBar = { SmallTopAppBar(tr("设置", "Settings"), color = clearIfGlass(MiuixTheme.colorScheme.surface), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
             Preview(b, pal)
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (glass) Modifier.fadeTop() else Modifier), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
                 item {
                     Group(tr("样式", "Style")) {
-                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass"), "lite" to tr("轻玻璃", "Light glass")), l.skin) { set(l.copy(skin = it), false) }
-                        if (realGlass) Text(tr("轻玻璃不做实时模糊，比较省电，也比较顺。", "Light glass skips the live blur, so it runs smoother and uses less battery."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
-                        else Text(tr("这台手机的系统低于安卓 13，玻璃会用半透明代替。", "This phone runs a version below Android 13, so glass is shown as a translucent style."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
+                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
                     }
                 }
                 item {
@@ -129,7 +133,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                         Slide(tr("圆角", "Corner radius"), 0..100, 2, l.r, pct) { set(l.copy(r = it), false) }
                         Slide(tr("间距", "Spacing"), 2..14, 1, l.gap, { "$it" }) { set(l.copy(gap = it), true) }
                         Slide(tr("键盘高度", "Keypad height"), 80..115, 1, l.size, pct) { set(l.copy(size = it), true) }
-                        Slide(tr("不透明度", "Opacity"), 0..100, 5, l.kop, pct) { set(l.copy(kop = it), false) }
+                        if (!glass) Slide(tr("不透明度", "Opacity"), 0..100, 5, l.kop, pct) { set(l.copy(kop = it), false) }
                     }
                 }
                 item {
@@ -200,12 +204,17 @@ private const val REPO = "https://github.com/anshi-1014/miucalc"
 
 fun browse(ctx: Context, s: CalcState, u: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: ActivityNotFoundException) { s.toast("手机里没有可以打开链接的 App", "No app on this phone can open links") } }
 
+/** 列表顶端淡出，玻璃样式时才不会被硬生生切断 */
+private fun Modifier.fadeTop() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent(); val h = 14.dp.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+}
+
 /** 显示区顶端的小提示，不挡按键 */
 @Composable
 fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
     val no = tr("跳过这个版本", "Skip this version")
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), contentAlignment = Alignment.TopCenter) {
-        Row(Modifier.clip(CircleShape).background(MiuixTheme.colorScheme.surfaceContainerHigh).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh)).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             Box(Modifier.size(38.dp).clickable(role = Role.Button, onClick = skip).semantics { contentDescription = no }, contentAlignment = Alignment.Center) { Text("×", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 18.sp) }
         }
@@ -216,7 +225,7 @@ fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
 fun UpdateNotes(s: CalcState, maxH: androidx.compose.ui.unit.Dp, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current; val r = remember { s.found } ?: return
     Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    if (r.notes.isNotEmpty()) Card(Modifier.fillMaxWidth()) { Text(r.notes, Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()).padding(16.dp), fontSize = 14.sp) }
+    if (r.notes.isNotEmpty()) Panel(Modifier.fillMaxWidth()) { Text(r.notes, Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()).padding(16.dp), fontSize = 14.sp) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(tr("跳过这个版本", "Skip this version"), { s.skip = r.version; s.found = null; s.save(); close() }, Modifier.weight(1f))
         TextButton(tr("去下载", "Download"), { browse(ctx, s, r.url); close() }, Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
@@ -237,7 +246,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
         Image(icon, null, Modifier.size(72.dp)); Text("Miucalc", Modifier.padding(top = 10.dp), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
         Text(tr("版本 ", "Version ") + version(ctx), Modifier.padding(top = 2.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
     }
-    Card(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         ArrowPreference(tr("检查更新", "Check for updates"), summary = when (state) { "busy" -> tr("正在检查…", "Checking…"); "ok" -> tr("已经是最新版本", "You have the latest version"); "fail" -> tr("查不到。检查网络后再试一次", "Couldn't check. Check your connection and try again"); else -> tr("点一下马上检查", "Tap to check now") }, onClick = { check() })
         SwitchPreference(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
         ArrowPreference(tr("源码", "Source code"), summary = REPO.removePrefix("https://"), onClick = { go(REPO) })
@@ -250,7 +259,8 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 @Composable
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1))) {
+    val glass = LocalPage.current != null
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(Pane.RIM, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
                 val g = drawContext.canvas.nativeCanvas; val w = size.width / density; val h = size.height / density; g.save(); g.scale(density, density)
@@ -259,7 +269,7 @@ private fun Preview(b: Board, pal: Palette) {
                 val eh = x.a + x.d; val rh = r.a + r.d; val room = max(0f, h - 10 - eh - rh - 6); val sh = if (l.vy == "mid") room / 2 else 0f; val ry = h - 5 - sh
                 b.pen.draw(g, r, at(l.rx, r.w), ry - r.d, pal.show, pal.showOp); b.pen.draw(g, x, at(l.ex, x.w), if (l.vy == "split") 5 + x.a else ry - rh - 6 - x.d, pal.show, pal.showOp, .55f); g.restore()
             })
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path) }) }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).pane(Pane.KEY, pct = l.r).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path, glassy = glass) }) }
         }
     }
 }

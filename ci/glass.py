@@ -31,19 +31,23 @@ def style(*names):
     go('Settings'); [go(n) for n in names]; home(); time.sleep(2)
 def calc(): keys('AC 1 F 2 > + R 8 > * 3 2^ =')
 def up(): sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5)
-calc(); shot('01_flat'); speed('扁平'); fold(); style('Light glass'); shot('02_lite'); speed('轻玻璃'); fold(); style('Glass'); shot('03_glass'); speed('玻璃'); fold()
-up(); time.sleep(2); shot('04_glass_open'); fold(); sh(f'am force-stop {PKG}'); start(); ok('重开后还是玻璃', has('Equals') is not None); shot('06_reopen')
-style('Dark'); shot('07_dark'); up(); time.sleep(2); shot('08_dark_open'); fold(); style('Classic style'); shot('10_classic_dark'); style('Light'); shot('09_classic'); style('Light glass'); shot('09_classic_lite'); style('Dark'); shot('10_lite_dark'); style('Swipe up'); shot('07_lite_dark')
-go('Convert'); shot('11_convert'); go('Length'); shot('12_length'); back(); time.sleep(2); back(); time.sleep(2); style('Light', 'Flat')
-print('== 检查更新'); go('Settings'); go('About Miucalc'); check('版本', 'Version 3.0.0-beta1'); check('自动检查', 'Check automatically'); shot('20_about'); go('Check for updates'); time.sleep(6); t = texts(); ok('手动检查', 'You have the latest version' in t or "Couldn't check. Check your connection and try again" in t, [x for x in t if 'version' in x or 'check' in x]); shot('21_checked')
-sh('svc wifi disable'); sh('svc data disable'); time.sleep(8); go('Check for updates'); time.sleep(9); ok('没网时会说明', "Couldn't check. Check your connection and try again" in texts()); shot('22_offline'); sh('svc wifi enable'); sh('svc data enable'); time.sleep(8); back(); back()
+def pages(tag):
+    go('Convert'); shot(f'{tag}_convert'); go('Length'); shot(f'{tag}_length'); back(); time.sleep(2); back(); time.sleep(2); go('Settings'); shot(f'{tag}_settings')
+    sh(f'input swipe {w//2} {h*8//10} {w//2} {h*45//100} 500'); time.sleep(2); shot(f'{tag}_settings2'); go('About Miucalc'); shot(f'{tag}_about'); back(); time.sleep(2); home(); go('History'); shot(f'{tag}_history'); back(); time.sleep(2)
+calc(); shot('01_flat'); speed('扁平'); fold(); go('Settings'); shot('02_flat_settings'); home(); style('Glass'); shot('03_glass'); speed('玻璃'); fold()
+sh(f'input swipe {w//2} {mid} {w//2} {h*56//100} 200 & sleep .12; screencap -p /sdcard/m.png; wait'); open(f'{OUT}/05_mid.png', 'wb').write(adb('exec-out', 'cat', '/sdcard/m.png')); time.sleep(2); fold()
+up(); time.sleep(2); shot('04_open'); fold(); sh(f'am force-stop {PKG}'); start(); ok('重开后还是玻璃', has('Equals') is not None); shot('06_reopen'); pages('10')
+style('Dark'); shot('07_dark'); pages('20'); style('Classic style'); shot('08_classic_dark'); style('Light'); shot('09_classic'); style('Swipe up')
+print('== 检查更新'); go('Settings'); go('About Miucalc'); check('版本', 'Version 3.0.0-beta2'); check('自动检查', 'Check automatically'); shot('20_about'); go('Check for updates'); time.sleep(6); t = texts(); ok('手动检查', 'You have the latest version' in t or "Couldn't check. Check your connection and try again" in t, [x for x in t if 'version' in x or 'check' in x]); shot('21_checked')
+sh('svc wifi disable'); sh('svc data disable'); time.sleep(8); go('Check for updates'); time.sleep(9); ok('没网时会说明', "Couldn't check. Check your connection and try again" in texts()); shot('22_offline'); sh('svc wifi enable'); sh('svc data enable'); time.sleep(8); back(); time.sleep(2); home(); style('Flat'); shot('40_flat_again')
 if not basic:
     print(subprocess.run(['adb', 'install', '-r', '-d', 'apk/outdated.apk'], capture_output=True, text=True).stdout.strip()); sh(f'pm clear {PKG}'); start(); time.sleep(6); x = texts(); hint = next((t for t in x if t.startswith('Update available')), None); ok('打开就提示新版本', hint is not None, hint); shot('30_hint')
     if hint:
         keys('1 + 2'); ok('提示不挡计算', any(t.startswith('1+2') for t in texts())); go(hint); check('更新内容', ['Download', 'Skip this version']); shot('31_notes'); go('Download'); t = None
         for _ in range(12):
             time.sleep(1.5); t = re.search(r'topResumedActivity=.*', sh('dumpsys activity activities'))
-            if t and PKG not in t.group(0): break; ok('去下载会开浏览器', t and PKG not in t.group(0), t and t.group(0))
+            if t and PKG not in t.group(0): break
+        ok('去下载会开浏览器', t and PKG not in t.group(0), t and t.group(0))
         start(); ok('没处理会再提示', find(hint, quiet=True) is not None); go('Skip this version'); ok('跳过就不见', find(hint, quiet=True) is None); sh(f'am force-stop {PKG}'); start(); time.sleep(3); ok('跳过后不再提示', find(hint, quiet=True) is None)
 sh('wm size reset'); sh('wm density reset')
 why(); finish('试用版测试')

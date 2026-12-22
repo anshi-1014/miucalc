@@ -25,7 +25,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -95,14 +97,16 @@ private fun faceBox(pen: Pen, look: Look, id: String, deg: Boolean): Box {
 /** 画一个键帽，主界面、设置预览和选键面板共用 */
 fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false) {
     val k = Keys.get(id); val w = size.width; val h = size.height; if (w < 1 || h < 1) return
-    path.rewind(); path.addSquircleRect(w, h, min(w, h) / 2 * look.r / 100f)
+    val r = min(w, h) / 2 * look.r / 100f; if (!glassy) { path.rewind(); path.addSquircleRect(w, h, r) }
+    // 玻璃样式用普通圆角：拖动时按键大小一直在变，普通圆角显卡直接画得出来
+    fun fill(c: Color, a: Float) = if (glassy) drawRoundRect(c, cornerRadius = CornerRadius(r), alpha = a) else drawPath(path, c, alpha = a)
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
-    // 玻璃底由 miuix 画好了，这里只盖一层颜色
+    // 玻璃底已经画好了，这里只盖一层颜色
     val cover = if (!glassy) look.kop / 100f else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
-    if (cover > 0) drawPath(path, Color(bg), alpha = cover)
-    if (glow > .01f) drawPath(path, if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, alpha = .14f * glow.coerceIn(0f, 1f))
-    if (dashed) drawPath(path, Color(pal.accent), alpha = .55f, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+    if (cover > 0) fill(Color(bg), cover)
+    if (glow > .01f) fill(if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, .14f * glow.coerceIn(0f, 1f))
+    if (dashed) { val s = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))); if (glassy) drawRoundRect(Color(pal.accent), cornerRadius = CornerRadius(r), alpha = .55f, style = s) else drawPath(path, Color(pal.accent), alpha = .55f, style = s) }
     val col = if (solid) pal.on else when (k.kind) { Kind.FN -> pal.fnk; Kind.OP -> if (pal.casio) pal.ink else pal.accent; Kind.AC -> pal.accent; else -> pal.ink }
     val g = drawContext.canvas.nativeCanvas; val a = flip.coerceIn(0f, 1f); val z = .6f + .4f * flip
     g.save(); g.translate(w / 2, h / 2)
@@ -112,7 +116,7 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 }
 
 @Composable
-fun CalcScreen(b: Board, pal: Palette, glass: GlassKit?) {
+fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
     val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density
     LaunchedEffect(px, it, ib) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib) }
@@ -140,7 +144,7 @@ fun CalcScreen(b: Board, pal: Palette, glass: GlassKit?) {
         ) {
             val spoken = b.s.rev.let { s.err?.let { e -> if (b.zh) e.zh else e.en } ?: (toText(s.ed.root.c) + (s.form?.let { f -> " = " + toText(f.c) } ?: "")) }
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
-            for (c in b.cells) key(c.id) { KeyView(b, c, pal, glass) }
+            for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
             if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Egg.SIZE * .84f } }; Spacer(Modifier.fillMaxSize().drawBehind { b.frame; egg(b, paint) }) }
         }
     }
@@ -154,14 +158,14 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
         val room = maxWidth
         val conv = s.conv.editing
         if (s.editing || conv) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(tr("恢复默认", "Reset"), { if (conv) s.conv.reset() else onReset() }, insideMargin = small, minHeight = 40.dp)
+            TextButton(tr("恢复默认", "Reset"), { if (conv) s.conv.reset() else onReset() }, Modifier.pane(Pane.PILL, 16.dp), colors = wallButton(), insideMargin = small, minHeight = 40.dp)
             Text(if (conv) tr("长按拖动，点按隐藏", "Hold to drag, tap to hide") else tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton(tr("完成", "Done"), { if (conv) s.conv.edit(false) else b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = small, minHeight = 40.dp)
         } else {
             val on = !b.convOn; val fade = Modifier.graphicsLayer { b.frame; alpha = 1 - b.conv.v.coerceIn(0f, 1f) }
             val hist = tr("历史记录", "History"); val hasM = (s.vars["M"]?.f ?: 0.0) != 0.0; val vars = tr("变量", "Variables") + if (hasM) tr("，M 有数值", ", M is set") else ""; val set = tr("设置", "Settings")
             if (b.calcShown) Row(Modifier.align(Alignment.CenterStart).then(fade), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ b.haptic(); b.press("deg") }, enabled = on, backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh, minHeight = 34.dp, minWidth = 52.dp) { Text(if (s.rules.deg) "DEG" else "RAD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                IconButton({ b.haptic(); b.press("deg") }, Modifier.pane(Pane.PILL, pct = 100), enabled = on, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh), minHeight = 34.dp, minWidth = 52.dp) { Text(if (s.rules.deg) "DEG" else "RAD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 IconButton(onVars, Modifier.semantics { contentDescription = vars }, enabled = on, minHeight = 46.dp, minWidth = 46.dp) {
                     Box(contentAlignment = Alignment.Center) { Text("x", fontSize = 23.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif); if (hasM) Text("M", Modifier.offset(13.dp, (-8).dp), color = MiuixTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 }
@@ -176,12 +180,13 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
 }
 
 @Composable
-private fun KeyView(b: Board, c: Cell, pal: Palette, glass: GlassKit?) {
+private fun KeyView(b: Board, c: Cell, pal: Palette) {
+    val page = LocalPage.current
     val path = remember { Path() }; val f = b.face(c.id); val k = Keys.all[f]!!; val name = if (b.zh) k.zh else k.en; val s = b.s
     Box(
         Modifier.layout { m, _ ->
             b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
-            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q; scaleY = q } }
+            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q; scaleY = q; compositingStrategy = CompositingStrategy.ModulateAlpha } }
         }
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
@@ -189,10 +194,10 @@ private fun KeyView(b: Board, c: Cell, pal: Palette, glass: GlassKit?) {
                 val lg = Keys.all[c.id]!!.shift?.let { x -> Keys.all[x]!!.legend ?: Keys.all[x]!!.face[0].v }
                 if (lg != null && b.lcd.v > .01f) { val g = drawContext.canvas.nativeCanvas; g.save(); g.scale(density, density); b.pen.label(g, lg, size.width / density / 2, -4f, 10.5f, pal.legend, b.lcd.v, Paint.Align.CENTER); g.restore() }
             }
-            .then(if (glass != null) glass.key else Modifier)
             .drawBehind {
                 b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
-                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, glass != null)
+                page?.kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, c.px * density - b.conv.v * b.W * density, (c.py + b.lift) * density, size.width, size.height, min(size.width, size.height) / 2 * s.look.r / 100f)
+                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null)
             },
     )
 }

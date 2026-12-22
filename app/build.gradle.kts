@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.anshi1014.miuicalc"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = (findProperty("ver") as String?) ?: "3.0.0-beta1"
+        versionCode = 8
+        versionName = (findProperty("ver") as String?) ?: "3.0.0-beta2"
         // -Ptrial 出一个可以和正式版并排安装的试用版
         if (hasProperty("trial")) applicationIdSuffix = ".trial"
         manifestPlaceholders["label"] = if (hasProperty("trial")) "Miucalc 3 beta" else "Miucalc"
@@ -36,7 +36,6 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-preference:$miuix")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:$miuix")
     implementation("top.yukonga.miuix.kmp:miuix-squircle:$miuix")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:$miuix")
     implementation("androidx.activity:activity-compose:1.13.0")
     testImplementation("junit:junit:4.13.2")
 }

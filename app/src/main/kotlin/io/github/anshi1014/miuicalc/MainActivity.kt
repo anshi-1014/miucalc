@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -78,7 +80,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ColorPicker
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
@@ -127,12 +128,13 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     val ac = Color(l.accent); val on = if (1.05f / (ac.luminance() + .05f) > 2.6f) Color.White else Color(0xFF1A1A1A)
     b.zh = zh; Motion.on = l.anim; Motion.speed = l.speed / 100f; Motion.bounce = l.bounce / 100f; b.pen.font(l.font, l.wt)
     LaunchedEffect(dark) { bars(dark) }
-    val theme = remember(l.accent, dark) {
+    val g = l.isGlass     // 玻璃样式的按钮底、分隔线改成半透明，才透得出底下的玻璃
+    val theme = remember(l.accent, dark, g) {
         val soft = mix(ac, if (dark) Color(0xFF242424) else Color.White, if (dark) .65f else .7f); val tint = mix(ac, if (dark) Color(0xFF242424) else Color.White, if (dark) .8f else .9f)
         ThemeController(
             if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light,
-            lightColors = lightColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft),
-            darkColors = darkColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft),
+            lightColors = lightColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft, secondary = if (g) Color(0x26000000) else Color(0xFFE6E6E6), secondaryVariant = if (g) Color(0x14000000) else Color(0xFFF0F0F0), secondaryContainer = if (g) Color(0x12000000) else Color(0xFFF0F0F0), dividerLine = if (g) Color(0x17000000) else Color(0xFFE0E0E0), onBackgroundVariant = if (g) Color(0x99000000) else Color(0xFF8C93B0)),
+            darkColors = darkColorScheme(primary = ac, onPrimary = on, primaryVariant = ac, disabledPrimary = soft, disabledPrimaryButton = soft, disabledPrimarySlider = soft, primaryContainer = ac, onPrimaryContainer = on, tertiaryContainer = tint, onTertiaryContainer = ac, tertiaryContainerVariant = tint, sliderKeyPointForeground = soft, secondary = if (g) Color(0x38FFFFFF) else Color(0xFF505050), secondaryVariant = if (g) Color(0x1FFFFFFF) else Color(0xFF434343), secondaryContainer = if (g) Color(0x1FFFFFFF) else Color(0xFF434343), dividerLine = if (g) Color(0x1FFFFFFF) else Color(0xFF393939), onBackgroundVariant = if (g) Color(0xA6FFFFFF) else Color(0xFF787E96)),
         )
     }
     val pal = remember(l.accent, dark, l.layout) { Palette(dark, l.isCasio, l.accent, on.toArgb()) }
@@ -162,32 +164,38 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         s.found?.let { if (!Updates.newer(it.version, ver)) s.found = null }
         if (s.auto && System.currentTimeMillis() - s.checked !in 0 until Updates.DAY) try { val r = Updates.latest(ver); s.checked = System.currentTimeMillis(); s.found = r.takeIf { Updates.newer(it.version, ver) }; s.save() } catch (_: java.io.IOException) {}
     }
-    val glass = if (l.isGlass) androidx.compose.runtime.key(l.skin) { rememberGlass(dark, l.r, l.skin == "glass") } else null
+    // 玻璃的底图：每个有自己背景的画面都用同一张，弹窗里的卡片只盖一层白
+    val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val kit = remember(g, dark, win, dens, l.bg && bg != null, bg, l.accent, l.blur, l.dim) { if (g && win.width > 0 && win.height > 0) GlassKit.bake(l, bg?.asAndroidBitmap(), dark, if (dark) Color.Black else Color(0xFFF7F7F7), win, dens) else null }
+    val kitNow = rememberUpdatedState(kit); val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val sheetPage = remember { Page(kitNow) }; val inSheet = remember { Page(kitNow, inset = true) }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
                 Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
-                    Backdrop(l, bg, dark, glass?.source ?: Modifier)
-                    Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal, glass) }
+                    Backdrop(l, bg, dark, home.base)
+                    CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
                     if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { ConvertHome(b) }
                     TopBar(b, dark, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
                     s.found?.let { r -> if (r.version != s.skip && !b.convOn && !s.editing && !s.conv.editing) UpdateHint(r, { open(Sheet.UPDATE) }) { s.skip = r.version; s.found = null; s.save() } }
-                }
-                if (b.toolShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.tool.v.coerceAtLeast(0f) * size.width }) {
-                    Backdrop(l, bg, dark); ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) }
-                }
-                if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
-                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) }
-                }
-                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
-                WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
-                    val close = { sheetOn = false }
-                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
-                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     }
                 }
+                if (b.toolShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.tool.v.coerceAtLeast(0f) * size.width }) {
+                    Backdrop(l, bg, dark, toolPage.base); CompositionLocalProvider(LocalPage provides toolPage.takeIf { g }) { ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) } }
+                }
+                if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
+                    if (g) Backdrop(l, bg, dark, setPage.base)
+                    CompositionLocalProvider(LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
+                }
+                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
+                CompositionLocalProvider(LocalPage provides sheetPage.takeIf { g }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
+                    val close = { sheetOn = false }
+                    CompositionLocalProvider(LocalPage provides inSheet.takeIf { g }) { Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
+                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
+                    } }
+                } }
             }
         }
     }
@@ -224,7 +232,7 @@ private fun MathImage(b: Board, c: List<Node>, z: Float, maxW: Float, alpha: Flo
 private fun History(b: Board, close: () -> Unit) {
     val s = b.s; if (s.past.isEmpty()) return Note(tr("还没有记录。按 = 算完的算式会留在这里。", "Nothing here yet. Press = and your calculation is kept here."))
     val w = b.W - 72; val eq = remember { Node(T.VAR, "=") }
-    Card(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = (b.H * .5f).dp)) {
             items(s.past.size) { i ->
                 val h = s.past[i]
@@ -243,7 +251,7 @@ private fun History(b: Board, close: () -> Unit) {
 @Composable
 private fun Vars(b: Board, close: () -> Unit) {
     val s = b.s
-    Card(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         for (n in listOf("A", "B", "C", "D", "E", "F", "M")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(n, Modifier.width(30.dp), color = MiuixTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, b.W - 190) }
@@ -261,7 +269,7 @@ private fun PickKey(b: Board, pal: Palette, id: String, close: () -> Unit) {
             for (k in row) { val used = k.id in keys && k.id != id; val name = if (b.zh) k.zh else k.en
                 Spacer(Modifier.weight(1f).height(48.dp).semantics { contentDescription = name }.clickable(role = Role.Button) {
                     val n = keys.toMutableList(); val i = n.indexOf(id); val j = n.indexOf(k.id); if (i >= 0) { if (j >= 0) n[j] = id; n[i] = k.id }; b.s.applyLook(l.withKeys(n)); b.arrange(true); close()
-                }.graphicsLayer { alpha = if (used) .5f else 1f }.drawBehind { keyCap(b.pen, l.copy(kop = 100), pal, k.id, b.s.rules.deg, 17f, path, dashed = k.id == id) }) }
+                }.graphicsLayer { alpha = if (used) .5f else 1f }.pane(Pane.KEY, pct = l.r).drawBehind { keyCap(b.pen, l.copy(kop = 100), pal, k.id, b.s.rules.deg, 17f, path, dashed = k.id == id, glassy = l.isGlass) }) }
             repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -271,7 +279,7 @@ private fun PickKey(b: Board, pal: Palette, id: String, close: () -> Unit) {
 @Composable
 private fun Colour(start: Int, done: (Int) -> Unit) {
     var c by remember { mutableStateOf(Color(start)) }
-    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) { ColorPicker(c, { c = it }) }
+    Panel(Modifier.fillMaxWidth(), inside = PaddingValues(16.dp)) { ColorPicker(c, { c = it }) }
     TextButton(tr("使用这个颜色", "Use this colour"), { done(c.copy(alpha = 1f).toArgb()) }, Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
 }
 
@@ -285,5 +293,5 @@ private fun SaveLook(s: CalcState, close: () -> Unit) {
 @Composable
 private fun Licenses(maxH: androidx.compose.ui.unit.Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current; val parts = remember { ctx.assets.open("licenses.txt").bufferedReader().use { it.readText() }.split("\n\n") }
-    Card(Modifier.fillMaxWidth()) { LazyColumn(Modifier.heightIn(max = maxH), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { items(parts) { Text(it.trim(), fontSize = 13.sp) } } }
+    Panel(Modifier.fillMaxWidth()) { LazyColumn(Modifier.heightIn(max = maxH), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { items(parts) { Text(it.trim(), fontSize = 13.sp) } } }
 }
