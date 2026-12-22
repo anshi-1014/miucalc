@@ -17,15 +17,25 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Real fractions**: shown stacked, can be nested, and switch to decimals with one tap
 - **Exact results**: √8 gives 2√2, and 1/3 + 1/6 gives 1/2
 - **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
-- **14 converters**: length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
+- **15 converters**: currency, length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
-- **Your own look**: move keys and converters around, choose where the text sits, change the theme colour, corners, font and background, and save it all as a preset
+- **Flat or glass**: switch styles at any time. The glass is blurred once and reused, so it stays smooth, and it works on older phones too
+- **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply
+- **Your own look**: move keys and converters around, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
 - **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce
-- **History and variables**: kept on your phone, and the app never needs the internet
+- **Undo, history and variables**: step back after a mistake, and pick up old calculations
+- **Private**: your calculations, amounts and photos never leave your phone
+
+## When it goes online
+
+The app only connects for two things, and works offline for everything else:
+
+- **Exchange rates**, from [Frankfurter](https://frankfurter.dev), when you open Currency. Offline, it uses the last rates and shows their date. These are reference rates, so banks and money changers will differ.
+- **Update checks**, from GitHub, at most once a day. You can turn them off in About.
 
 ## Build it yourself
 
-You need JDK 17, Android SDK 37 and Gradle 9.7.1:
+You need JDK 17, Android SDK 37 and Gradle 9.9.3:
 
 ```
 gradle :app:assembleRelease

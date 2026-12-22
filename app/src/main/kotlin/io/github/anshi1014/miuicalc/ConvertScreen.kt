@@ -121,8 +121,8 @@ fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
         drawRoundRect(track, cornerRadius = CornerRadius(r)); drawRoundRect(thumb, Offset(x, p), Size(w, size.height - 2 * p), CornerRadius(r - p))
     }) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
-            val on = b.convOn == (i == 1)
-            Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = on; onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            val on = b.convNear == (i == 1)
+            Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = b.convOn == (i == 1); onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                 Text(t, color = if (on) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
             }
         }

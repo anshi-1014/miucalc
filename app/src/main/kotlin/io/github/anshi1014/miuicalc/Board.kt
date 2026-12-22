@@ -151,10 +151,12 @@ class Board(val s: CalcState, val pen: Pen) {
     fun edit(on: Boolean) { s.editing = on; if (on) { showConv(false); s.conv.editing = false }; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
     fun showPage(on: Boolean) { pageOpen = on; if (on) pageShown = true; page.to(if (on) 0f else 1f); kick() }
 
-    fun showConv(on: Boolean, v: Float = 0f) { convDrag = false; convOn = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); if (Motion.on && v != 0f) conv.d = v.coerceIn(-6f, 6f); kick() }
+    fun showConv(on: Boolean, v: Float = 0f) { convDrag = false; convOn = on; convNear = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); if (Motion.on && v != 0f) conv.d = v.coerceIn(-6f, 6f); kick() }
     /** 拖顶部的滑块，两个画面跟着手指走 */
     private var convDrag = false
-    fun dragConv(x: Float) { convDrag = true; convShown = true; calcShown = true; conv.snap(x); kick() }
+    /** 滑块离哪一边近，文字就强调哪一边 */
+    var convNear by mutableStateOf(false); private set
+    fun dragConv(x: Float) { convNear = x > .5f; convDrag = true; convShown = true; calcShown = true; conv.snap(x); kick() }
     /** 壁纸页 */
     val wall = Spring(1f, 300f)
     var wallOn by mutableStateOf(false); private set

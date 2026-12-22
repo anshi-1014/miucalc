@@ -108,7 +108,7 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
     // 玻璃底已经画好了，这里只盖一层颜色
-    val cover = if (!glassy) look.kop / 100f else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
+    val cover = if (!glassy) (if (solid) .4f + .6f * look.kop / 100f else look.kop / 100f) else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
     if (cover > 0) fill(Color(bg), cover)
     if (glow > .01f) fill(if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, .14f * glow.coerceIn(0f, 1f))
     if (dashed) { val s = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))); if (glassy) drawRoundRect(Color(pal.accent), cornerRadius = CornerRadius(r), alpha = .55f, style = s) else drawPath(path, Color(pal.accent), alpha = .55f, style = s) }

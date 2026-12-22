@@ -13,6 +13,7 @@ def go(n, last=False):
     tap(n, last=last); time.sleep(slow)
 def drag(p, q, hold=None, steps=10):
     """按住 p 拖到 q，可以停住截图，再放手"""
+    if basic: sh(f'input swipe {p[0]} {p[1]} {q[0]} {q[1]} 500'); return time.sleep(slow)      # 旧系统没有分段按住的指令
     sh(f'input motionevent DOWN {p[0]} {p[1]}; ' + '; '.join(f'input motionevent MOVE {int(p[0]+(q[0]-p[0])*i/steps)} {int(p[1]+(q[1]-p[1])*i/steps)}' for i in range(1, steps + 1)))
     if hold: time.sleep(.4); shot(hold)
     sh(f'input motionevent UP {q[0]} {q[1]}'); time.sleep(slow)
@@ -51,6 +52,7 @@ if part == 'c':
     go('Convert'); check('首页有汇率', 'Currency'); shot('30_home'); go('Currency'); time.sleep(8); shot('31_money'); t = texts(); hint = next((x for x in t if x.startswith('1 MYR = ')), ''); rate = float(hint.split()[3]) if hint else 0; ok('拿到汇率', .1 < rate < .5, hint); ok('写明日期', any(re.match(r'Rates from 20\d\d-\d\d-\d\d', x) for x in t), [x for x in t if 'ates' in x])
     x = tree(); [tap(k, x, True) for k in '1 0 0'.split()]; time.sleep(1); t = texts(); val = next((float(x) for x in t if re.match(r'^\d+\.\d\d$', x)), 0); ok('100 马币', abs(val - 100 * rate) < .02, f'{val} {rate}'); tap('Swap units'); time.sleep(1); t = texts(); val = next((float(x) for x in t if re.match(r'^\d+\.\d\d$', x)), 0); ok('对调', abs(val * rate - 100) < .1, val); shot('32_swap')
     go('Malaysian Ringgit'); shot('33_list'); p = find('Search currencies') or (w // 2, h // 2); sh(f'input tap {p[0]} {p[1]}'); time.sleep(2); sh('input text sing'); time.sleep(2); shot('34_search'); go('Singapore Dollar'); time.sleep(1); check('换成新元', 'SGD'); shot('35_sgd'); back()
+    if basic: finish('3.0 测试 c'); sys.exit()        # 这台旧模拟器断不了网
     sh('svc wifi disable'); sh('svc data disable'); time.sleep(6); sh(f'am force-stop {PKG}'); start(); go('Convert'); go('Currency'); time.sleep(3); ok('没网用上次的汇率', any(x.startswith('1 USD = ') for x in texts()), [x for x in texts() if 'USD' in x])
     p = find(next((x for x in texts() if x.startswith('Rates from')), 'x'), quiet=True); p and sh(f'input tap {p[0]} {p[1]}'); time.sleep(10); t = texts(); ok('没网会说明日期', any(x.startswith('Offline. Using rates from 20') for x in t), [x for x in t if 'ates' in x]); shot('36_offline'); back(); back()
     sh(f'pm clear {PKG}'); start(); go('Convert'); go('Currency'); time.sleep(10); check('第一次就没网', ['No rates yet. Connect to the internet and try again.', 'Try again']); shot('37_none'); sh('svc wifi enable'); sh('svc data enable'); time.sleep(15); go('Try again'); time.sleep(8); ok('连上后再试成功', any(x.startswith('1 MYR = ') for x in texts())); shot('38_again')

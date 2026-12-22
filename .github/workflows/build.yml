@@ -74,17 +74,11 @@ jobs:
             adb push ci/bg.jpg /sdcard/Pictures/bg.jpg
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/bg.jpg
             ${{ matrix.cmd }}
-      - uses: actions/upload-artifact@v4
+      # 每份测完就各自加进 ci-out，不用等最慢的那一份
+      - name: Share output
         if: always()
-        with: { name: "test-${{ matrix.name }}", path: out }
-
-  collect:
-    if: always() && github.ref == 'refs/heads/miuix' && needs.build.result == 'success'
-    needs: [build, emulator]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { pattern: test-*, path: out, merge-multiple: true }
-      - name: Save output
         run: |
-          mkdir -p out && cd out && echo "$GITHUB_SHA" > tested.txt && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
+          mkdir -p out && echo "$GITHUB_SHA" > "out/done-${{ matrix.name }}"
+          for i in $(seq 1 12); do
+            rm -rf share && git clone -q --depth 1 -b ci-out "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" share && cp -r out/. share/ && (cd share && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "test ${{ matrix.name }}" && git push -q origin ci-out) && break; sleep $((RANDOM % 8 + 2))
+          done

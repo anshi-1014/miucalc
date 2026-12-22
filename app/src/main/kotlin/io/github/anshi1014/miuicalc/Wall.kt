@@ -89,8 +89,8 @@ fun DrawScope.scenery(id: String, dark: Boolean, accent: Color) {
         "violet" -> { slant(if (dark) c(0x1D1233) else c(0xF8F1FF), if (dark) c(0x2B1950) else c(0xE4D7FF))
             fun band(y: Float, t: Float, k: Color) { val p = Path(); p.moveTo(0f, h * (y + .13f)); p.lineTo(w, h * (y - .07f)); p.lineTo(w, h * (y - .07f + t)); p.lineTo(0f, h * (y + .13f + t)); p.close(); drawPath(p, k) }
             if (dark) { band(.46f, .12f, c(0x57339F)); band(.64f, .13f, c(0x8A3180)); band(.84f, .14f, c(0x3D3199)) } else { band(.46f, .12f, c(0xCDB2FF)); band(.64f, .13f, c(0xF3B1E2)); band(.84f, .14f, c(0xA998FF)) } }
-        "sunset" -> if (dark) { down(c(0x1F1430), c(0x54243F), c(0x7A3A33)); blob(.52f, .54f, .22f, c(0xD9713A), .8f); wave(.68f, .07f, .8f, .1f, c(0x5A2A55)); wave(.82f, .06f, 1.1f, .6f, c(0x351D48)) }
-            else { down(c(0xFFF7EA), c(0xFFDCC4), c(0xF9B7B4)); blob(.52f, .54f, .22f, c(0xFF9B62), .8f); wave(.68f, .07f, .8f, .1f, c(0xE79AAF)); wave(.82f, .06f, 1.1f, .6f, c(0xA98AD0)) }
+        "sunset" -> if (dark) { down(c(0x1F1430), c(0x54243F), c(0x7A3A33)); blob(.52f, .54f, .22f, c(0xA8487A), .8f); wave(.68f, .07f, .8f, .1f, c(0x5A2A55)); wave(.82f, .06f, 1.1f, .6f, c(0x351D48)) }
+            else { down(c(0xFFF7EA), c(0xFFDCC4), c(0xF9B7B4)); blob(.52f, .54f, .22f, c(0xFFA08C), .8f); wave(.68f, .07f, .8f, .1f, c(0xE79AAF)); wave(.82f, .06f, 1.1f, .6f, c(0xA98AD0)) }
         "mono" -> { down(if (dark) c(0x18181A) else c(0xFAFAFB), if (dark) c(0x2E2F33) else c(0xDCDDE1)); for (i in 3 downTo 0) drawCircle(if (dark) c(0x8E9097) else c(0x8A8C93), w * (.16f + i * .2f), Offset(w * .82f, h * .72f), if (i % 2 == 0) .34f else .16f, Stroke(w * .1f)) }
         "accent" -> if (dark) slant(accent.to(Color.Black, .84f), accent.to(Color.Black, .60f)) else slant(accent.to(Color.White, .90f), accent.to(Color.White, .62f))
         else -> glassBackground(dark, accent)

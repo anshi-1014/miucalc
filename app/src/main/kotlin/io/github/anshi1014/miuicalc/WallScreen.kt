@@ -136,10 +136,10 @@ fun WallPreview(b: Board, pal: Palette, dark: Boolean, d: Draft, win: IntSize, d
                     ph = p.copy(z = z, x = if (abs(rx) < 2) p.x else (p.x + pan.x / rx).coerceIn(0f, 1f), y = if (abs(ry) < 2) p.y else (p.y + pan.y / ry).coerceIn(0f, 1f))
                 }
             }.pointerInput(Unit) {})
+            if (d.pic != null) {
+                Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp).pane(Pane.PILL, pct = 100).drawBehind { if (!glass) drawRoundRect(if (dark) Color(0xE6242424) else Color(0xE6FFFFFF), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }) { Text(tr("拖动调整位置，双指缩放", "Drag to move, pinch to zoom"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, textAlign = TextAlign.Center) }
+            }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
-                ph?.let { p ->
-                    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).pane(Pane.PILL, pct = 100).drawBehind { if (!glass) drawRoundRect(if (dark) Color(0xE6242424) else Color(0xE6FFFFFF), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }) { Text(tr("拖动调整位置，双指缩放", "Drag to move, pinch to zoom"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, textAlign = TextAlign.Center) }
-                }
                 Panel(Modifier.fillMaxWidth()) {
                     ph?.let { p ->
                         Slide(tr("模糊", "Blur"), 0..40, 1, p.blur, { "$it" }) { ph = p.copy(blur = it) }
