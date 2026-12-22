@@ -1,5 +1,14 @@
 package io.github.anshi1014.miuicalc
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -54,8 +63,6 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -88,10 +95,16 @@ private fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (
 fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
-    Scaffold(topBar = { SmallTopAppBar(tr("设置", "Settings"), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(MiuixIcons.Back, back) } }) }) { pad ->
+    Scaffold(topBar = { SmallTopAppBar(tr("设置", "Settings"), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
             Preview(b, pal)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+                item {
+                    Group(tr("样式", "Style")) {
+                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
+                        if (!realGlass) Text(tr("这台手机的系统低于安卓 13，玻璃会用半透明代替。", "This phone runs a version below Android 13, so glass is shown as a translucent style."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
+                    }
+                }
                 item {
                     Group(tr("键盘", "Keypad")) {
                         Pick(tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("经典样式", "Classic style")), l.layout) { set(l.copy(layout = it), true) }
@@ -163,7 +176,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                 item { Group(tr("语言", "Language")) { Pick(null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }
@@ -184,18 +197,48 @@ private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -
 fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
 private const val REPO = "https://github.com/anshi-1014/miucalc"
 
-/** 关于：链接都交给浏览器，App 自己不联网 */
+fun browse(ctx: Context, s: CalcState, u: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: ActivityNotFoundException) { s.toast("手机里没有可以打开链接的 App", "No app on this phone can open links") } }
+
+/** 显示区顶端的小提示，不挡按键 */
 @Composable
-fun About(s: CalcState, onLicense: () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    fun go(u: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: ActivityNotFoundException) { s.toast("手机里没有可以打开链接的 App", "No app on this phone can open links") } }
+fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
+    val no = tr("跳过这个版本", "Skip this version")
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.clip(CircleShape).background(MiuixTheme.colorScheme.surfaceContainerHigh).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Box(Modifier.size(38.dp).clickable(role = Role.Button, onClick = skip).semantics { contentDescription = no }, contentAlignment = Alignment.Center) { Text("×", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 18.sp) }
+        }
+    }
+}
+
+@Composable
+fun UpdateNotes(s: CalcState, maxH: androidx.compose.ui.unit.Dp, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val r = remember { s.found } ?: return
+    Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    if (r.notes.isNotEmpty()) Card(Modifier.fillMaxWidth()) { Text(r.notes, Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()).padding(16.dp), fontSize = 14.sp) }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton(tr("跳过这个版本", "Skip this version"), { s.skip = r.version; s.found = null; s.save(); close() }, Modifier.weight(1f))
+        TextButton(tr("去下载", "Download"), { browse(ctx, s, r.url); close() }, Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+    }
+}
+
+/** 关于：除了检查更新，链接都交给浏览器 */
+@Composable
+fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val scope = rememberCoroutineScope(); var state by remember { mutableStateOf("") }
+    fun check() {
+        if (state == "busy") return; state = "busy"
+        scope.launch { state = try { val mine = version(ctx); val r = Updates.latest(mine); s.checked = System.currentTimeMillis(); val up = Updates.newer(r.version, mine); s.skip = ""; s.found = r.takeIf { up }; s.save(); if (up) { onUpdate(); "" } else "ok" } catch (_: java.io.IOException) { "fail" } }
+    }
+    fun go(u: String) = browse(ctx, s, u)
     val icon = remember { val d = ctx.packageManager.getApplicationIcon(ctx.packageName); val n = 216; Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { d.setBounds(0, 0, n, n); d.draw(Canvas(it)) }.asImageBitmap() }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(icon, null, Modifier.size(72.dp)); Text("Miucalc", Modifier.padding(top = 10.dp), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
         Text(tr("版本 ", "Version ") + version(ctx), Modifier.padding(top = 2.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
     }
     Card(Modifier.fillMaxWidth()) {
-        ArrowPreference(tr("检查更新", "Check for updates"), summary = tr("用浏览器打开发布页", "Opens the release page in your browser"), onClick = { go("$REPO/releases/latest") })
+        ArrowPreference(tr("检查更新", "Check for updates"), summary = when (state) { "busy" -> tr("正在检查…", "Checking…"); "ok" -> tr("已经是最新版本", "You have the latest version"); "fail" -> tr("查不到。检查网络后再试一次", "Couldn't check. Check your connection and try again"); else -> tr("点一下马上检查", "Tap to check now") }, onClick = { check() })
+        SwitchPreference(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
         ArrowPreference(tr("源码", "Source code"), summary = REPO.removePrefix("https://"), onClick = { go(REPO) })
         ArrowPreference(tr("反馈问题", "Report a problem"), summary = "GitHub Issues", onClick = { go("$REPO/issues") })
         ArrowPreference(tr("开源授权", "Open-source licences"), onClick = onLicense)

@@ -1,6 +1,6 @@
 """在模拟器里像真人一样点一遍，存下截图。"""
 from ui import *
-sh('settings put global window_animation_scale 1'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(4)
+sh('settings put global window_animation_scale 1'); sh(f'am start -W -n {MAIN}'); time.sleep(4)
 keys('AC 1 F 2 > + R 8 > * 3 2^'); shot('01_edit'); keys('='); shot('02_done'); keys('SD'); shot('03_dec')
 w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
 sh(f'input swipe {w//2} {h*7//10} {w//2} {h*4//10} 250'); shot('04_open'); tap('Second function'); shot('05_shift'); tap('Second function')
@@ -19,5 +19,5 @@ else:
     if m: q = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', m[0]).group(1)))); sh(f'input tap {(q[0]+q[2])//2} {(q[1]+q[3])//2}')
     else: print(re.findall(r'(?:text|content-desc)="([^"]+)"', x)[:30]); back()
     time.sleep(3); shot('17_bgset'); back(); keys('全部清除 7 分数 3 等于'); shot('18_bg'); sh('cmd uimode night yes'); time.sleep(1); shot('19_dark')
-    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3); shot('20_reopen')
+    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {MAIN}'); time.sleep(3); shot('20_reopen')
 log = adb('logcat', '-d', '-b', 'crash').decode(errors='replace'); open(f'{OUT}/crash.txt', 'w').write(log); print('CRASH:' if PKG in log else 'no crash', log[-3500:] if PKG in log else '')

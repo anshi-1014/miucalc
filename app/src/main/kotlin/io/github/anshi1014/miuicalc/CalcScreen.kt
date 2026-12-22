@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -63,9 +64,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Recent
-import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
@@ -95,12 +93,14 @@ private fun faceBox(pen: Pen, look: Look, id: String, deg: Boolean): Box {
 }
 
 /** 画一个键帽，主界面、设置预览和选键面板共用 */
-fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false) {
+fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false) {
     val k = Keys.get(id); val w = size.width; val h = size.height; if (w < 1 || h < 1) return
     path.rewind(); path.addSquircleRect(w, h, min(w, h) / 2 * look.r / 100f)
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
-    drawPath(path, Color(bg), alpha = look.kop / 100f)
+    // 玻璃底由 miuix 画好了，这里只盖一层颜色
+    val cover = if (!glassy) look.kop / 100f else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
+    if (cover > 0) drawPath(path, Color(bg), alpha = cover)
     if (glow > .01f) drawPath(path, if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, alpha = .14f * glow.coerceIn(0f, 1f))
     if (dashed) drawPath(path, Color(pal.accent), alpha = .55f, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
     val col = if (solid) pal.on else when (k.kind) { Kind.FN -> pal.fnk; Kind.OP -> if (pal.casio) pal.ink else pal.accent; Kind.AC -> pal.accent; else -> pal.ink }
@@ -112,7 +112,7 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 }
 
 @Composable
-fun CalcScreen(b: Board, pal: Palette) {
+fun CalcScreen(b: Board, pal: Palette, glass: GlassKit?) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
     val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density
     LaunchedEffect(px, it, ib) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib) }
@@ -140,7 +140,7 @@ fun CalcScreen(b: Board, pal: Palette) {
         ) {
             val spoken = b.s.rev.let { s.err?.let { e -> if (b.zh) e.zh else e.en } ?: (toText(s.ed.root.c) + (s.form?.let { f -> " = " + toText(f.c) } ?: "")) }
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
-            for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
+            for (c in b.cells) key(c.id) { KeyView(b, c, pal, glass) }
             if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Egg.SIZE * .84f } }; Spacer(Modifier.fillMaxSize().drawBehind { b.frame; egg(b, paint) }) }
         }
     }
@@ -168,15 +168,15 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
             }
             Box(Modifier.align(Alignment.Center)) { ModeSwitch(b, dark, (room - 208.dp).coerceIn(104.dp, 176.dp)) }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-                if (b.calcShown) IconButton(onHistory, fade, enabled = on, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Recent, hist) }
-                IconButton({ b.showPage(true) }, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Settings, set) }
+                if (b.calcShown) IconButton(onHistory, fade, enabled = on, minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Recent(), hist, Modifier.size(25.dp)) }
+                IconButton({ b.showPage(true) }, minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Settings(), set, Modifier.size(25.dp)) }
             }
         }
     }
 }
 
 @Composable
-private fun KeyView(b: Board, c: Cell, pal: Palette) {
+private fun KeyView(b: Board, c: Cell, pal: Palette, glass: GlassKit?) {
     val path = remember { Path() }; val f = b.face(c.id); val k = Keys.all[f]!!; val name = if (b.zh) k.zh else k.en; val s = b.s
     Box(
         Modifier.layout { m, _ ->
@@ -186,9 +186,13 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
                 b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
-                val look = s.look; keyCap(b.pen, look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing)
                 val lg = Keys.all[c.id]!!.shift?.let { x -> Keys.all[x]!!.legend ?: Keys.all[x]!!.face[0].v }
                 if (lg != null && b.lcd.v > .01f) { val g = drawContext.canvas.nativeCanvas; g.save(); g.scale(density, density); b.pen.label(g, lg, size.width / density / 2, -4f, 10.5f, pal.legend, b.lcd.v, Paint.Align.CENTER); g.restore() }
+            }
+            .then(if (glass != null) glass.key else Modifier)
+            .drawBehind {
+                b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
+                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, glass != null)
             },
     )
 }

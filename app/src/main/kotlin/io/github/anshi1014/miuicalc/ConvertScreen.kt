@@ -97,10 +97,6 @@ import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val weekZh = "日一二三四五六"
@@ -196,7 +192,7 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
     val c = b.s.conv; val t = Tool.of(c.tool); val back = tr("返回", "Back")
     Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding().navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
-            IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Back, back) }
+            IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
             Text(tr(t.zh, t.en), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -237,7 +233,7 @@ private fun UnitBody(b: Board, m: Measurement, onUnit: (Int) -> Unit) {
             Row(Modifier.fillMaxWidth().height(88.dp).padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(.42f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = pickUnit, role = Role.Button) { onUnit(side) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f, false)) { Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (u.sym != name) Text(u.sym, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp, maxLines = 1) }
-                    Icon(MiuixIcons.Basic.ArrowUpDown, null, Modifier.padding(start = 6.dp).size(width = 10.dp, height = 16.dp), MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    Icon(Icons.UpDown, null, Modifier.padding(start = 6.dp).size(width = 10.dp, height = 16.dp), MiuixTheme.colorScheme.onSurfaceVariantActions)
                 }
                 Num(b, c.shown(m, side), on, 34f, Modifier.weight(.58f).fillMaxHeight().semantics { selected = on }) { c.choose(m, side) }
             }
@@ -380,7 +376,7 @@ fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
                     Text(tr(u.zh, u.en), Modifier.weight(1f), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     val v = c.valueIn(m, u)?.let { Fmt.num(it, b.s.rules.sep) } ?: "—"
                     Text(if (tr(u.zh, u.en) == u.sym) v else "$v ${u.sym}", Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, maxLines = 1)
-                    Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterEnd) { if (on) Icon(MiuixIcons.Basic.Check, null, Modifier.size(18.dp), ink) }
+                    Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterEnd) { if (on) Icon(Icons.Check, null, Modifier.size(18.dp), ink) }
                 }
             }
         }

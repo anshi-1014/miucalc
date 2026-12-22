@@ -1,6 +1,6 @@
 """模拟器测试共用的小工具。"""
 import re, subprocess, sys, time, os
-OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); PKG = 'io.github.anshi1014.miuicalc'
+OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); PKG = os.environ.get('PKG', 'io.github.anshi1014.miuicalc'); MAIN = f'{PKG}/io.github.anshi1014.miuicalc.MainActivity'
 def adb(*a, **k): return subprocess.run(['adb', *a], capture_output=True, **k).stdout
 def sh(c): return adb('shell', c).decode()
 def tree():
@@ -42,7 +42,7 @@ def check(name, want, x=None):
         if not miss: break
         time.sleep(1); x = None
     print('OK  ' if not miss else 'FAIL', name, '' if not miss else f'缺少 {miss}，画面是 {t}'); fails.extend([name] if miss else [])
-def start(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
+def start(): sh(f'am start -W -n {MAIN}'); time.sleep(3)
 def back(): sh('input keyevent 4'); time.sleep(1)
 def ok(name, good, note=''): print('OK  ' if good else 'FAIL', name, note); fails.extend([] if good else [name])
 def finish(title):

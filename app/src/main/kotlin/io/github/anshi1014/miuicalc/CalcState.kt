@@ -21,6 +21,11 @@ class CalcState {
     var ans: V? = null
     val ed = Editor()
     val conv = ConvState(this)
+    /* 检查更新 */
+    var auto by mutableStateOf(true)
+    var checked = 0L
+    var skip = ""
+    var found by mutableStateOf<Release?>(null)
 
     /** 每次显示内容变了就加一，显示区据此重排 */
     var rev by mutableIntStateOf(0); private set
