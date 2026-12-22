@@ -6,6 +6,9 @@ def sh(c): return adb('shell', c).decode()
 def tree():
     for _ in range(4):
         sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml')
+        if "isn't responding" in x or 'isn&apos;t responding' in x:        # 模拟器自己的桌面卡住了，关掉再来
+            n = next((n for n in re.findall(r'<node [^>]*>', x) if 'text="Close app"' in n), None)
+            if n: q = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))); sh(f'input tap {(q[0]+q[2])//2} {(q[1]+q[3])//2}'); time.sleep(3); sh(f'am start -W -n {MAIN}'); time.sleep(3); continue
         if 'hierarchy' in x: return x
         time.sleep(1)
     return ''

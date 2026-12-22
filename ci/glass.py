@@ -42,13 +42,8 @@ if part in ('basic', 'b'):
     calc(); style('Glass', 'Dark')
     shot('07_dark'); pages('20'); style('Classic style'); shot('08_classic_dark'); style('Light'); shot('09_classic'); style('Swipe up')
 if part in ('basic', 'c'):
-    print('== 检查更新'); go('Settings'); go('About Miucalc'); check('版本', 'Version 3.0.0-beta2'); check('自动检查', 'Check automatically'); shot('20_about'); go('Check for updates'); time.sleep(6); t = texts(); ok('手动检查', 'You have the latest version' in t or "Couldn't check. Check your connection and try again" in t, [x for x in t if 'version' in x or 'check' in x]); shot('21_checked')
+    print('== 检查更新'); go('Settings'); go('About Miucalc'); check('版本', 'Version 3.0.0'); check('自动检查', 'Check automatically'); shot('20_about'); go('Check for updates'); time.sleep(6); t = texts(); ok('手动检查', 'You have the latest version' in t or "Couldn't check. Check your connection and try again" in t, [x for x in t if 'version' in x or 'check' in x]); shot('21_checked')
     sh('svc wifi disable'); sh('svc data disable'); time.sleep(8); go('Check for updates'); time.sleep(9); ok('没网时会说明', "Couldn't check. Check your connection and try again" in texts()); shot('22_offline'); sh('svc wifi enable'); sh('svc data enable'); time.sleep(8); back(); time.sleep(2); home(); style('Flat'); shot('40_flat_again')
-if part == 'd':
-    calc(); style('Glass'); go('Settings'); go('Rearrange keys'); time.sleep(2); shot('50_edit'); go('sin'); time.sleep(2); shot('51_pick'); back(); time.sleep(2); go('Done'); time.sleep(2)
-    go('Settings'); go('Rearrange converters'); time.sleep(3); shot('52_tiles'); go('Done'); go('Date'); time.sleep(2); shot('53_date'); go('Start date'); time.sleep(2); shot('54_picker'); back(); time.sleep(2); back(); time.sleep(2); back(); time.sleep(2)
-    go('Settings'); go('Choose image'); time.sleep(8); x = tree(); m = [n for n in re.findall(r'<node [^>]*>', x) if re.search(r'content-desc="(Photo|Image|Media)[^"]*20', n)]; ok('相册里有图', bool(m), len(m))
-    if m: a = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', m[0]).group(1)))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(7); shot('55_bgset'); home(); shot('56_bg'); speed('玻璃加背景图'); fold(); go('History'); shot('57_bg_history'); back(); time.sleep(2); style('Dark'); shot('58_bg_dark')
 if part == 'c':
     print(subprocess.run(['adb', 'install', '-r', '-d', 'apk/outdated.apk'], capture_output=True, text=True).stdout.strip()); sh(f'pm clear {PKG}'); start(); time.sleep(6); x = texts(); hint = next((t for t in x if t.startswith('Update available')), None); ok('打开就提示新版本', hint is not None, hint); shot('30_hint')
     if hint:

@@ -12,9 +12,6 @@ android {
         targetSdk = 37
         versionCode = 9
         versionName = (findProperty("ver") as String?) ?: "3.0.0"
-        // -Ptrial 出一个可以和正式版并排安装的试用版
-        if (hasProperty("trial")) applicationIdSuffix = ".trial"
-        manifestPlaceholders["label"] = if (hasProperty("trial")) "Miucalc 3 beta" else "Miucalc"
     }
     // 正式签名放在 GitHub Secrets；没有时用临时签名，只供测试
     val ks = System.getenv("KEYSTORE_FILE")
