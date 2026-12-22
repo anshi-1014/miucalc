@@ -2,9 +2,9 @@
 
 [English](README.md) | **简体中文**
 
-小米 HyperOS 风格的安卓科学计算器，用 [miuix](https://github.com/compose-miuix-ui/miuix) 制作。
+小米 HyperOS 风格的安卓科学计算器和单位换算，用 [miuix](https://github.com/compose-miuix-ui/miuix) 制作。
 
-![Miucalc 界面预览](docs/preview.jpg)
+![Miucalc 界面预览](docs/preview.zh-CN.jpg)
 
 ## 下载
 

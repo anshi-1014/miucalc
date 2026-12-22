@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A HyperOS-style scientific calculator for Android, built with [miuix](https://github.com/compose-miuix-ui/miuix).
+A HyperOS-style scientific calculator and unit converter for Android, built with [miuix](https://github.com/compose-miuix-ui/miuix).
 
 ![Miucalc screenshots](docs/preview.jpg)
 
