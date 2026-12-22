@@ -54,5 +54,5 @@ object Frost {
         val d = l - (.3f * c[0] + .59f * c[1] + .11f * c[2]); val t = FloatArray(3) { c[it] + d }; val lo = t.min(); val hi = t.max()
         return FloatArray(3) { var v = t[it]; if (lo < 0) v = l + (v - l) * l / maxOf(l - lo, 1e-4f); if (hi > 1) v = l + (v - l) * (1 - l) / maxOf(hi - l, 1e-4f); c[it] + (v - c[it]) * k }
     }
-    private fun pack(r: Float, g: Float, b: Float): Int { fun q(v: Float) = (v * 255 + .5f).toInt().coerceIn(0, 255); return (0xFF shl 24) or (q(r) shl 16) or (q(g) shl 8) or q(b) }
+    private fun pack(r: Float, g: Float, b: Float): Int { fun q(v: Float): Int { return (v * 255 + .5f).toInt().coerceIn(0, 255) }; return (0xFF shl 24) or (q(r) shl 16) or (q(g) shl 8) or q(b) }
 }
