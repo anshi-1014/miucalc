@@ -150,6 +150,7 @@ fun CalcScreen(b: Board, pal: Palette) {
 fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, onReset: () -> Unit) {
     val s = b.s; val small = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp)) {
+        val room = maxWidth
         if (s.editing) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(tr("恢复默认", "Reset"), onReset, insideMargin = small, minHeight = 40.dp)
             Text(tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -163,7 +164,7 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
                     Box(contentAlignment = Alignment.Center) { Text("x", fontSize = 23.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif); if (hasM) Text("M", Modifier.offset(13.dp, (-8).dp), color = MiuixTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
-            Box(Modifier.align(Alignment.Center)) { ModeSwitch(b, dark, (maxWidth - 208.dp).coerceIn(104.dp, 176.dp)) }
+            Box(Modifier.align(Alignment.Center)) { ModeSwitch(b, dark, (room - 208.dp).coerceIn(104.dp, 176.dp)) }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                 if (b.calcShown) IconButton(onHistory, fade, enabled = on, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Recent, hist) }
                 IconButton({ b.showPage(true) }, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Settings, set) }
