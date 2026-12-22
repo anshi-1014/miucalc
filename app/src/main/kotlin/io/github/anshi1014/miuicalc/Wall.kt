@@ -76,7 +76,7 @@ private fun Color.to(o: Color, k: Float) = Color(red + (o.red - red) * k, green 
 
 fun DrawScope.scenery(id: String, dark: Boolean, accent: Color) {
     val w = size.width; val h = size.height
-    fun down(vararg k: Color) = drawRect(Brush.verticalGradient(k.toList(), 0f, h))
+    fun down(a: Color, b: Color, z: Color? = null) = drawRect(Brush.verticalGradient(listOfNotNull(a, b, z), 0f, h))
     fun slant(a: Color, b: Color) = drawRect(Brush.linearGradient(listOf(a, b), Offset.Zero, Offset(w, h)))
     fun blob(x: Float, y: Float, r: Float, k: Color, soft: Float = .75f) = drawCircle(Brush.linearGradient(listOf(k, k.copy(alpha = soft)), Offset(w * x, h * y - w * r), Offset(w * x, h * y + w * r)), w * r, Offset(w * x, h * y))
     /** 从 y 开始往下填满的波浪 */
