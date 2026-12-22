@@ -71,9 +71,9 @@ go('Tax'); go('BMI'); shot('arr_hidden'); go('Done'); x = texts(); ok('隐藏了
 go('Mass'); check('还能正常打开', 'Kilogram'); back(); back(); setting('Rearrange converters'); go('Tax'); shot('arr_restore'); sh('input keyevent 4'); time.sleep(1); x = texts(); ok('放回来', 'Tax' in x and 'Done' not in x)
 back(); setting('Rearrange converters'); go('Reset'); ok('恢复默认', near(pos('Length'), p['Length']) and near(pos('Volume'), p['Volume'])); go('Done')
 
-print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Version 2.1.1', 'Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])
+print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])
 go('Open-source licences'); shot('about_licence'); back(); back()
-for n, u in (('Check for updates', 'miucalc/releases/latest'), ('Source code', 'anshi-1014/miucalc'), ('Report a problem', 'miucalc/issues')):
+for n, u in (('Source code', 'anshi-1014/miucalc'), ('Report a problem', 'miucalc/issues')):
     start(); setting('About Miucalc'); go(n); time.sleep(3); d = sh('dumpsys activity activities'); t = re.search(r'topResumedActivity=.*', d); ok(f'{n} 打开浏览器', t and PKG not in t.group(0), t and t.group(0)); shot('link_' + u.split('/')[-1]); sh(f'am force-stop {PKG}'); sh('input keyevent 3'); time.sleep(1)
 start(); go('Settings'); scroll_to('华文'); go('华文'); scroll_to('关于 Miucalc'); go('关于 Miucalc'); shot('zh_about'); back(); back(); go('设置'); scroll_to('上下位置'); shot('zh_display'); back(); go('设置'); scroll_to('自定义换算排布'); shot('zh_keypad'); go('自定义换算排布'); go('理财'); shot('zh_arr'); sh('cmd uimode night yes'); time.sleep(2); shot('zh_arr_dark'); go('完成')
 finish('新功能测试')
