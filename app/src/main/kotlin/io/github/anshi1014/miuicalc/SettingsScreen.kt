@@ -151,7 +151,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                         ArrowPreference(tr("保存现在的外观", "Save the current look"), summary = tr("包括按键位置", "Includes key positions"), onClick = onSave)
                     }
                 }
-                item { Group(tr("关于", "About")) { ArrowPreference(tr("开源授权", "Open-source licences"), summary = "Miucalc 2.0.1", onClick = onLicense) } }
+                item { Group(tr("关于", "About")) { ArrowPreference(tr("开源授权", "Open-source licences"), summary = "Miucalc 2.0.2", onClick = onLicense) } }
             }
         }
     }

@@ -51,6 +51,14 @@ class Board(val s: CalcState, val pen: Pen) {
     val page = Spring(1f, 300f)
     var pageShown by mutableStateOf(false)
     var pageOpen = false; private set
+    /** 0 是计算，1 是换算 */
+    val conv = Spring(0f, 300f)
+    var convOn by mutableStateOf(false); private set
+    var convShown by mutableStateOf(false); private set
+    var calcShown by mutableStateOf(true); private set
+    val tool = Spring(1f, 300f)
+    var toolOn by mutableStateOf(false); private set
+    var toolShown by mutableStateOf(false); private set
     val scene = Scene()
     val exprA = Spring(1f); val resA = Spring(.55f); val lcd = Spring(0f, 300f); val errA = Spring(0f, 600f)
     var errText = ""
@@ -114,8 +122,11 @@ class Board(val s: CalcState, val pen: Pen) {
     }
     fun resize(w: Float, h: Float, t: Float, b: Float) { if (w == W && h == H && t == insTop && b == insBottom) return; W = w; H = h; insTop = t; insBottom = b; arrange(false) }
     fun setOpen(o: Boolean) { open.to(if (o) 1f else 0f); s.open = o; s.save(); kick() }
-    fun edit(on: Boolean) { s.editing = on; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
+    fun edit(on: Boolean) { s.editing = on; if (on) showConv(false); if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
     fun showPage(on: Boolean) { pageOpen = on; if (on) pageShown = true; page.to(if (on) 0f else 1f); kick() }
+
+    fun showConv(on: Boolean) { convOn = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); kick() }
+    fun showTool(on: Boolean) { toolOn = on; if (on) toolShown = true; tool.to(if (on) 0f else 1f); kick() }
 
     /* ---------- 每一帧 ---------- */
     fun tick(dt: Float): Boolean {
@@ -125,9 +136,11 @@ class Board(val s: CalcState, val pen: Pen) {
         val gone = ArrayList<Cell>()
         for (c in cells) { val m = c.step(dt); on = on || m; if (c.dead && !m && c.pa < .01f) gone += c }
         if (gone.isNotEmpty()) { cells.removeAll(gone); gone.forEach { byId.remove(it.id) } }
-        for (x in arrayOf(page, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
+        for (x in arrayOf(page, conv, tool, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
         on = scene.step(dt) || on
         if (page.still && !pageOpen && pageShown) pageShown = false
+        if (conv.still) { convShown = convOn; calcShown = !convOn }
+        if (tool.still && !toolOn && toolShown) toolShown = false
         frame++; return on
     }
 

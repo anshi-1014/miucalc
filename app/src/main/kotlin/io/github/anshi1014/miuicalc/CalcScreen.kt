@@ -1,8 +1,8 @@
 package io.github.anshi1014.miuicalc
 
 import android.graphics.Paint
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerId
@@ -88,13 +90,13 @@ private val faces = HashMap<String, Box>()
 private var facesFor = ""
 private fun faceBox(pen: Pen, look: Look, id: String, deg: Boolean): Box {
     val f = look.font + look.wt; if (facesFor != f) { faces.clear(); facesFor = f }
-    val k = Keys.all[id]!!; val c = if (id == "deg") listOf(ch(if (deg) "DEG" else "RAD")) else k.face
+    val k = Keys.get(id); val c = if (id == "deg") listOf(ch(if (deg) "DEG" else "RAD")) else k.face
     return faces.getOrPut(if (id == "deg") "deg$deg" else id) { lay(rowOf(c), 100f * k.scale, pen, label = true) }
 }
 
 /** 画一个键帽，主界面、设置预览和选键面板共用 */
 fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false) {
-    val k = Keys.all[id]!!; val w = size.width; val h = size.height; if (w < 1 || h < 1) return
+    val k = Keys.get(id); val w = size.width; val h = size.height; if (w < 1 || h < 1) return
     path.rewind(); path.addSquircleRect(w, h, min(w, h) / 2 * look.r / 100f)
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
@@ -110,11 +112,11 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 }
 
 @Composable
-fun CalcScreen(b: Board, pal: Palette, onHistory: () -> Unit, onVars: () -> Unit, onReset: () -> Unit) {
+fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
     val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density
     LaunchedEffect(px, it, ib) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib) }
-    LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done) { b.blink = !b.blink; b.kick() } } }
+    LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && !b.convOn) { b.blink = !b.blink; b.kick() } } }
 
     Box(Modifier.fillMaxSize().onSizeChanged { px = it }) {
         Box(
@@ -140,17 +142,30 @@ fun CalcScreen(b: Board, pal: Palette, onHistory: () -> Unit, onVars: () -> Unit
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
             for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (s.editing) {
-                TextButton(tr("恢复默认", "Reset"), onReset, insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp), minHeight = 40.dp)
-                Text(tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                TextButton(tr("完成", "Done"), { b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp), minHeight = 40.dp)
-            } else {
-                IconButton({ b.haptic(); b.press("deg") }, backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh, minHeight = 34.dp, minWidth = 56.dp) { Text(if (s.rules.deg) "DEG" else "RAD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                Text(listOfNotNull("SHIFT".takeIf { s.shift }, "M".takeIf { (s.vars["M"]?.f ?: 0.0) != 0.0 }).joinToString("  "), Modifier.padding(start = 10.dp).weight(1f), color = MiuixTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                val hist = tr("历史记录", "History"); val vars = tr("变量", "Variables"); val set = tr("设置", "Settings")
-                IconButton(onHistory, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Recent, hist) }
-                IconButton(onVars, Modifier.semantics { contentDescription = vars }, minHeight = 46.dp, minWidth = 46.dp) { Text("x", fontSize = 23.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif) }
+    }
+}
+
+/** 顶部一排：左右是计算器的按钮，中间切换计算和换算；编辑按键时换成编辑用的按钮 */
+@Composable
+fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, onReset: () -> Unit) {
+    val s = b.s; val small = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp)) {
+        if (s.editing) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(tr("恢复默认", "Reset"), onReset, insideMargin = small, minHeight = 40.dp)
+            Text(tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(tr("完成", "Done"), { b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = small, minHeight = 40.dp)
+        } else {
+            val on = !b.convOn; val fade = Modifier.graphicsLayer { b.frame; alpha = 1 - b.conv.v.coerceIn(0f, 1f) }
+            val hist = tr("历史记录", "History"); val hasM = (s.vars["M"]?.f ?: 0.0) != 0.0; val vars = tr("变量", "Variables") + if (hasM) tr("，M 有数值", ", M is set") else ""; val set = tr("设置", "Settings")
+            if (b.calcShown) Row(Modifier.align(Alignment.CenterStart).then(fade), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ b.haptic(); b.press("deg") }, enabled = on, backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh, minHeight = 34.dp, minWidth = 52.dp) { Text(if (s.rules.deg) "DEG" else "RAD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                IconButton(onVars, Modifier.semantics { contentDescription = vars }, enabled = on, minHeight = 46.dp, minWidth = 46.dp) {
+                    Box(contentAlignment = Alignment.Center) { Text("x", fontSize = 23.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif); if (hasM) Text("M", Modifier.offset(13.dp, (-8).dp), color = MiuixTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+            Box(Modifier.align(Alignment.Center)) { ModeSwitch(b, dark, (maxWidth - 208.dp).coerceIn(104.dp, 176.dp)) }
+            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                if (b.calcShown) IconButton(onHistory, fade, enabled = on, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Recent, hist) }
                 IconButton({ b.showPage(true) }, minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Settings, set) }
             }
         }

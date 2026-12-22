@@ -55,6 +55,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
-private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE }
+private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE }
 
 @Composable
 private fun App(b: Board, bars: (Boolean) -> Unit) {
@@ -146,36 +147,49 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         }
     }
 
-    var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }
     fun open(x: Sheet) { sheet = x; sheetOn = true }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
-    BackHandler(b.pageShown && b.pageOpen || s.editing || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    BackHandler(b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -(1 - b.page.v.coerceIn(0f, 1f)) * .24f * size.width }) {
-                    val m = bg; if (l.bg && m != null) {
-                        Image(m, null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }.then(if (l.blur > 0) Modifier.blur(l.blur.dp) else Modifier), contentScale = ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = l.dim / 100f)))
-                    }
-                    CalcScreen(b, pal, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
+                Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
+                    Backdrop(l, bg)
+                    Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
+                    if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { ConvertHome(b) }
+                    TopBar(b, dark, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
+                }
+                if (b.toolShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.tool.v.coerceAtLeast(0f) * size.width }) {
+                    Backdrop(l, bg); ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) }
                 }
                 if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
                     SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.LICENSE) }
                 }
-                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences") }
+                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
-                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp) }
+                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     }
                 }
             }
+        }
+    }
+}
+
+/** 底色和背景图 */
+@Composable
+private fun Backdrop(l: Look, m: ImageBitmap?) {
+    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface).clipToBounds()) {
+        if (l.bg && m != null) {
+            Image(m, null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }.then(if (l.blur > 0) Modifier.blur(l.blur.dp) else Modifier), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = l.dim / 100f)))
         }
     }
 }

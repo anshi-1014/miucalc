@@ -1,0 +1,355 @@
+package io.github.anshi1014.miuicalc
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
+import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.min
+
+private val weekZh = "日一二三四五六"
+private val weekEn = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private val monthEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private fun Day.text(zh: Boolean) = if (zh) "$y 年 $m 月 $d 日" else "$d ${monthEn[m - 1]} $y"
+private fun Day.weekText(zh: Boolean) = if (zh) "星期${weekZh[week]}" else weekEn[week]
+private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" -> FontFamily.Monospace; else -> FontFamily.Default }
+
+/** 顶部的“计算 | 换算”。滑块位置跟着弹簧走，途中再点也接得上 */
+@Composable
+fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
+    val track = if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (dark) Color(0xFF3D3D40) else Color.White
+    Row(Modifier.width(width).height(36.dp).drawBehind {
+        b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; val r = size.height / 2
+        drawRoundRect(track, cornerRadius = CornerRadius(r)); drawRoundRect(thumb, Offset(x, p), Size(w, size.height - 2 * p), CornerRadius(r - p))
+    }) {
+        for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
+            val on = b.convOn == (i == 1)
+            Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { b.haptic(); b.showConv(i == 1) }.semantics { selected = on }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                Text(t, color = if (on) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun pressScale(on: Boolean, low: Float, look: Look): Float {
+    val v by animateFloatAsState(if (on && look.anim) low else 1f, if (look.anim) spring(1 - look.bounce / 100f, 1100f * look.speed / 100f * look.speed / 100f) else snap(), label = "press"); return v
+}
+
+/** 换算首页：14 个入口 */
+@Composable
+fun ConvertHome(b: Board) {
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp)) {
+        val h = ((maxHeight - 24.dp) / 5).coerceIn(92.dp, 118.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp)) {
+            for (row in Tool.all.chunked(3)) Row(Modifier.fillMaxWidth().height(h)) {
+                for (t in row) {
+                    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val k = pressScale(down, .92f, b.s.look)
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(4.dp).graphicsLayer { scaleX = k; scaleY = k }.clip(RoundedCornerShape(22.dp)).clickable(src, androidx.compose.foundation.LocalIndication.current, role = Role.Button) { b.haptic(); b.s.conv.open(t.id); b.showTool(true) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(t.icon, null, Modifier.size(30.dp), MiuixTheme.colorScheme.onSurface)
+                        Text(tr(t.zh, t.en), Modifier.padding(top = 9.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** 一个换算工具：标题、内容、键盘 */
+@Composable
+fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> Unit) {
+    val c = b.s.conv; val t = Tool.of(c.tool); val back = tr("返回", "Back")
+    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
+            IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(MiuixIcons.Back, back) }
+            Text(tr(t.zh, t.en), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * .46f * b.s.look.size / 100f).coerceIn(full * .4f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
+                }
+                if (keys) Pad(b, pal, pad)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modes(b: Board, names: List<String>) = TabRowWithContour(names, b.s.conv.modeOf(), { b.s.conv.setMode(it) }, Modifier.fillMaxWidth(), maxWidth = 240.dp)
+
+@Composable
+private fun Hint(t: String, color: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary) = Text(t, Modifier.fillMaxWidth().padding(horizontal = 8.dp), color = color, fontSize = 13.sp, textAlign = TextAlign.Center)
+
+/** 会自动缩小的数字；长按复制 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Num(b: Board, t: String, on: Boolean, big: Float, modifier: Modifier, pick: (() -> Unit)? = null) {
+    val l = b.s.look; val copy = tr("复制", "Copy")
+    val touch = if (pick != null) Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = pick) else Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = {})
+    Box(modifier.then(touch).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
+        Text(t, color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(10.sp, big.sp, 1.sp), fontFamily = l.family(), fontWeight = FontWeight(l.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun UnitBody(b: Board, m: Measurement, onUnit: (Int) -> Unit) {
+    val c = b.s.conv; val bad = c.valueIn(m, m.units[0]) == null
+    Card(Modifier.fillMaxWidth()) {
+        for (side in 0..1) {
+            val u = c.units(m, side); val on = side == c.act(m.id); val name = tr(u.zh, u.en); val pickUnit = tr("换单位", "change unit")
+            Row(Modifier.fillMaxWidth().height(88.dp).padding(start = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(.42f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = pickUnit, role = Role.Button) { onUnit(side) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f, false)) { Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (u.sym != name) Text(u.sym, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp, maxLines = 1) }
+                    Icon(MiuixIcons.Basic.ArrowUpDown, null, Modifier.padding(start = 6.dp).size(width = 10.dp, height = 16.dp), MiuixTheme.colorScheme.onSurfaceVariantActions)
+                }
+                Num(b, c.shown(m, side), on, 34f, Modifier.weight(.58f).fillMaxHeight().semantics { selected = on }) { c.choose(m, side) }
+            }
+            if (side == 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        }
+    }
+    val a = c.units(m, 0); val z = c.units(m, 1)
+    if (bad) Hint(tr("不能低于绝对零度（−273.15 °C）", "Can't go below absolute zero (−273.15 °C)"), MiuixTheme.colorScheme.error)
+    else if (!m.neg) Hint("1 ${tr(a.zh, a.sym)} = ${Fmt.num(Units.convert(Q.of(1), a, z), b.s.rules.sep)} ${tr(z.zh, z.sym)}")
+}
+
+@Composable
+private fun RadixBody(b: Board) {
+    val c = b.s.conv; val names = listOf(tr("二进制", "Binary") to "BIN", tr("八进制", "Octal") to "OCT", tr("十进制", "Decimal") to "DEC", tr("十六进制", "Hexadecimal") to "HEX")
+    Card(Modifier.fillMaxWidth()) {
+        for ((i, r) in Radix.all.withIndex()) {
+            val on = i == c.act(); val t = Radix.show(Radix.text(c.radix, r), r, b.s.rules.sep)
+            Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable(role = Role.RadioButton) { c.pick(i) }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(92.dp)) { Text(names[i].first, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text(names[i].second, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 12.sp) }
+                Text(t, Modifier.weight(1f), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
+            }
+            if (i < 3) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        }
+    }
+}
+
+@Composable
+private fun InRow(b: Board, name: String, value: String, unit: String, on: Boolean, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(54.dp).clickable(role = Role.Button, onClick = click).semantics { selected = on }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(.45f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+        Box(Modifier.weight(.55f), contentAlignment = Alignment.CenterEnd) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, Modifier.weight(1f, false), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(11.sp, 22.sp, 1.sp), fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                if (unit.isNotEmpty()) Text(unit, Modifier.padding(start = 6.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutCard(b: Board, outs: List<Out>) = Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(vertical = 6.dp)) {
+        for (o in outs) { val name = tr(o.zh, o.en); if (name.isEmpty()) continue
+            Row(Modifier.fillMaxWidth().height(if (o.big) 56.dp else 40.dp).padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(.42f), color = if (o.big) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = if (o.big) 15.sp else 14.sp, fontWeight = if (o.big) FontWeight.Medium else FontWeight.Normal, maxLines = 2)
+                Num(b, tr(o.v, o.vEn), false, if (o.big) 30f else 17f, Modifier.weight(.58f).fillMaxHeight().then(if (o.big) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormBody(b: Board) {
+    val c = b.s.conv; val all = Tools.all[c.tool]!!; val f = c.form(); val sep = b.s.rules.sep
+    if (all.size > 1) Modes(b, all.map { tr(it.zh, it.en) })
+    Card(Modifier.fillMaxWidth()) {
+        f.fields.forEachIndexed { i, x -> InRow(b, tr(x.zh, x.en), Fmt.typed(c.raw(x), sep), tr(x.unit, x.unitEn), i == c.act()) { c.pick(i) }; if (i < f.fields.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp)) }
+    }
+    OutCard(b, c.outs())
+    if (f.noteZh.isNotEmpty()) Hint(tr(f.noteZh, f.noteEn))
+}
+
+@Composable
+private fun DateBody(b: Board, onDate: (Int) -> Unit) {
+    val c = b.s.conv; val zh = LocalZh.current; val gap = c.modeOf() == 0
+    fun plural(n: Int, w: String) = "$n $w" + if (n == 1) "" else "s"
+    Modes(b, listOf(tr("相差几天", "Days between"), tr("加减天数", "Add or subtract")))
+    Card(Modifier.fillMaxWidth()) {
+        InRow(b, tr("开始日期", "Start date"), c.from.text(zh), c.from.weekText(zh), false) { onDate(0) }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        if (gap) InRow(b, tr("结束日期", "End date"), c.to.text(zh), c.to.weekText(zh), false) { onDate(1) }
+        else InRow(b, tr("天数", "Days"), Fmt.typed(c.daysText(), b.s.rules.sep), tr("天", "days"), true) { c.pick(0) }
+    }
+    if (gap) {
+        val lo = minOf(c.from, c.to); val hi = maxOf(c.from, c.to); val n = (hi.n - lo.n).toInt(); val (y, m, d) = Day.span(lo, hi); val shown = Fmt.group("$n", b.s.rules.sep)
+        OutCard(b, listOfNotNull(
+            Out("相差", "Difference", "$shown 天", if (n == 1) "1 day" else "$shown days", big = true),
+            Out("也就是", "That's", listOfNotNull("$y 年".takeIf { y > 0 }, "$m 个月".takeIf { m > 0 }, "$d 天".takeIf { d > 0 }).joinToString(" "), listOfNotNull(plural(y, "year").takeIf { y > 0 }, plural(m, "month").takeIf { m > 0 }, plural(d, "day").takeIf { d > 0 }).joinToString(" ")).takeIf { n > 27 },
+            Out("按周算", "In weeks", "${n / 7} 周" + if (n % 7 > 0) " ${n % 7} 天" else "", plural(n / 7, "week") + if (n % 7 > 0) " " + plural(n % 7, "day") else "").takeIf { n >= 7 },
+        ))
+        Hint(tr("开始那天不算在内。例如 1 号到 3 号相差 2 天。", "The start date isn't counted. For example, the 1st to the 3rd is 2 days."))
+    } else {
+        val r = c.target(); OutCard(b, listOf(Out("结果", "Result", r?.text(true) ?: "超出范围", r?.text(false) ?: "Out of range", big = true), Out("星期", "Day of the week", r?.weekText(true) ?: "—", r?.weekText(false) ?: "—")))
+        Hint(tr("按 ± 可以往前推。", "Tap ± to count backwards."))
+    }
+}
+
+/* ---------- 键盘：和计算器用同一套键帽，外观设置会一起生效 ---------- */
+@Composable
+private fun Pad(b: Board, pal: Palette, height: Dp) {
+    val c = b.s.conv; val hex = c.tool == "radix"; val r = if (hex) c.radixOf() else 10; val n = b.s.look.gap.dp; val single = c.tool == "date"
+    val left = if (single || Units.of(c.tool)?.neg == true) "neg" else "00"; val unit = Units.of(c.tool) != null
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height).padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+        val w = (maxWidth - n * 3) / 4; val slim = if (hex) 38.dp else 0.dp; val h = (maxHeight - n * 3 - if (hex) slim + n else 0.dp) / 4
+        Column(verticalArrangement = Arrangement.spacedBy(n)) {
+            if (hex) Row(horizontalArrangement = Arrangement.spacedBy(n)) { for (k in "ABCDEF") PadKey(b, pal, "$k", Modifier.weight(1f).height(slim), r == 16) }
+            Row(horizontalArrangement = Arrangement.spacedBy(n)) {
+                Column(verticalArrangement = Arrangement.spacedBy(n)) {
+                    for (row in listOf(listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"), listOf(left, "0", "dot"))) Row(horizontalArrangement = Arrangement.spacedBy(n)) {
+                        for (k in row) PadKey(b, pal, k, Modifier.size(w, h), if (k == "dot") !hex && !single else !k[0].isDigit() || Radix.ok(k[0], r))
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(n)) {
+                    PadKey(b, pal, "del", Modifier.size(w, h)); PadKey(b, pal, "ac", Modifier.size(w, if (single) h * 3 + n * 2 else h)); if (!single) PadKey(b, pal, if (unit) "swap" else "next", Modifier.size(w, h * 2 + n))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: Boolean = true) {
+    val k = Keys.get(id); val name = if (b.zh) k.zh else k.en; val path = remember { Path() }; val scope = rememberCoroutineScope(); val look = b.s.look
+    var down by remember { mutableStateOf(false) }; val scale = pressScale(down, .9f, look); val live by rememberUpdatedState(on)
+    val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
+    Spacer(
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (on) 1f else .35f }
+            .semantics { contentDescription = name; role = Role.Button; if (on) onClick { tap(); true } else disabled() }
+            .pointerInput(id) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false); if (!live) return@awaitEachGesture
+                    down = true; b.haptic(); var held = false; val job: Job? = if (id == "del") scope.launch { delay(420); while (true) { held = true; act(); delay(70) } } else null
+                    try { val up = waitForUpOrCancellation(); if (up != null) { up.consume(); if (!held) act() } } finally { down = false; job?.cancel() }
+                }
+            }
+            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f) },
+    )
+}
+
+/* ---------- 弹出面板 ---------- */
+/** 选单位，同时列出现在的数换成每个单位是多少 */
+@Composable
+fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
+    val c = b.s.conv; val m = Units.of(c.tool) ?: return; val cur = c.units(m, side).id
+    Card(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.heightIn(max = maxH)) {
+            items(m.units.size) { i ->
+                val u = m.units[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.RadioButton) { c.setUnit(m, side, u.id); close() }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(u.zh, u.en), Modifier.weight(1f), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    val v = c.valueIn(m, u)?.let { Fmt.num(it, b.s.rules.sep) } ?: "—"
+                    Text(if (tr(u.zh, u.en) == u.sym) v else "$v ${u.sym}", Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, maxLines = 1)
+                    Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterEnd) { if (on) Icon(MiuixIcons.Basic.Check, null, Modifier.size(18.dp), ink) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PickDate(b: Board, close: () -> Unit) {
+    val c = b.s.conv; val zh = LocalZh.current; val start = if (c.picking == 0) c.from else c.to
+    var y by remember { mutableIntStateOf(start.y) }; var m by remember { mutableIntStateOf(start.m) }; var d by remember { mutableIntStateOf(start.d) }
+    val day = Day.safe(y, m, d); val style = MiuixTheme.textStyles.title3
+    Text("${day.text(zh)}  ${day.weekText(zh)}", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            val year = @Composable { w: Modifier -> NumberPicker(day.y, { y = it }, w, range = Day.MIN..Day.MAX, label = { if (zh) "$it 年" else "$it" }, textStyle = style) }
+            val month = @Composable { w: Modifier -> NumberPicker(day.m, { m = it }, w, range = 1..12, label = { if (zh) "$it 月" else monthEn[it - 1] }, wrapAround = true, textStyle = style) }
+            val date = @Composable { w: Modifier -> NumberPicker(day.d, { d = it }, w, range = 1..Day.len(day.y, day.m), label = { if (zh) "$it 日" else "$it" }, wrapAround = true, textStyle = style) }
+            if (zh) { year(Modifier.weight(1f)); month(Modifier.weight(1f)); date(Modifier.weight(1f)) } else { date(Modifier.weight(1f)); month(Modifier.weight(1f)); year(Modifier.weight(1f)) }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton(tr("今天", "Today"), { ConvState.today().let { y = it.y; m = it.m; d = it.d } }, Modifier.weight(1f))
+        TextButton(tr("确定", "OK"), { if (c.picking == 0) c.from = day else c.to = day; close() }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+    }
+}

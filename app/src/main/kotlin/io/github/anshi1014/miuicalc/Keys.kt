@@ -6,6 +6,9 @@ class Key(val id: String, val kind: Kind, val face: List<Node>, val shift: Strin
 
 object Keys {
     val all = LinkedHashMap<String, Key>()
+    /** 只在换算页出现的键，不进“更换按键”的列表 */
+    val conv = HashMap<String, Key>()
+    fun get(id: String) = all[id] ?: conv[id]!!
     private val arrow = mapOf("up" to floatArrayOf(6f, 15f, 12f, 9f, 18f, 15f), "down" to floatArrayOf(6f, 9f, 12f, 15f, 18f, 9f), "left" to floatArrayOf(15f, 6f, 9f, 12f, 15f, 18f), "right" to floatArrayOf(9f, 6f, 15f, 12f, 9f, 18f))
     private fun fr(a: String = "x", b: String = "y") = Node(T.FRAC, "", listOf(listOf(ch(a)), listOf(ch(b))))
     private fun up(s: String) = Node(T.POW, "", listOf(listOf(ch(s))))
@@ -30,6 +33,10 @@ object Keys {
         k("ncr", F, chars("nCr"), "组合", "Combinations", legend = "nCr"); k("npr", F, chars("nPr"), "排列", "Permutations", legend = "nPr"); k("mplus", F, chars("M+"), "加到 M", "Add to M", "mminus", legend = "M+"); k("mminus", F, chars("M−"), "从 M 减去", "Subtract from M", legend = "M−"); k("mr", F, listOf(ch("M")), "取出 M", "Recall M")
         k("sd", Kind.NUM, listOf(fr(), ch("⇄"), ch("0.5")), "分数和小数互换", "Switch fraction and decimal", "mixsd", .7f); k("mixsd", Kind.NUM, listOf(ch("="), ch("a"), fr()), "显示带分数", "Show as mixed fraction", scale = .8f, legend = "a b/c")
         k("dot", Kind.NUM, listOf(ch(".")), "小数点", "Decimal point"); for (d in 0..9) k("$d", Kind.NUM, listOf(ch("$d")), "$d", "$d")
+        fun c(id: String, kind: Kind, face: List<Node>, zh: String, en: String, icon: List<FloatArray>? = null) { conv[id] = Key(id, kind, face, null, zh, en, 1f, icon) }
+        c("00", Kind.NUM, listOf(ch("00")), "00", "00"); c("neg", Kind.NUM, listOf(ch("±")), "正负号", "Plus or minus"); for (x in "ABCDEF") c("$x", F, listOf(ch("$x")), "$x", "$x")
+        c("next", Kind.EQ, emptyList(), "下一项", "Next field", listOf(floatArrayOf(12f, 5f, 12f, 19f), floatArrayOf(6f, 13f, 12f, 19f, 18f, 13f)))
+        c("swap", Kind.EQ, emptyList(), "对调单位", "Swap units", listOf(floatArrayOf(8f, 19f, 8f, 5f), floatArrayOf(4f, 9f, 8f, 5f, 12f, 9f), floatArrayOf(16f, 5f, 16f, 19f), floatArrayOf(12f, 15f, 16f, 19f, 20f, 15f)))
     }
     val core = (0..9).map { "$it" }.toSet() + setOf("dot", "eq", "ac", "del", "add", "sub", "mul", "div")
     val flow = "shift deg ans up down sin cos tan ln log pow root inv fact abs lp rp pi e exp frac sq sqrt left right ac del pct div 7 8 9 mul 4 5 6 sub 1 2 3 add sd 0 dot eq".split(" ")

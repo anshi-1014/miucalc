@@ -20,6 +20,7 @@ class CalcState {
     val vars = mutableStateMapOf<String, V>()
     var ans: V? = null
     val ed = Editor()
+    val conv = ConvState(this)
 
     /** 每次显示内容变了就加一，显示区据此重排 */
     var rev by mutableIntStateOf(0); private set

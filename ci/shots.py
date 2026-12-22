@@ -1,28 +1,5 @@
 """在模拟器里像真人一样点一遍，存下截图。"""
-import re, subprocess, sys, time, os
-OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); PKG = 'io.github.anshi1014.miuicalc'
-def adb(*a, **k): return subprocess.run(['adb', *a], capture_output=True, **k).stdout
-def sh(c): return adb('shell', c).decode()
-def tree():
-    for _ in range(4):
-        sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml')
-        if 'hierarchy' in x: return x
-        time.sleep(1)
-    return ''
-def find(name, x=None):
-    x = x or tree()
-    for n in re.findall(r'<node [^>]*>', x):
-        if f'content-desc="{name}"' in n or f'text="{name}"' in n:
-            a = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))); 
-            if a[2] > a[0] and a[3] > a[1]: return (a[0]+a[2])//2, (a[1]+a[3])//2
-    print('!! 找不到', name); return None
-def tap(name, x=None):
-    p = find(name, x)
-    if p: sh(f'input tap {p[0]} {p[1]}')
-def keys(s):
-    x = tree()
-    for k in s.split(): tap({'+':'Plus','-':'Minus','*':'Multiply','/':'Divide','=':'Equals','>':'Move right','F':'Fraction','R':'Square root','2^':'Square','AC':'Clear all','SD':'Switch fraction and decimal'}.get(k, k), x)
-def shot(n): time.sleep(1.2); open(f'{OUT}/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p')); print('shot', n)
+from ui import *
 sh('settings put global window_animation_scale 1'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(4)
 keys('AC 1 F 2 > + R 8 > * 3 2^'); shot('01_edit'); keys('='); shot('02_done'); keys('SD'); shot('03_dec')
 w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
@@ -33,7 +10,7 @@ def scroll_to(n):
     for _ in range(14):
         if f'text="{n}"' in tree(): return
         sh(f'input swipe {w//2} {h*8//10} {w//2} {h*5//10} 500'); time.sleep(.6)
-def back(): sh('input keyevent 4'); time.sleep(1)
+
 if len(sys.argv) > 2:                      # 旧系统只看主要画面
     tap('Settings'); shot('09_settings'); tap('Classic style'); back(); shot('10_classic')
 else:

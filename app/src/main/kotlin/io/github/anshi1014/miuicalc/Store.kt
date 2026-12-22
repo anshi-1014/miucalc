@@ -20,6 +20,7 @@ class Store(ctx: Context) {
         o.put("vars", JSONObject().apply { s.vars.forEach { (k, v) -> put(k, Engine.pack(v)) } }); s.ans?.let { o.put("ans", Engine.pack(it)) }
         o.put("hist", JSONArray().apply { s.past.forEach { put(JSONObject().put("c", nodes(it.c)).put("r", nodes(it.r))) } })
         o.put("presets", JSONArray().apply { s.presets.forEach { put(JSONObject().put("n", it.name).put("l", look(it.look))) } })
+        s.conv.let { c -> o.put("conv", JSONObject().put("unit", JSONObject(c.unit.toMap())).put("mode", JSONObject(c.mode.toMap())).put("text", JSONObject(c.text.filterKeys { it in c.kept }))) }
         p.edit().putString("state", o.toString()).apply()
     }
     fun load(s: CalcState) {
@@ -30,6 +31,7 @@ class Store(ctx: Context) {
         part { val v = o.getJSONObject("vars"); v.keys().forEach { s.vars[it] = Engine.unpack(v.getString(it)) } }; part { if (o.has("ans")) s.ans = Engine.unpack(o.getString("ans")) }
         part { val h = o.getJSONArray("hist"); for (i in 0 until h.length()) h.getJSONObject(i).let { s.past += Past(nodes(it.getJSONArray("c")), nodes(it.getJSONArray("r"))) } }
         part { val h = o.getJSONArray("presets"); for (i in 0 until h.length()) h.getJSONObject(i).let { s.presets += Preset(it.getString("n"), look(it.getJSONObject("l"))) } }
+        part { val c = o.optJSONObject("conv") ?: return@part; val u = c.getJSONObject("unit"); u.keys().forEach { s.conv.unit[it] = u.getString(it) }; val m = c.getJSONObject("mode"); m.keys().forEach { s.conv.mode[it] = m.getInt(it) }; val t = c.getJSONObject("text"); t.keys().forEach { k -> if (k in s.conv.kept) { val v = t.getString(k); Typing.value(v); s.conv.text[k] = v } } }
         part { s.ed.reset(nodes(o.getJSONArray("expr"))) }
     }
 }
