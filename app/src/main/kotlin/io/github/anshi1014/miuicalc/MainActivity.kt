@@ -162,7 +162,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         s.found?.let { if (!Updates.newer(it.version, ver)) s.found = null }
         if (s.auto && System.currentTimeMillis() - s.checked !in 0 until Updates.DAY) try { val r = Updates.latest(ver); s.checked = System.currentTimeMillis(); s.found = r.takeIf { Updates.newer(it.version, ver) }; s.save() } catch (_: java.io.IOException) {}
     }
-    val glass = if (l.isGlass) rememberGlass(dark, l.r) else null
+    val glass = if (l.isGlass) androidx.compose.runtime.key(l.skin) { rememberGlass(dark, l.r, l.skin == "glass") } else null
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {

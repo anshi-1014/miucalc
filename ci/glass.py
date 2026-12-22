@@ -3,9 +3,17 @@ from ui import *
 def go(n, last=False): tap(n, last=last); time.sleep(1.3)
 basic = len(sys.argv) > 2
 sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); start(); w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups()); mid = h * 7 // 10
+def why():
+    """App 不见了的话，说清楚是闪退、没反应还是被系统收掉"""
+    log = adb('logcat', '-d', '-b', 'all').decode(errors='replace').splitlines(); hit = [l for l in log if re.search(r'am_anr|am_crash|am_proc_died|am_kill|lowmemorykiller|Fatal signal|ANR in|FATAL EXCEPTION|OutOfMemory|F DEBUG', l)]
+    print('   --- 系统记录'); [print('   ', l[:260]) for l in hit[-45:]]
+def speed(name):
+    """来回拖键盘，量每帧时间。模拟器没有显卡，只能拿来互相比较"""
+    sh(f'dumpsys gfxinfo {PKG} reset'); sh('; '.join([f'input swipe {w//2} {mid} {w//2} {h*4//10} 300; input swipe {w//2} {h*45//100} {w//2} {h*75//100} 300'] * 3)); time.sleep(1); t = sh(f'dumpsys gfxinfo {PKG}'); g = {k: (re.search(k + r': (\S+)', t) or [0, '?'])[1] for k in ('Total frames rendered', '50th percentile', '90th percentile', '50th gpu percentile', '90th gpu percentile')}; print('   速度', name, g)
+if not basic: sh('wm size 540x1200'); sh('wm density 210'); time.sleep(4); w, h = 540, 1200; mid = h * 7 // 10; start()
 def calc(): keys('AC 1 F 2 > + R 8 > * 3 2^ =')
 def up(): sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5)
-calc(); shot('01_flat'); go('Settings'); shot('02_settings'); go('Glass'); back(); shot('03_glass'); up(); shot('04_glass_open')
+calc(); shot('01_flat'); speed('扁平'); go('Settings'); shot('02_settings'); go('Light glass'); back(); shot('02_lite'); speed('轻玻璃'); go('Settings'); go('Glass'); back(); time.sleep(3); shot('03_glass'); speed('玻璃'); why(); up(); shot('04_glass_open')
 sh(f'input motionevent DOWN {w//2} {mid}') if not basic else None
 if not basic:
     for i in range(12): sh(f'input motionevent MOVE {w//2} {mid + i * h // 160}')
@@ -21,4 +29,5 @@ if not basic:
     if hint:
         keys('1 + 2'); ok('提示不挡计算', any(t.startswith('1+2') for t in texts())); go(hint); check('更新内容', ['Download', 'Skip this version']); shot('31_notes'); go('Download'); time.sleep(3); t = re.search(r'topResumedActivity=.*', sh('dumpsys activity activities')); ok('去下载会开浏览器', t and PKG not in t.group(0), t and t.group(0))
         start(); ok('没处理会再提示', find(hint, quiet=True) is not None); go('Skip this version'); ok('跳过就不见', find(hint, quiet=True) is None); sh(f'am force-stop {PKG}'); start(); time.sleep(3); ok('跳过后不再提示', find(hint, quiet=True) is None)
-finish('试用版测试')
+sh('wm size reset'); sh('wm density reset')
+why(); finish('试用版测试')

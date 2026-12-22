@@ -18,6 +18,7 @@ import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 
 /** 真玻璃要安卓 13 以上；更旧的系统用半透明代替 */
@@ -27,12 +28,12 @@ val realGlass get() = Build.VERSION.SDK_INT >= 33
 class GlassKit(val source: Modifier, val key: Modifier)
 
 @Composable
-fun rememberGlass(dark: Boolean, corner: Int): GlassKit {
-    val back: LayerBackdrop? = if (realGlass) rememberLayerBackdrop() else null
+fun rememberGlass(dark: Boolean, corner: Int, real: Boolean): GlassKit {
+    val back: LayerBackdrop? = if (real && realGlass) rememberLayerBackdrop() else null
     // 圆角跟着按键大小走，和扁平样式的算法一样
     val shape = remember(corner) { CornerSize(corner / 2).let { GlassShape(it, it, it, it) } }
     val material = remember(dark) { GlassMaterials.puredThinGlass(dark) }; val style = remember(dark) { GlassDefaults.style(dark) }; val stroke = remember(dark) { GlassEdgeStrokes.forTheme(dark) }
-    val key = Modifier.glassPanel(back, shape, style, material = material, stroke = stroke, fallback = Modifier.clip(shape).background(if (dark) Color(0x2EFFFFFF) else Color(0x99FFFFFF)))
+    val key = Modifier.glassPanel(back, shape, style, material = material, stroke = stroke, shadow = if (back != null) GlassShadows.Regular else null, fallback = Modifier.clip(shape).background(if (dark) Color(0x2EFFFFFF) else Color(0x99FFFFFF)))
     return GlassKit(if (back != null) Modifier.layerBackdrop(back) else Modifier, key)
 }
 

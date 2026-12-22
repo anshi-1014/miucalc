@@ -101,8 +101,9 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
                 item {
                     Group(tr("样式", "Style")) {
-                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
-                        if (!realGlass) Text(tr("这台手机的系统低于安卓 13，玻璃会用半透明代替。", "This phone runs a version below Android 13, so glass is shown as a translucent style."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
+                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass"), "lite" to tr("轻玻璃", "Light glass")), l.skin) { set(l.copy(skin = it), false) }
+                        if (realGlass) Text(tr("轻玻璃不做实时模糊，比较省电，也比较顺。", "Light glass skips the live blur, so it runs smoother and uses less battery."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
+                        else Text(tr("这台手机的系统低于安卓 13，玻璃会用半透明代替。", "This phone runs a version below Android 13, so glass is shown as a translucent style."), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
                     }
                 }
                 item {
