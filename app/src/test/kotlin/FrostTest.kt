@@ -23,7 +23,8 @@ class FrostTest {
         fun lin(v: Int) = (v / 255.0).let { if (it <= .03928) it / 12.92 else Math.pow((it + .055) / 1.055, 2.4) }
         fun lum(c: Int) = .2126 * lin(r(c)) + .7152 * lin(c shr 8 and 255) + .0722 * lin(c and 255)
         val all = IntArray(6 * 6 * 6) { opaque or (it / 36 * 51 shl 16) or (it / 6 % 6 * 51 shl 8) or (it % 6 * 51) }
-        assertTrue(Frost.thick(all, false).minOf { (lum(it) + .05) / .05 } >= 7); assertTrue(Frost.thick(all, true).minOf { 1.05 / (lum(it) + .05) } >= 4.5)
-        assertTrue(Frost.thin(all, false).minOf { (lum(it) + .05) / .05 } >= 4.5); println("thin dark " + Frost.thin(all, true).minOf { 1.05 / (lum(it) + .05) })
+        val worst = listOf(Frost.thick(all, false), Frost.thin(all, false)).map { a -> a.minOf { (lum(it) + .05) / .05 } } + listOf(Frost.thick(all, true), Frost.thin(all, true)).map { a -> a.minOf { 1.05 / (lum(it) + .05) } }
+        println("最差对比度 $worst"); // 卡片上有小字，要 4.5；按键上都是大字，3 就够（WCAG AA）
+        assertTrue("$worst", worst[0] >= 4.5 && worst[2] >= 4.5 && worst[1] >= 3 && worst[3] >= 3)
     }
 }

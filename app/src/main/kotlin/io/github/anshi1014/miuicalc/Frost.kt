@@ -36,12 +36,12 @@ object Frost {
 
     /** 按键用的薄玻璃 */
     fun thin(s: IntArray, dark: Boolean) = IntArray(s.size) { i ->
-        if (dark) shade(s[i], .102f, { c -> lum(c, .337f, .4f) }) { d -> d + ((if (d <= .5f) 2 * d * .247f else 1 - 2 * (1 - d) * .753f) - d) * .6f }
+        if (dark) shade(s[i], .102f, { c -> lum(c, .337f, if (.3f * c[0] + .59f * c[1] + .11f * c[2] > .337f) .75f else .4f) }) { d -> d + ((if (d <= .5f) 2 * d * .247f else 1 - 2 * (1 - d) * .753f) - d) * .6f }
         else shade(s[i], .02f, { it }) { d -> val a = d + (sqrt(d) - d) * .6f; a + (1 - a) * .4f }
     }
     /** 卡片和弹窗用的厚玻璃，字比较多，所以颜色更平 */
     fun thick(s: IntArray, dark: Boolean) = IntArray(s.size) { i ->
-        if (dark) shade(s[i], .102f, { c -> lum(c, .424f, .6f) }) { d -> d - .953f * d * (1 - d) * .6f }
+        if (dark) shade(s[i], .102f, { c -> lum(calm(c), .36f, .8f) }) { d -> d - .953f * d * (1 - d) * .6f }
         else shade(s[i], .02f, { it }) { d -> val a = d + (sqrt(d) - d) * .6f; a + (1 - a) * .6f }
     }
 
@@ -49,6 +49,8 @@ object Frost {
         val v = floatArrayOf((c shr 16 and 255) / 255f - darker, (c shr 8 and 255) / 255f - darker, (c and 255) / 255f - darker); for (i in 0..2) v[i] = v[i].coerceIn(0f, 1f)
         val o = whole(v); return pack(each(o[0]), each(o[1]), each(o[2]))
     }
+    /** 颜色收淡一点，大块卡片上的字才不会被抢走 */
+    private fun calm(c: FloatArray): FloatArray { val g = .3f * c[0] + .59f * c[1] + .11f * c[2]; return FloatArray(3) { g + (c[it] - g) * .6f } }
     /** 保留色相，亮度往 l 靠 */
     private fun lum(c: FloatArray, l: Float, k: Float): FloatArray {
         val d = l - (.3f * c[0] + .59f * c[1] + .11f * c[2]); val t = FloatArray(3) { c[it] + d }; val lo = t.min(); val hi = t.max()
