@@ -22,16 +22,16 @@ def drag(y0, moves, name):
         time.sleep(.3); r.append(box('8')); shot(f'{name}_{len(r)}')
     time.sleep(.4); sh(f'input motionevent UP {x} {y}'); time.sleep(1.5); return a, r, box('8')
 mid = h * 7 // 10
-a, r, z = drag(mid, [60, 140], 'pull_closed'); ok('收起时往下拉：往下移', r[0][1] > a[1] + 10 and r[1][1] > r[0][1] + 10, f'{a} {r}'); ok('按键没有变形', all(abs((q[3]-q[1]) - (a[3]-a[1])) <= 2 for q in r)); ok('越拉越重', r[1][1] - r[0][1] < 1.6 * (r[0][1] - a[1])); ok('放手回原位', z == a, f'{z}')
+a, r, z = drag(mid, [60, 80, 80], 'pull_closed'); ok('收起时往下拉：往下移', r[0][1] > a[1] + 10 and r[1][1] > r[0][1] + 10, f'{a} {r}'); ok('按键没有变形', all(abs((q[3]-q[1]) - (a[3]-a[1])) <= 2 for q in r)); ok('越拉越重', r[2][1] - r[1][1] < r[1][1] - r[0][1], [q[1] for q in r]); ok('放手回原位', z == a, f'{z}')
 sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5); ok('上滑展开', box('sin') is not None); shot('pull_open_0')
 a, r, z = drag(mid, [45], 'pull_open_small'); ok('展开时小拉：往下移', r[0][1] > a[1] + 10, f'{a} {r}'); ok('小拉放手还是展开', z == a, f'{z}')
 a, r, z = drag(mid, [60, 100], 'pull_open_big'); ok('展开时大拉：往下移', r[0][1] > a[1] + 10 and r[1][1] > r[0][1] + 10, f'{a} {r}'); ok('按键没有变形 2', all(abs((q[3]-q[1]) - (a[3]-a[1])) <= 2 for q in r)); s = box('sin'); ok('大拉放手收起', s is None or s[3] - s[1] < 5, f'{s}')
 sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5); a, r, z = drag(mid, [-80], 'pull_up'); ok('展开后再往上拉：往上移', r[0][1] < a[1] - 10, f'{a} {r}'); ok('回原位', z == a); go('Second function'); go('Second function'); sh('input keyevent 4'); time.sleep(1.2)
 
 print('== 彩蛋')
-def yellow(im): return sum(1 for p in im.resize((w // 8, h // 8)).getdata() if p[0] > 225 and p[1] > 170 and p[2] < 110 and p[1] - p[2] > 90)
+def yellow(im): return sum(1 for p in im.resize((w // 8, h // 8)).get_flattened_data() if p[0] > 225 and p[1] > 170 and p[2] < 110 and p[1] - p[2] > 90)
 def egg(after=''):
-    e = find('Equals'); sh('; '.join([f'input tap {e[0]} {e[1]}'] * 10) + '; screencap -p /sdcard/e0.png; ' + after + 'screencap -p /sdcard/e1.png; sleep 0.5; screencap -p /sdcard/e2.png; sleep 3; screencap -p /sdcard/e3.png'); out = []
+    e = find('Equals'); sh('; '.join([f'input tap {e[0]} {e[1]}'] * 10) + '; sleep 0.35; screencap -p /sdcard/e0.png; ' + after + 'screencap -p /sdcard/e1.png; sleep 0.5; screencap -p /sdcard/e2.png; sleep 3; screencap -p /sdcard/e3.png'); out = []
     for i in range(4): sh('true'); im = Image.open(io.BytesIO(adb('exec-out', 'cat', f'/sdcard/e{i}.png'))).convert('RGB'); out.append(im)
     return out
 keys('AC 1 0 1 4'); base = yellow(grab()); im = egg(); y = [yellow(i) - base for i in im]; [i.save(f'{OUT}/egg_{k}.png') for k, i in enumerate(im)]; ok('墨镜掉下来', max(y[:3]) > 20, y); ok('之后消失', y[3] < 5, y)
@@ -66,6 +66,6 @@ back(); setting('Rearrange converters'); go('Reset'); ok('恢复默认', near(po
 print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Version 2.1.0', 'Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])
 go('Open-source licences'); shot('about_licence'); back(); back()
 for n, u in (('Check for updates', 'miucalc/releases/latest'), ('Source code', 'anshi-1014/miucalc'), ('Report a problem', 'miucalc/issues')):
-    start(); setting('About Miucalc') if find('Check for updates', quiet=True) is None else None; go(n); time.sleep(2); d = sh('dumpsys activity activities'); ok(f'{n} 打开浏览器', u in d and 'android.intent.action.VIEW' in d); sh(f'am force-stop {PKG}'); sh('input keyevent 3'); time.sleep(1); 
+    start(); setting('About Miucalc'); go(n); time.sleep(3); d = sh('dumpsys activity activities'); t = re.search(r'topResumedActivity=.*', d); ok(f'{n} 打开浏览器', t and PKG not in t.group(0) and 'dat=https://github.com/' in d, t and t.group(0)); shot('link_' + u.split('/')[-1]); sh(f'am force-stop {PKG}'); sh('input keyevent 3'); time.sleep(1)
 start(); go('Settings'); scroll_to('华文'); go('华文'); scroll_to('关于 Miucalc'); go('关于 Miucalc'); shot('zh_about'); back(); back(); go('设置'); scroll_to('上下位置'); shot('zh_display'); back(); go('设置'); scroll_to('自定义换算排布'); shot('zh_keypad'); go('自定义换算排布'); go('理财'); shot('zh_arr'); sh('cmd uimode night yes'); time.sleep(2); shot('zh_arr_dark'); go('完成')
 finish('新功能测试')

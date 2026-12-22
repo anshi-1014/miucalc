@@ -178,7 +178,7 @@ class Board(val s: CalcState, val pen: Pen) {
 
     fun display() {
         if (W <= 0) return
-        val cas = s.look.isCasio; val px = if (cas) 28f else 24f; val w = W - 2 * px; val av = max(60f, padTop - insTop - 56 - if (cas) 22 else 12); val fs = s.look.fs / 100f * (W / 390).coerceIn(.85f, 1.35f)
+        val cas = s.look.isCasio; val px = if (cas) 28f else 24f; val w = W - 2 * px; val av = max(60f, padTop - insTop - 56 - (if (cas) 22 else 12) - if (s.look.vy == "split") 10 else 0); val fs = s.look.fs / 100f * (W / 390).coerceIn(.85f, 1.35f)
         val bot = if (cas) -20f else -14f; val list = ArrayList<Item>(); var rh = if (s.err != null) 34f else 0f; var res: Box? = null
         fun at(a: String, bw: Float) = when (a) { "l" -> px; "c" -> (W - bw) / 2; else -> W - px - bw }
         s.form?.let { f ->

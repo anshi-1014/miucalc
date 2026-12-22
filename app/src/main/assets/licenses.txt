@@ -1,7 +1,7 @@
 Miucalc
 Copyright 2026 anshi-1014
 Apache License 2.0
-https://github.com/anshi-1014/miuicalc
+https://github.com/anshi-1014/miucalc
 
 This app includes:
 
