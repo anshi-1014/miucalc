@@ -34,6 +34,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Miucalc-apk, path: app/build/outputs/apk/release/*.apk }
 
+      # 先把 APK 和签名工具放到临时分支 ci-apk，在本地签名后就能马上测覆盖安装
+      - name: Save APK for local signing
+        if: github.ref == 'refs/heads/miuix'
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk" && cp app/build/outputs/apk/release/*.apk "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/apk/" && echo "$GITHUB_SHA" > "$RUNNER_TEMP/apk/commit.txt"
+          cd "$RUNNER_TEMP/apk" && git init -q -b ci-apk && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci apk" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-apk
+
       # 只在开发分支：开模拟器点一遍并截图，结果放到临时分支 ci-out
       - name: Enable KVM
         if: github.ref == 'refs/heads/miuix'
@@ -73,5 +80,5 @@ jobs:
       - name: Save output
         if: always() && github.ref == 'refs/heads/miuix'
         run: |
-          mkdir -p out && (cp app/build/outputs/apk/release/*.apk "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" out/ || echo none > out/none.txt)
+          mkdir -p out && (cp app/build/outputs/apk/release/*.apk out/ || echo none > out/none.txt)
           cd out && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out

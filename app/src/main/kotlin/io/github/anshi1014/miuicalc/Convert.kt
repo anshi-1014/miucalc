@@ -134,7 +134,7 @@ object Tools {
     private val years = Field("years", "年限", "Term", "年", "years", max = 100, def = "10"); private val interest = Field("interest", "年利率", "Yearly rate", "%", max = 100, def = "4")
     private fun BigDecimal.q() = q(toPlainString())
     private fun cents(x: Q) = x.dec(MC).setScale(2, RoundingMode.HALF_UP).q()
-    private const val SST_ZH = "税率默认是马来西亚 SST 服务税 8%。点税率可以改，改过会记住。"; private const val SST_EN = "The rate starts at 8%, Malaysia's SST service tax. Tap it to change it, and your rate is kept."
+    private const val SST_ZH = "默认是马来西亚 SST 服务税 8%，有些服务（例如餐饮）税率不同。点税率可以改，改过会记住。"; private const val SST_EN = "Starts at 8%, Malaysia's SST service tax. Some services, such as food and drink, have a different rate. Tap the rate to change it, and it's kept."
 
     fun bmi(cm: Q, kg: Q): BigDecimal? = if (cm.n.signum() == 0 || kg.n.signum() == 0) null else (kg * Q.of(10000) / (cm * cm)).dec(MC).setScale(1, RoundingMode.HALF_UP)
     private val classes = listOf("偏瘦" to "Underweight", "正常" to "Normal", "超重" to "Overweight", "肥胖" to "Obese")

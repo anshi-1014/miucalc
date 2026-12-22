@@ -95,7 +95,7 @@ private val monthEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "A
 private fun Day.text(zh: Boolean) = if (zh) "$y 年 $m 月 $d 日" else "$d ${monthEn[m - 1]} $y"
 private fun Day.weekText(zh: Boolean) = if (zh) "星期${weekZh[week]}" else weekEn[week]
 /** 矮屏幕把每行和键盘收紧一点，让结果露出来 */
-private val Board.short get() = H - insTop - insBottom < 640
+private val Board.short get() = H - insTop - insBottom < 700
 private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" -> FontFamily.Monospace; else -> FontFamily.Default }
 
 /** 顶部的“计算 | 换算”。滑块位置跟着弹簧走，途中再点也接得上 */

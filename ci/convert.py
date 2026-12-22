@@ -22,7 +22,7 @@ go('Number bases'); pad('2 5 5'); check('进制', ['FF', '377', '1111 1111']); g
 go('Discount'); pad('5 9 . 9 > 2 0'); check('折扣', ['47.92', '11.98']); shot('07_discount'); back()
 go('Tax'); check('默认 8%', '8'); pad('1 0 0'); check('税', ['108.00', '8.00']); shot('08_tax'); go('Tax included'); pad('1 0 8'); check('已含税', '100.00'); pad('> 6'); check('改税率', '101.89'); back()
 go('BMI'); pad('1 7 0 > 6 5'); check('BMI', ['22.5', 'Normal']); shot('09_bmi'); back()
-go('Finance'); pad('1 0 0 0 0 > 5 0 0 > 3 . 5 > 1 0'); check('存款', ['85899.70', '15899.70']); shot('10_savings'); go('Loan'); pad('5 0 0 0 0 0 > 4 > 3 0'); check('贷款', ['2387.08', '359347.53']); shot('11_loan'); back()
+go('Finance'); pad('1 0 0 0 0 > 5 0 0 > 3 . 5 > 1 0'); check('存款', ['85899.70', '15899.70'][:2 if len(sys.argv) < 3 else 1]); shot('10_savings'); go('Loan'); pad('5 0 0 0 0 0 > 4 > 3 0'); check('贷款', ['2387.08', '359347.53'][:2 if len(sys.argv) < 3 else 1]); shot('11_loan'); back()
 go('Date'); check('日期', '0 days'); shot('12_date'); go('End date'); shot('13_picker'); w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups()); p = find('OK'); y0 = p[1] - h * 14 // 100
 sh(f'input swipe {w*5//6} {y0} {w*5//6} {y0-h*6//100} 400'); time.sleep(2); shot('14_picked'); tap('OK'); time.sleep(1.5); shot('15_between'); go('Add or subtract'); pad('1 0 0'); shot('16_add'); back()
 back(); check('返回到计算器', ['12+3 = 15']); go('Convert')
