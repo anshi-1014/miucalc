@@ -141,12 +141,7 @@ fun CalcScreen(b: Board, pal: Palette) {
             val spoken = b.s.rev.let { s.err?.let { e -> if (b.zh) e.zh else e.en } ?: (toText(s.ed.root.c) + (s.form?.let { f -> " = " + toText(f.c) } ?: "")) }
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
             for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
-            if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
-                Spacer(Modifier.fillMaxSize().drawBehind {
-                    b.frame; val e = b.egg ?: return@drawBehind; val g = drawContext.canvas.nativeCanvas; paint.textSize = Egg.SIZE * .84f; paint.alpha = (255 * e.a.coerceIn(0f, 1f)).toInt()
-                    g.save(); g.scale(density, density); g.translate(e.x, e.y); g.rotate(e.rot); g.drawText("😎", 0f, -(paint.ascent() + paint.descent()) / 2, paint); g.restore()
-                })
-            }
+            if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Egg.SIZE * .84f } }; Spacer(Modifier.fillMaxSize().drawBehind { b.frame; egg(b, paint) }) }
         }
     }
 }
@@ -196,6 +191,11 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
                 if (lg != null && b.lcd.v > .01f) { val g = drawContext.canvas.nativeCanvas; g.save(); g.scale(density, density); b.pen.label(g, lg, size.width / density / 2, -4f, 10.5f, pal.legend, b.lcd.v, Paint.Align.CENTER); g.restore() }
             },
     )
+}
+
+private fun DrawScope.egg(b: Board, paint: Paint) {
+    val e = b.egg ?: return; val g = drawContext.canvas.nativeCanvas; paint.alpha = (255 * e.a.coerceIn(0f, 1f)).toInt()
+    g.save(); g.scale(density, density); g.translate(e.x, e.y); g.rotate(e.rot); g.drawText("😎", 0f, -(paint.ascent() + paint.descent()) / 2, paint); g.restore()
 }
 
 private fun DrawScope.show(b: Board, pal: Palette) {
