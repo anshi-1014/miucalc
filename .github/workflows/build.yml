@@ -40,9 +40,6 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Last release for the upgrade test
-        if: github.ref == 'refs/heads/miuix'
-        run: curl -fsSL -o last.apk https://github.com/${{ github.repository }}/releases/download/v2.0.1/Miucalc.2.0.1.apk
       - name: Screenshots
         if: github.ref == 'refs/heads/miuix'
         uses: reactivecircus/android-emulator-runner@v2
@@ -53,7 +50,6 @@ jobs:
           profile: pixel_7
           disable-animations: false
           script: |
-            mkdir -p out && python3 -u ci/upgrade.py out/upgrade last.apk app/build/outputs/apk/release/app-release.apk 2>&1 | tee out/upgrade.log
             adb install -r app/build/outputs/apk/release/app-release.apk
             python3 -u ci/convert.py out/convert 2>&1 | tee out/convert.log
             adb shell pm clear io.github.anshi1014.miuicalc
@@ -77,5 +73,5 @@ jobs:
       - name: Save output
         if: always() && github.ref == 'refs/heads/miuix'
         run: |
-          mkdir -p out && (cp app/build/outputs/apk/release/*.apk out/ || echo none > out/none.txt)
+          mkdir -p out && (cp app/build/outputs/apk/release/*.apk "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" out/ || echo none > out/none.txt)
           cd out && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out

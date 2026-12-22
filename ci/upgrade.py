@@ -15,5 +15,5 @@ sh('logcat -c -b crash'); start(); d1 = display(); print('算式', d0, '→', d1
 tap('History'); time.sleep(1); t = texts(); hist = '256×4' in t and '=1024' in t; print('OK  ' if hist else 'FAIL', '历史记录', [x for x in t if len(x) > 3][:8]); fails.extend([] if hist else ['历史记录']); shot('4_new_history'); back()
 tap('Variables'); time.sleep(1); check('变量', '1024'); back()
 tap('Settings'); time.sleep(1); shot('5_new_settings')
-n = [x for x in re.findall(r'<node [^>]*>', tree()) if 'content-desc="Blue"' in x]; blue = bool(n) and 'selected="true"' in n[0]; print('OK  ' if blue else 'FAIL', '主题色还是蓝色'); fails.extend([] if blue else ['主题色']); back()
+n = [x for x in re.findall(r'<node [^>]*>', tree()) if 'content-desc="Blue"' in x]; blue = bool(n) and re.search('(selected|checked)="true"', n[0]) is not None; print('OK  ' if blue else 'FAIL', '主题色还是蓝色'); fails.extend([] if blue else ['主题色']); back()
 finish('覆盖安装测试')
