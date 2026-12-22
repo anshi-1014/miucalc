@@ -6,14 +6,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** 存在手机本地，不会上传 */
-class Store(ctx: Context) {
+class Store(private val ctx: Context) {
     private val p: SharedPreferences = ctx.getSharedPreferences("calc", Context.MODE_PRIVATE)
 
     private fun nodes(c: List<Node>): JSONArray = JSONArray().apply { c.forEach { n -> put(JSONObject().put("t", n.t.name).put("v", n.v).put("s", JSONArray().apply { n.s.forEach { put(nodes(it.c)) } })) } }
     private fun nodes(a: JSONArray): List<Node> = (0 until a.length()).map { i -> val o = a.getJSONObject(i); val s = o.getJSONArray("s"); Node(T.valueOf(o.getString("t")), o.getString("v"), (0 until s.length()).map { nodes(s.getJSONArray(it)) }) }
-    private fun look(l: Look) = JSONObject().put("theme", l.theme).put("accent", l.accent).put("layout", l.layout).put("r", l.r).put("gap", l.gap).put("size", l.size).put("kop", l.kop).put("fs", l.fs).put("font", l.font).put("wt", l.wt).put("bg", l.bg).put("blur", l.blur).put("dim", l.dim).put("speed", l.speed).put("bounce", l.bounce).put("anim", l.anim).put("haptic", l.haptic).put("flow", l.flow.joinToString(" ")).put("casio", l.casio.joinToString(" ")).put("ex", l.ex).put("rx", l.rx).put("vy", l.vy).put("skin", l.skin)
-    private fun look(o: JSONObject): Look { val d = Look(); return Look(o.optString("theme", d.theme), o.optInt("accent", d.accent), o.optString("layout", d.layout), o.optInt("r", d.r), o.optInt("gap", d.gap), o.optInt("size", d.size), o.optInt("kop", d.kop), o.optInt("fs", d.fs), o.optString("font", d.font), o.optInt("wt", d.wt), o.optBoolean("bg"), o.optInt("blur", d.blur), o.optInt("dim", d.dim), o.optInt("speed", d.speed), o.optInt("bounce", d.bounce), o.optBoolean("anim", true), o.optBoolean("haptic", true), Keys.valid(o.optString("flow").split(" "), Keys.flow), Keys.valid(o.optString("casio").split(" "), Keys.casio), one(o, "ex", "lcr", d.ex), one(o, "rx", "lcr", d.rx), o.optString("vy").takeIf { it in setOf("pad", "mid", "split") } ?: d.vy, if (o.optString("skin", "flat") == "flat") "flat" else "glass") }
+    private fun look(l: Look) = JSONObject().put("theme", l.theme).put("accent", l.accent).put("layout", l.layout).put("r", l.r).put("gap", l.gap).put("size", l.size).put("kop", l.kop).put("fs", l.fs).put("font", l.font).put("wt", l.wt).put("speed", l.speed).put("bounce", l.bounce).put("anim", l.anim).put("haptic", l.haptic).put("flow", l.flow.joinToString(" ")).put("casio", l.casio.joinToString(" ")).put("ex", l.ex).put("rx", l.rx).put("vy", l.vy).put("skin", l.skin).put("wall", l.wall).put("clear", l.clear)
+    private fun look(o: JSONObject): Look { val d = Look(); return Look(o.optString("theme", d.theme), o.optInt("accent", d.accent), o.optString("layout", d.layout), o.optInt("r", d.r), o.optInt("gap", d.gap), o.optInt("size", d.size), o.optInt("kop", d.kop), o.optInt("fs", d.fs), o.optString("font", d.font), o.optInt("wt", d.wt), o.optInt("speed", d.speed), o.optInt("bounce", d.bounce), o.optBoolean("anim", true), o.optBoolean("haptic", true), Keys.valid(o.optString("flow").split(" "), Keys.flow), Keys.valid(o.optString("casio").split(" "), Keys.casio), one(o, "ex", "lcr", d.ex), one(o, "rx", "lcr", d.rx), o.optString("vy").takeIf { it in setOf("pad", "mid", "split") } ?: d.vy, if (o.optString("skin", "flat") == "flat") "flat" else "glass", o.optString("wall", if (o.optBoolean("bg")) "p:old" else ""), o.optInt("clear", d.clear).coerceIn(0, 100)) }
     private fun one(o: JSONObject, k: String, ok: String, d: String) = o.optString(k).takeIf { it.length == 1 && it in ok } ?: d
+
+    /** 上次的汇率另外存，没网时用 */
+    private fun rates(t: String): Rates? { val o = JSONObject(t); val r = o.getJSONObject("r"); val d = o.getJSONObject("d"); return Rates.of(o.getLong("at"), r.keys().asSequence().map { Triple(it, r.getString(it), d.optString(it)) }.toList(), ::currency) }
+    fun save(r: Rates) { p.edit().putString("rates", JSONObject().put("at", r.at).put("r", JSONObject(r.rate)).put("d", JSONObject(r.date)).toString()).apply() }
 
     fun save(s: CalcState) {
         val o = JSONObject().put("lang", s.lang).put("look", look(s.look)).put("open", s.open).put("expr", nodes(s.ed.root.c))
@@ -21,6 +25,7 @@ class Store(ctx: Context) {
         o.put("vars", JSONObject().apply { s.vars.forEach { (k, v) -> put(k, Engine.pack(v)) } }); s.ans?.let { o.put("ans", Engine.pack(it)) }
         o.put("hist", JSONArray().apply { s.past.forEach { put(JSONObject().put("c", nodes(it.c)).put("r", nodes(it.r))) } })
         o.put("presets", JSONArray().apply { s.presets.forEach { put(JSONObject().put("n", it.name).put("l", look(it.look))) } })
+        o.put("photos", JSONArray().apply { s.photos.forEach { put(JSONObject().put("id", it.id).put("blur", it.blur).put("dim", it.dim).put("x", it.x.toDouble()).put("y", it.y.toDouble()).put("z", it.z.toDouble())) } })
         s.conv.let { c -> o.put("conv", JSONObject().put("unit", JSONObject(c.unit.toMap())).put("mode", JSONObject(c.mode.toMap())).put("text", JSONObject(c.text.filterKeys { it in c.kept })).put("order", c.order.joinToString(" ")).put("hidden", c.hidden.joinToString(" "))) }
         o.put("update", JSONObject().put("auto", s.auto).put("checked", s.checked).put("skip", s.skip).apply { s.found?.let { put("v", it.version).put("url", it.url).put("notes", it.notes) } })
         p.edit().putString("state", o.toString()).apply()
@@ -35,6 +40,17 @@ class Store(ctx: Context) {
         part { val h = o.getJSONArray("presets"); for (i in 0 until h.length()) h.getJSONObject(i).let { s.presets += Preset(it.getString("n"), look(it.getJSONObject("l"))) } }
         part { val c = o.optJSONObject("conv") ?: return@part; s.conv.place(c.optString("order").split(" "), c.optString("hidden").split(" ")); val u = c.getJSONObject("unit"); u.keys().forEach { s.conv.unit[it] = u.getString(it) }; val m = c.getJSONObject("mode"); m.keys().forEach { s.conv.mode[it] = m.getInt(it) }; val t = c.getJSONObject("text"); t.keys().forEach { k -> if (k in s.conv.kept) { val v = t.getString(k); Typing.value(v); s.conv.text[k] = v } } }
         part { val u = o.optJSONObject("update") ?: return@part; s.auto = u.optBoolean("auto", true); s.checked = u.optLong("checked"); s.skip = u.optString("skip"); if (u.has("v")) s.found = Release(u.getString("v"), u.getString("url"), u.optString("notes")) }
+        part {
+            if (o.has("photos")) { val a = o.getJSONArray("photos"); for (i in 0 until a.length()) a.getJSONObject(i).let { x -> if (Walls.file(ctx, x.getString("id")).exists()) s.photos += Photo(x.getString("id"), x.optInt("blur", 12), x.optInt("dim", 45), x.optDouble("x", .5).toFloat(), x.optDouble("y", .5).toFloat(), x.optDouble("z", 1.0).toFloat()) } }
+            else { // 3.0 以前只有一张背景图，搬进照片列表
+                val was = java.io.File(ctx.filesDir, "bg.jpg"); val now = Walls.file(ctx, "old"); if (was.exists()) was.renameTo(now); val l = o.optJSONObject("look")
+                if (now.exists()) s.photos += Photo("old", l?.optInt("blur", 12) ?: 12, l?.optInt("dim", 45) ?: 45)
+            }
+        }
+        part { s.conv.rates = rates(p.getString("rates", null) ?: return@part) }
         part { s.ed.reset(nodes(o.getJSONArray("expr"))) }
     }
 }
+
+/** 货币的中英文名字用系统自带的 */
+fun currency(c: String): Pair<String, String> = try { java.util.Currency.getInstance(c).let { it.getDisplayName(java.util.Locale.SIMPLIFIED_CHINESE) to it.getDisplayName(java.util.Locale.ENGLISH) } } catch (_: IllegalArgumentException) { c to c }

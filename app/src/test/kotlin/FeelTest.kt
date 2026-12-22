@@ -39,3 +39,11 @@ class FeelTest {
         assertEquals(listOf("c", "a", "d") to listOf("b"), Arrange.fix(all, listOf("c", "a", "c", "x"), listOf("b", "b", "y"))); assertEquals(all to emptyList<String>(), Arrange.fix(all, emptyList(), all))
     }
 }
+
+class ThumbTest {
+    private val e = 1e-4f
+    @org.junit.Test fun grabsWhereItIs() { val d = ThumbDrag(3); d.begin(0f, .2f); org.junit.Assert.assertEquals(0f, d.move(.2f), e); org.junit.Assert.assertEquals(1f, d.move(1.2f), e); org.junit.Assert.assertEquals(.5f, d.move(.7f), e) }
+    @org.junit.Test fun catchesUp() { val d = ThumbDrag(3); d.begin(0f, 2.5f); org.junit.Assert.assertEquals(0f, d.move(2.5f), e); org.junit.Assert.assertEquals(1.6f, d.move(2.1f), e); org.junit.Assert.assertEquals(2f, d.move(2.6f).let { d.move(2.5f) }, e) }
+    @org.junit.Test fun staysInside() { val d = ThumbDrag(2); d.begin(0f, .5f); org.junit.Assert.assertEquals(0f, d.move(-3f), e); org.junit.Assert.assertEquals(1f, d.move(9f), e) }
+    @org.junit.Test fun lands() { val d = ThumbDrag(3); org.junit.Assert.assertEquals(1, d.land(.6f, 0f)); org.junit.Assert.assertEquals(0, d.land(.4f, 0f)); org.junit.Assert.assertEquals(1, d.land(.4f, 5f)); org.junit.Assert.assertEquals(0, d.land(.6f, -5f)); org.junit.Assert.assertEquals(2, d.land(2f, 50f)); org.junit.Assert.assertEquals(1, d.land(1f, 0f)) }
+}

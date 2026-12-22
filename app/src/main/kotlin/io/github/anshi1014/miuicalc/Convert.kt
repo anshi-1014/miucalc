@@ -39,6 +39,9 @@ object Fmt {
     }
     fun fixed(x: BigDecimal, places: Int, sep: Boolean) = if (x.abs() >= LIMIT) num(q(x.toPlainString()), sep) else typed(x.setScale(places, RoundingMode.HALF_UP).toPlainString(), sep)
     fun money(x: Q, sep: Boolean) = fixed(x.dec(MC), 2, sep)
+    /** 外币金额：1 以上两位小数，更小的留 4 位有效数字 */
+    fun cash(x: Q, sep: Boolean = false): String { val b = x.dec(MC); return if (b.signum() == 0) "0" else if (b.abs() >= BigDecimal.ONE) fixed(b, 2, sep) else sig(x, 4, sep) }
+    fun sig(x: Q, n: Int, sep: Boolean = false): String { val b = x.dec(MathContext(n, RoundingMode.HALF_UP)); return if (b.signum() == 0) "0" else if (b.abs() >= LIMIT || b.abs() < BigDecimal("1e-9")) num(x) else typed(b.stripTrailingZeros().toPlainString(), sep) }
 }
 
 /* ---------- 单位 ---------- */

@@ -14,12 +14,15 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -55,19 +58,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -91,7 +89,6 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
-import java.io.File
 import kotlin.math.max
 
 val LocalZh = staticCompositionLocalOf { true }
@@ -107,7 +104,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         state = CalcState(); store = Store(this)
         if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) state.look = state.look.copy(anim = false)
-        store.load(state); state.update(); state.save = { store.save(state) }
+        store.load(state); state.update(); state.save = { store.save(state) }; state.conv.saveRates = { store.save(it) }
         board = Board(state, Pen()); board.open.snap(if (state.open) 1f else 0f)
         val view = window.decorView
         board.haptic = { if (state.look.haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
@@ -119,7 +116,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
-private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE, ABOUT, UPDATE }
+private enum class Sheet { DROP, HISTORY, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE, ABOUT, UPDATE }
 
 @Composable
 private fun App(b: Board, bars: (Boolean) -> Unit) {
@@ -141,22 +138,27 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
 
     LaunchedEffect(b) { for (x in b.wake) { var last = 0L; var go = true; while (go) withFrameNanos { now -> val dt = if (last == 0L) .016f else ((now - last) / 1e9f).coerceIn(.001f, .034f); last = now; go = b.tick(dt) } } }
 
-    val ctx = androidx.compose.ui.platform.LocalContext.current; val file = remember { File(ctx.filesDir, "bg.jpg") }; var bg by remember { mutableStateOf<ImageBitmap?>(null) }; val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { bg = withContext(Dispatchers.IO) { if (file.exists()) BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val scope = rememberCoroutineScope(); var draft by remember { mutableStateOf<Draft?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) scope.launch {
-            val img = withContext(Dispatchers.IO) { try { loadImage(ctx, uri)?.also { m -> file.outputStream().use { m.compress(Bitmap.CompressFormat.JPEG, 88, it) } } } catch (_: Exception) { null } }
-            if (img == null) s.toast("这张图片打不开，换一张试试", "Couldn't open that image. Try another one.") else { bg = img.asImageBitmap(); s.applyLook(s.look.copy(bg = true, kop = if (s.look.kop == 100) 70 else s.look.kop)) }
+            val pic = withContext(Dispatchers.IO) { try { loadImage(ctx, uri)?.let { Pic(it) } } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } }
+            if (pic == null) s.toast("这张图片打不开，换一张试试", "Couldn't open that image. Try another one.") else { val p = Photo(java.lang.Long.toString(System.currentTimeMillis(), 36)); draft = Draft(p.wall, p, pic, true) }
         }
     }
+    fun preview(id: String) { val p = s.photos.find { it.wall == id }; val pic = p?.let { Walls.load(ctx, it.id) }; if (p != null && pic == null) s.toast("这张照片读不到了", "This photo can't be read") else draft = Draft(id, p, pic) }
+    fun useWall(d: Draft, p: Photo?) {
+        val id = if (l.isGlass && d.id == "spots") "" else d.id
+        val go = { if (p != null) { val i = s.photos.indexOfFirst { it.id == p.id }; if (i >= 0) s.photos[i] = p else s.photos.add(p); Walls.hold(p.id, d.pic!!) }; val k = s.look.kop; s.applyLook(s.look.copy(wall = id, kop = if (s.look.isGlass) k else if (id.isEmpty()) (if (k == 70) 100 else k) else if (k == 100) 70 else k)); draft = null }
+        if (!d.fresh) go() else scope.launch { if (withContext(Dispatchers.IO) { Walls.write(ctx, p!!.id, d.pic!!.full) }) go() else s.toast("手机空间不够，存不下这张照片", "Not enough space to save this photo") }
+    }
 
-    var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }
+    var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }; var dropping by remember { mutableStateOf<Photo?>(null) }
     fun open(x: Sheet) { sheet = x; sheetOn = true }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
-    BackHandler(b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
 
     // 自动检查更新：每天最多一次，查不到就算了
     val ver = remember { version(ctx) }
@@ -166,15 +168,17 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     }
     // 玻璃的底图：每个有自己背景的画面都用同一张，弹窗里的卡片只盖一层白
     val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val dens = androidx.compose.ui.platform.LocalDensity.current.density
-    val kit = remember(g, dark, win, dens, l.bg && bg != null, bg, l.accent, l.blur, l.dim) { if (g && win.width > 0 && win.height > 0) GlassKit.bake(l, bg?.asAndroidBitmap(), dark, if (dark) Color.Black else Color(0xFFF7F7F7), win, dens) else null }
-    val kitNow = rememberUpdatedState(kit); val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val sheetPage = remember { Page(kitNow) }; val inSheet = remember { Page(kitNow, inset = true) }
+    val wallId = s.wallId(); val photo = s.photos.find { it.wall == wallId }; val pic = remember(photo?.id) { photo?.let { Walls.load(ctx, it.id) } }; val base = if (dark) Color.Black else Color(0xFFF7F7F7)
+    val art = remember(wallId, photo, pic, win, dens) { artOf(wallId, photo, pic, androidx.compose.ui.geometry.Offset(maxOf(1, win.width) / dens, maxOf(1, win.height) / dens)) }
+    val kit = remember(g, dark, win, dens, art, l.accent, l.clear) { if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l.clear) else null }
+    val kitNow = rememberUpdatedState(kit); val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetPage = remember { Page(kitNow) }; val inSheet = remember { Page(kitNow, inset = true) }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
                 Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
-                    Backdrop(l, bg, dark, home.base)
+                    Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
                     Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
                     if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { ConvertHome(b) }
@@ -183,17 +187,27 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                     }
                 }
                 if (b.toolShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.tool.v.coerceAtLeast(0f) * size.width }) {
-                    Backdrop(l, bg, dark, toolPage.base); CompositionLocalProvider(LocalPage provides toolPage.takeIf { g }) { ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) } }
+                    Backdrop(art, dark, ac, base, toolPage.base); CompositionLocalProvider(LocalPage provides toolPage.takeIf { g }) { ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) } }
                 }
-                if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
-                    if (g) Backdrop(l, bg, dark, setPage.base)
-                    CompositionLocalProvider(LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
+                if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (b.page.v.coerceAtLeast(0f) - (1 - b.wall.v.coerceIn(0f, 1f)) * .24f) * size.width }) {
+                    if (g) Backdrop(art, dark, ac, base, setPage.base)
+                    CompositionLocalProvider(LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
                 }
-                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
+                if (b.wallShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.wall.v.coerceAtLeast(0f) * size.width }) {
+                    if (g) Backdrop(art, dark, ac, base, wallPage.base) else Spacer(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
+                    CompositionLocalProvider(LocalPage provides wallPage.takeIf { g }) {
+                        WallScreen(b, dark, { if (s.photos.size >= Walls.MAX) s.toast("最多存 ${Walls.MAX} 张，长按照片可以删除", "You can keep up to ${Walls.MAX}. Hold a photo to delete it.") else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { preview(it) }) { dropping = it; open(Sheet.DROP) }
+                    }
+                }
+                val shown = remember { mutableStateOf<Draft?>(null) }; if (draft != null) shown.value = draft
+                AnimatedVisibility(draft != null, enter = fadeIn() + scaleIn(initialScale = .94f), exit = fadeOut()) { shown.value?.let { d -> WallPreview(b, pal, dark, d, win, dens, { draft = null }) { useWall(d, it) } } }
+                val title = when (sheet) { Sheet.DROP -> tr("删除这张照片？", "Delete this photo?"); Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 CompositionLocalProvider(LocalPage provides sheetPage.takeIf { g }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
                     CompositionLocalProvider(LocalPage provides inSheet.takeIf { g }) { Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
-                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
+                        when (sheet) { Sheet.DROP -> Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TextButton(tr("取消", "Cancel"), close, Modifier.weight(1f)); TextButton(tr("删除", "Delete"), { dropping?.let { p -> s.photos.removeAll { it.id == p.id }; Walls.drop(ctx, p.id); if (s.look.wall == p.wall) s.applyLook(s.look.copy(wall = "", kop = if (!l.isGlass && l.kop == 70) 100 else l.kop)) else s.save() }; close() }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                        }; Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     } }
                 } }
             }
@@ -201,16 +215,9 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     }
 }
 
-/** 底色和背景图 */
+/** 底色和壁纸 */
 @Composable
-private fun Backdrop(l: Look, m: ImageBitmap?, dark: Boolean, source: Modifier = Modifier) {
-    Box(Modifier.fillMaxSize().then(source).background(MiuixTheme.colorScheme.surface).clipToBounds()) {
-        if (l.bg && m != null) {
-            Image(m, null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }.then(if (l.blur > 0) Modifier.blur(l.blur.dp) else Modifier), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = l.dim / 100f)))
-        } else if (l.isGlass) Spacer(Modifier.fillMaxSize().drawBehind { glassBackground(dark, Color(l.accent)) })
-    }
-}
+private fun Backdrop(art: Art, dark: Boolean, accent: Color, base: Color, source: Modifier) = Spacer(Modifier.fillMaxSize().then(source).clipToBounds().drawBehind { paintWall(art, dark, accent, base) })
 
 private fun loadImage(ctx: android.content.Context, uri: Uri): Bitmap? {
     fun open() = ctx.contentResolver.openInputStream(uri)

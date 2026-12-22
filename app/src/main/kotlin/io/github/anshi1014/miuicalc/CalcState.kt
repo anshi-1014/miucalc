@@ -17,6 +17,7 @@ class CalcState {
     var editing by mutableStateOf(false)
     val past = mutableStateListOf<Past>()
     val presets = mutableStateListOf<Preset>()
+    val photos = mutableStateListOf<Photo>()
     val vars = mutableStateMapOf<String, V>()
     var ans: V? = null
     val ed = Editor()
@@ -43,6 +44,17 @@ class CalcState {
     var egg: (Boolean) -> Unit = {}
     private var taps = 0
 
+    /* 撤销：算式每变一次记一步 */
+    private class Step(val m: Mem, val row: Row, val i: Int)
+    private val steps = ArrayDeque<Step>()
+    var canUndo by mutableStateOf(false); private set
+    private inline fun track(f: () -> Unit) {
+        val b = Step(memOf(ed.root), ed.row, ed.i); f()
+        if (b.m.same(ed.root) || (ed.empty && b.m.empty)) return
+        steps.addLast(b); if (steps.size > 80) steps.removeFirst(); canUndo = true
+    }
+    fun undo() { val b = steps.removeLastOrNull() ?: return; canUndo = steps.isNotEmpty(); taps = 0; egg(false); done = false; kept = null; err = null; ed.restore(b.m, b.row, b.i); update() }
+
     private fun ctx() = Engine.Ctx(rules.deg, ans, vars, rules.pct)
     private fun changed() { rev++; save() }
     fun applyLook(l: Look) { look = l; save() }
@@ -50,7 +62,8 @@ class CalcState {
     private fun begin(keep: Boolean = false) { if (!done) return; done = false; kept = null; fly = 70f; ed.reset(); if (keep) ed.ins(Node(T.VAR, "Ans")) }
     private fun put(s: String, keep: Boolean = false) { begin(keep); ed.type(s) }
 
-    fun press(id0: String) {
+    fun press(id0: String) = track { act(id0) }
+    private fun act(id0: String) {
         if (id0 == "eq" && toText(ed.root.c) == "1014") { if (++taps == 10) { taps = 0; egg(true) } } else { taps = 0; egg(false) }
         var id = id0; val was = shift
         if (id != "shift" && shift) { shift = false; if (look.isCasio) Keys.all[id]?.shift?.let { id = it } }
@@ -110,8 +123,8 @@ class CalcState {
         changed()
     }
     fun applyRules(r: Rules) { rules = r; kept = null; if (done) { show(result!!); changed() } else update() }
-    fun load(c: List<Node>) { done = false; kept = null; err = null; ed.reset(c); update() }
-    fun insert(c: List<Node>) { begin(); err = null; ed.nodes(c); update() }
-    fun insertVar(n: String) { err = null; insVar(n); update() }
+    fun load(c: List<Node>) = track { done = false; kept = null; err = null; ed.reset(c); update() }
+    fun insert(c: List<Node>) = track { begin(); err = null; ed.nodes(c); update() }
+    fun insertVar(n: String) = track { err = null; insVar(n); update() }
     fun store(n: String): Boolean { if (ed.empty) return false; val v = value() ?: return false; vars[n] = v; save(); return true }
 }

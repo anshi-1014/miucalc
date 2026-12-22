@@ -1,6 +1,11 @@
 package io.github.anshi1014.miuicalc
 
 import android.graphics.Paint
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -145,6 +150,7 @@ fun CalcScreen(b: Board, pal: Palette) {
             val spoken = b.s.rev.let { s.err?.let { e -> if (b.zh) e.zh else e.en } ?: (toText(s.ed.root.c) + (s.form?.let { f -> " = " + toText(f.c) } ?: "")) }
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
             for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
+            Undo(b, pal)
             if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Egg.SIZE * .84f } }; Spacer(Modifier.fillMaxSize().drawBehind { b.frame; egg(b, paint) }) }
         }
     }
@@ -202,12 +208,23 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     )
 }
 
+/** 小横条左边的撤销，有东西可以撤销才出现；经典样式放在屏幕左上角 */
+@Composable
+private fun Undo(b: Board, pal: Palette) {
+    val on = b.s.canUndo && !b.s.editing; val a by animateFloatAsState(if (on) 1f else 0f, label = "undo"); if (!on && a < .01f) return; val name = tr("撤销", "Undo")
+    Box(
+        Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }
+            .size(52.dp, 31.dp).graphicsLayer { alpha = a }.clip(CircleShape).clickable(enabled = on, role = Role.Button) { b.undo() }.semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Undo, null, Modifier.size(20.dp), Color(if (pal.casio) pal.show else pal.ink).copy(alpha = .62f)) }
+}
+
 private fun DrawScope.egg(b: Board, paint: Paint) {
     val e = b.egg ?: return; val g = drawContext.canvas.nativeCanvas; paint.alpha = (255 * e.a.coerceIn(0f, 1f)).toInt()
     g.save(); g.scale(density, density); g.translate(e.x, e.y); g.rotate(e.rot); g.drawText("😎", 0f, -(paint.ascent() + paint.descent()) / 2, paint); g.restore()
 }
 
-private fun DrawScope.show(b: Board, pal: Palette) {
+fun DrawScope.show(b: Board, pal: Palette) {
     val g = drawContext.canvas.nativeCanvas; val pen = b.pen; g.save(); g.scale(density, density); val top = b.insTop + 56
     if (b.lcd.v > .01f) { pen.rect(g, 12f, top, b.W - 24, max(0f, b.padTop - top - 4), 18f, 0xFFB3BEA8.toInt(), b.lcd.v); pen.rect(g, 13f, top + 2, b.W - 26, max(0f, b.padTop - top - 7), 17f, 0xFFC8D2BE.toInt(), b.lcd.v) }
     if (!b.s.look.isCasio && !b.s.editing) pen.rect(g, b.W / 2 - 20, b.padTop + 11, 40f, 4f, 2f, pal.sub, 1 - b.lcd.v)

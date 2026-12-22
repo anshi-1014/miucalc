@@ -151,7 +151,16 @@ class Board(val s: CalcState, val pen: Pen) {
     fun edit(on: Boolean) { s.editing = on; if (on) { showConv(false); s.conv.editing = false }; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
     fun showPage(on: Boolean) { pageOpen = on; if (on) pageShown = true; page.to(if (on) 0f else 1f); kick() }
 
-    fun showConv(on: Boolean) { convOn = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); kick() }
+    fun showConv(on: Boolean, v: Float = 0f) { convDrag = false; convOn = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); if (Motion.on && v != 0f) conv.d = v.coerceIn(-6f, 6f); kick() }
+    /** 拖顶部的滑块，两个画面跟着手指走 */
+    private var convDrag = false
+    fun dragConv(x: Float) { convDrag = true; convShown = true; calcShown = true; conv.snap(x); kick() }
+    /** 壁纸页 */
+    val wall = Spring(1f, 300f)
+    var wallOn by mutableStateOf(false); private set
+    var wallShown by mutableStateOf(false); private set
+    fun showWall(on: Boolean) { wallOn = on; if (on) wallShown = true; wall.to(if (on) 0f else 1f); kick() }
+    fun undo() { haptic(); s.undo(); refaces() }
     fun showTool(on: Boolean) { toolOn = on; if (on) toolShown = true; tool.to(if (on) 0f else 1f); kick() }
 
     /* ---------- 每一帧 ---------- */
@@ -162,12 +171,13 @@ class Board(val s: CalcState, val pen: Pen) {
         val gone = ArrayList<Cell>()
         for (c in cells) { val m = c.step(dt); on = on || m; if (c.dead && !m && c.pa < .01f) gone += c }
         if (gone.isNotEmpty()) { cells.removeAll(gone); gone.forEach { byId.remove(it.id) } }
-        for (x in arrayOf(page, conv, tool, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
+        for (x in arrayOf(page, conv, tool, wall, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
         on = scene.step(dt) || on
         if (page.still && !pageOpen && pageShown) pageShown = false
         egg?.let { if (it.step(dt * Motion.speed, padTop - Egg.SIZE / 2)) on = true else { egg = null; eggOn = false } }
-        if (conv.still) { convShown = convOn; calcShown = !convOn }
+        if (conv.still && !convDrag) { convShown = convOn; calcShown = !convOn }
         if (tool.still && !toolOn && toolShown) toolShown = false
+        if (wall.still && !wallOn && wallShown) wallShown = false
         frame++; return on
     }
 

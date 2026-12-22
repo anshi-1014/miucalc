@@ -65,7 +65,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -84,20 +83,20 @@ private val built = listOf(Built("默认小米橙", "Default orange", Look()), B
 private fun Group(title: String, content: @Composable () -> Unit) { SmallTitle(title); Panel(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) { content() } }
 
 @Composable
-private fun Pick(title: String?, options: List<Pair<String, String>>, value: String, set: (String) -> Unit) {
+private fun Pick(b: Board, title: String?, options: List<Pair<String, String>>, value: String, set: (String) -> Unit) {
     if (title != null) Text(title, Modifier.padding(start = 16.dp, top = 14.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-    TabRowWithContour(options.map { it.second }, options.indexOfFirst { it.first == value }.coerceAtLeast(0), { set(options[it].first) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), colors = tabColors(), maxWidth = 200.dp)
+    Segment(b, options.map { it.second }, options.indexOfFirst { it.first == value }.coerceAtLeast(0), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) { set(options[it].first) }
 }
 
 @Composable
-private fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = SliderPreference(
+fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = SliderPreference(
     value = value.toFloat(), onValueChange = { val n = ((it - range.first) / step).roundToInt() * step + range.first; if (n != value) set(n) },
     title = title, valueText = show(value), valueRange = range.first.toFloat()..range.last.toFloat(),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
     val glass = LocalPage.current != null
@@ -107,19 +106,22 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
             LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (glass) Modifier.fadeTop() else Modifier), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
                 item {
                     Group(tr("样式", "Style")) {
-                        Pick(null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
+                        Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
+                        if (glass) Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
+                        val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
+                        ArrowPreference(tr("壁纸", "Wallpaper"), summary = named, onClick = { b.showWall(true) })
                     }
                 }
                 item {
                     Group(tr("键盘", "Keypad")) {
-                        Pick(tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("经典样式", "Classic style")), l.layout) { set(l.copy(layout = it), true) }
+                        Pick(b, tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("经典样式", "Classic style")), l.layout) { set(l.copy(layout = it), true) }
                         ArrowPreference(tr("自定义按键位置", "Rearrange keys"), summary = tr("拖动换位，点按可以换成别的功能", "Drag to move, tap to change what a key does"), onClick = { b.showPage(false); b.edit(true) })
                         ArrowPreference(tr("自定义换算排布", "Rearrange converters"), summary = tr("长按拖动换位，点按可以隐藏", "Hold to drag, tap to hide ones you don't use"), onClick = { b.showPage(false); b.showConv(true); s.conv.edit(true) })
                     }
                 }
                 item {
                     Group(tr("颜色", "Colour")) {
-                        Pick(null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
+                        Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, l.accent == c.c) { set(l.copy(accent = c.c), false) }
@@ -138,27 +140,17 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                 }
                 item {
                     Group(tr("字体", "Font")) {
-                        Pick(null, listOf("sys" to tr("系统", "System"), "serif" to tr("衬线", "Serif"), "mono" to tr("等宽", "Mono")), l.font) { set(l.copy(font = it), false) }
-                        Pick(tr("粗细", "Weight"), listOf("300" to tr("细", "Light"), "400" to tr("标准", "Regular"), "500" to tr("粗", "Bold")), "${l.wt}") { set(l.copy(wt = it.toInt()), false) }
+                        Pick(b, null, listOf("sys" to tr("系统", "System"), "serif" to tr("衬线", "Serif"), "mono" to tr("等宽", "Mono")), l.font) { set(l.copy(font = it), false) }
+                        Pick(b, tr("粗细", "Weight"), listOf("300" to tr("细", "Light"), "400" to tr("标准", "Regular"), "500" to tr("粗", "Bold")), "${l.wt}") { set(l.copy(wt = it.toInt()), false) }
                         Slide(tr("算式字号", "Expression size"), 70..140, 5, l.fs, pct) { set(l.copy(fs = it), false) }
                     }
                 }
                 item {
                     Group(tr("算式显示区", "Display")) {
                         val side = listOf("l" to tr("靠左", "Left"), "c" to tr("居中", "Centre"), "r" to tr("靠右", "Right"))
-                        Pick(tr("算式", "Expression"), side, l.ex) { set(l.copy(ex = it), false) }
-                        Pick(tr("结果", "Result"), side, l.rx) { set(l.copy(rx = it), false) }
-                        Pick(tr("上下位置", "Position"), listOf("pad" to tr("贴近键盘", "Near keys"), "mid" to tr("居中", "Middle"), "split" to tr("上下分开", "Split")), l.vy) { set(l.copy(vy = it), false) }
-                    }
-                }
-                item {
-                    Group(tr("背景图片", "Background image")) {
-                        ArrowPreference(if (hasBg) tr("更换图片", "Change image") else tr("选择图片", "Choose image"), onClick = onPickBg)
-                        if (hasBg) {
-                            SwitchPreference(l.bg, { set(l.copy(bg = it), false) }, tr("显示背景图", "Show background image"))
-                            Slide(tr("模糊", "Blur"), 0..40, 1, l.blur, { "$it" }) { set(l.copy(blur = it), false) }
-                            Slide(tr("遮罩", "Dimming"), 0..90, 5, l.dim, pct) { set(l.copy(dim = it), false) }
-                        }
+                        Pick(b, tr("算式", "Expression"), side, l.ex) { set(l.copy(ex = it), false) }
+                        Pick(b, tr("结果", "Result"), side, l.rx) { set(l.copy(rx = it), false) }
+                        Pick(b, tr("上下位置", "Position"), listOf("pad" to tr("贴近键盘", "Near keys"), "mid" to tr("居中", "Middle"), "split" to tr("上下分开", "Split")), l.vy) { set(l.copy(vy = it), false) }
                     }
                 }
                 item {
@@ -172,13 +164,13 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                 item {
                     val r = s.rules
                     Group(tr("计算", "Calculation")) {
-                        Pick(tr("结果先显示", "Show results as"), listOf("auto" to tr("自动", "Auto"), "exact" to tr("分数", "Fraction"), "dec" to tr("小数", "Decimal")), r.first) { s.applyRules(r.copy(first = it)) }
+                        Pick(b, tr("结果先显示", "Show results as"), listOf("auto" to tr("自动", "Auto"), "exact" to tr("分数", "Fraction"), "dec" to tr("小数", "Decimal")), r.first) { s.applyRules(r.copy(first = it)) }
                         Slide(tr("小数位数", "Decimal places"), -1..9, 1, r.fix, { if (it < 0) (if (b.zh) "自动" else "Auto") else "$it" }) { s.applyRules(r.copy(fix = it)) }
                         SwitchPreference(r.sep, { s.applyRules(r.copy(sep = it)) }, tr("千位分隔符", "Thousands separator"), summary = tr("1234567 显示成 1,234,567", "Show 1234567 as 1,234,567"))
                         SwitchPreference(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
                     }
                 }
-                item { Group(tr("语言", "Language")) { Pick(null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
+                item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
                         for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })

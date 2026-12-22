@@ -34,21 +34,31 @@ object Frost {
         (0xFF shl 24) or (m(16) shl 16) or (m(8) shl 8) or m(0)
     }
 
-    /** 按键用的薄玻璃 */
-    fun thin(s: IntArray, dark: Boolean) = IntArray(s.size) { i ->
-        if (dark) shade(s[i], .102f, { c -> lum(c, .337f, if (.3f * c[0] + .59f * c[1] + .11f * c[2] > .337f) .75f else .4f) }) { d -> d + ((if (d <= .5f) 2 * d * .247f else 1 - 2 * (1 - d) * .753f) - d) * .6f }
-        else shade(s[i], .02f, { it }) { d -> val a = d + (sqrt(d) - d) * .6f; a + (1 - a) * .4f }
-    }
-    /** 卡片和弹窗用的厚玻璃，字比较多，所以颜色更平 */
-    fun thick(s: IntArray, dark: Boolean) = IntArray(s.size) { i ->
-        if (dark) shade(s[i], .102f, { c -> lum(calm(c), .36f, .8f) }) { d -> d - .953f * d * (1 - d) * .6f }
-        else shade(s[i], .02f, { it }) { d -> val a = d + (sqrt(d) - d) * .6f; a + (1 - a) * .6f }
-    }
+    /** 通透度 0 到 100，MID 是原本的样子；往上色层变薄，往下变成雾面 */
+    const val MID = 40
+    private fun thinner(clear: Int) = ((clear - MID) / (100f - MID)).coerceIn(0f, 1f)
+    private fun milk(clear: Int) = ((MID - clear) / MID.toFloat()).coerceIn(0f, 1f) * .7f
+    /** 越通透，模糊也越轻 */
+    fun soften(clear: Int) = 1 - .55f * thinner(clear)
 
-    private inline fun shade(c: Int, darker: Float, whole: (FloatArray) -> FloatArray, each: (Float) -> Float): Int {
+    /** 按键用的薄玻璃 */
+    fun thin(s: IntArray, dark: Boolean, clear: Int = MID): IntArray { val u = thinner(clear); val f = milk(clear); return IntArray(s.size) { i ->
+        if (dark) shade(s[i], .102f, { c -> lum(c, .337f, (if (grey(c) > .337f) .75f else .4f) * (1 - .6f * u)) }, { v -> keep(v, .41f, true) }) { d -> val a = d + ((if (d <= .5f) 2 * d * .247f else 1 - 2 * (1 - d) * .753f) - d) * .6f * (1 - .6f * u); a + (.13f - a) * f }
+        else shade(s[i], .02f, { it }, { v -> keep(v, .5f, false) }) { d -> val a = d + (sqrt(d) - d) * .6f * (1 - .5f * u); val b = a + (1 - a) * .4f * (1 - .7f * u); b + (.965f - b) * f }
+    } }
+    /** 卡片和弹窗用的厚玻璃，字比较多，所以颜色更平 */
+    fun thick(s: IntArray, dark: Boolean, clear: Int = MID): IntArray { val u = thinner(clear); val f = milk(clear); return IntArray(s.size) { i ->
+        if (dark) shade(s[i], .102f, { c -> lum(calm(c), .36f, .8f * (1 - .5f * u)) }, { v -> keep(v, .36f, true) }) { d -> val a = d - .953f * d * (1 - d) * .6f; a + (.14f - a) * f }
+        else shade(s[i], .02f, { it }, { v -> keep(v, .62f, false) }) { d -> val a = d + (sqrt(d) - d) * .6f; val b = a + (1 - a) * .6f * (1 - .55f * u); b + (.975f - b) * f }
+    } }
+
+    private inline fun shade(c: Int, darker: Float, whole: (FloatArray) -> FloatArray, last: (FloatArray) -> FloatArray, each: (Float) -> Float): Int {
         val v = floatArrayOf((c shr 16 and 255) / 255f - darker, (c shr 8 and 255) / 255f - darker, (c and 255) / 255f - darker); for (i in 0..2) v[i] = v[i].coerceIn(0f, 1f)
-        val o = whole(v); return pack(each(o[0]), each(o[1]), each(o[2]))
+        val o = whole(v); val e = last(floatArrayOf(each(o[0]), each(o[1]), each(o[2]))); return pack(e[0], e[1], e[2])
     }
+    private fun grey(c: FloatArray) = .3f * c[0] + .59f * c[1] + .11f * c[2]
+    /** 字要看得清：浅色玻璃不能太暗，深色玻璃不能太亮 */
+    private fun keep(c: FloatArray, lim: Float, dark: Boolean): FloatArray { val g = .2126f * c[0] + .7152f * c[1] + .0722f * c[2]; if (dark) { if (g > lim) for (i in 0..2) c[i] *= lim / g } else if (g < lim) { val k = (lim - g) / (1 - g); for (i in 0..2) c[i] += (1 - c[i]) * k }; return c }
     /** 颜色收淡一点，大块卡片上的字才不会被抢走 */
     private fun calm(c: FloatArray): FloatArray { val g = .3f * c[0] + .59f * c[1] + .11f * c[2]; return FloatArray(3) { g + (c[it] - g) * .6f } }
     /** 保留色相，亮度往 l 靠 */

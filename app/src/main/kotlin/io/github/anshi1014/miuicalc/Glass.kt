@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TextButtonColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
@@ -94,19 +92,14 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
         }
 
         /** 缩小、模糊、调色。换背景、主题色或深浅色时才算一次 */
-        fun bake(look: Look, image: Bitmap?, dark: Boolean, base: Color, size: IntSize, density: Float): GlassKit {
+        fun bake(art: Art, dark: Boolean, accent: Color, base: Color, size: IntSize, density: Float, clear: Int, photo: Photo? = art.photo): GlassKit {
             val w = (size.width / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2; val h = (size.height / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); var own = 0f
-            if (look.bg && image != null) {
-                val k = max(w / image.width.toFloat(), h / image.height.toFloat()) * 1.08f; val iw = image.width * k; val ih = image.height * k; own = look.blur * .6f
-                // 分两次缩小，细节多的照片才不会有杂点
-                val near = if (k < .25f) Bitmap.createScaledBitmap(image, max(1, (iw * 4).toInt()), max(1, (ih * 4).toInt()), true) else image
-                c.drawColor(base.toArgb()); c.drawBitmap(near, null, RectF((w - iw) / 2, (h - ih) / 2, (w + iw) / 2, (h + ih) / 2), Paint(Paint.FILTER_BITMAP_FLAG)); c.drawColor(base.copy(alpha = look.dim / 100f).toArgb())
-            } else CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b.asImageBitmap()), Size(w.toFloat(), h.toFloat())) { glassBackground(dark, Color(look.accent)) }
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val own = (photo?.blur ?: 0) * .6f; val k = Frost.soften(clear)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b.asImageBitmap()), Size(w.toFloat(), h.toFloat())) { paintWall(art, dark, accent, base, coarse = true, photo = photo) }
             val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
-            val one = Frost.blur(px, w, h, sqrt(13f * 13f + own * own) / GRID); val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f / GRID / 2)
+            val one = Frost.blur(px, w, h, sqrt(169f * k * k + own * own) / GRID); val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * k / GRID / 2)
             fun bmp(a: IntArray, w: Int, h: Int) = Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888)
-            return GlassKit(bmp(Frost.thin(one, dark), w, h), bmp(Frost.thick(two, dark), w / 2, h / 2), size, dark, density)
+            return GlassKit(bmp(Frost.thin(one, dark, clear), w, h), bmp(Frost.thick(two, dark, clear), w / 2, h / 2), size, dark, density)
         }
         private const val GRID = 5f
     }
@@ -149,11 +142,6 @@ fun Panel(modifier: Modifier = Modifier, inside: PaddingValues = PaddingValues(0
         Spacer(Modifier.matchParentSize().graphicsLayer {}.pane(Pane.CARD, 16.dp))
         Card(Modifier.fillMaxWidth(), insideMargin = inside, colors = CardDefaults.defaultColors(color = Color.Transparent), content = content)
     }
-}
-/** 分段选择的颜色。wall 是直接放在背景上，底下另外垫玻璃 */
-@Composable
-fun tabColors(wall: Boolean = false) = LocalPage.current?.kit.let { k ->
-    if (k == null) TabRowDefaults.tabRowColors() else TabRowDefaults.tabRowColors(backgroundColor = if (wall) Color.Transparent else if (k.dark) Color(0x14FFFFFF) else Color(0x12000000), selectedBackgroundColor = if (k.dark) Color(0x2EFFFFFF) else Color(0xE6FFFFFF))
 }
 /** 直接放在背景上的文字按钮 */
 @Composable

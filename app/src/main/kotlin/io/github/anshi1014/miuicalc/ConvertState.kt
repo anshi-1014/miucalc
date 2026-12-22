@@ -40,6 +40,7 @@ class Tool(val id: String, val zh: String, val en: String, line: String, dot: St
         Tool("bmi", "BMI", "BMI", "M6.6 3.8h10.8a2.8 2.8 0 0 1 2.8 2.8v10.8a2.8 2.8 0 0 1-2.8 2.8h-10.8a2.8 2.8 0 0 1-2.8-2.8v-10.8a2.8 2.8 0 0 1 2.8-2.8z M7.6 11.6a4.6 4.6 0 0 1 8.8 0z M12 11.4l1.3-2.2"),
         Tool("date", "日期", "Date", "M6 5.3h12a2.4 2.4 0 0 1 2.4 2.4v10.4a2.4 2.4 0 0 1-2.4 2.4h-12a2.4 2.4 0 0 1-2.4-2.4v-10.4a2.4 2.4 0 0 1 2.4-2.4z M3.6 10h16.8 M8 3.4v3.6 M16 3.4v3.6", "M15.6 14.1a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3z"),
         Tool("finance", "理财", "Finance", "M3.8 3.8v14a2.4 2.4 0 0 0 2.4 2.4h14 M7.6 15.4l3.8-4.4l3.2 2.8l5.2-6.4 M15.8 7.2h4.2v4.2"),
+        Tool("money", "汇率", "Currency", "M12 3.2a8.8 8.8 0 1 1 0 17.6a8.8 8.8 0 1 1 0-17.6z M14.9 9.2c-.4-1.1-1.5-1.8-2.9-1.8c-1.7 0-2.9.9-2.9 2.2c0 3.1 6 1.6 6 4.8c0 1.3-1.3 2.2-3.1 2.2c-1.6 0-2.8-.8-3.1-2 M12 5.9v1.5 M12 16.6v1.5"),
     ); fun of(id: String) = all.first { it.id == id } }
 }
 
@@ -67,6 +68,24 @@ class ConvState(private val s: CalcState) {
     fun reset() { place(emptyList(), emptyList()); s.save() }
     fun edit(on: Boolean) { editing = on; if (!on) s.save() }
 
+    /* 汇率：打开汇率页才更新，一小时内不重复拿 */
+    var rates by mutableStateOf<Rates?>(null)
+    var busy by mutableStateOf(false); private set
+    var offline by mutableStateOf(false); private set
+    var saveRates: (Rates) -> Unit = {}
+    suspend fun refresh(ver: String, force: Boolean = false) {
+        if (busy || (!force && !offline && rates.let { it != null && System.currentTimeMillis() - it.at in 0 until Rates.HOUR })) return
+        busy = true
+        try {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val a = org.json.JSONArray(Net.get(Rates.URL, ver)); Rates.of(System.currentTimeMillis(), (0 until a.length()).map { i -> val o = a.getJSONObject(i); Triple(o.getString("quote"), o.get("rate").toString(), o.getString("date")) }, ::currency)
+            }
+            if (r != null) { rates = r; saveRates(r) }; offline = r == null
+        } catch (_: java.io.IOException) { offline = true } catch (_: org.json.JSONException) { offline = true } finally { busy = false }
+    }
+    fun measure(id: String = tool): Measurement? = if (id == "money") rates?.m else Units.of(id)
+    private fun show(m: Measurement, x: Q, sep: Boolean = false) = if (m.id == "money") Fmt.cash(x, sep) else Fmt.num(x, sep)
+
     fun open(id: String) { tool = id; fresh = true }
     fun act(id: String = tool) = active[id] ?: if (id == "radix") 2 else 0
     fun modeOf(id: String = tool) = mode[id] ?: 0
@@ -74,16 +93,17 @@ class ConvState(private val s: CalcState) {
     private fun tooBig(max: Long) { val n = Fmt.group("$max", true); s.toast("最大是 $n", "The maximum is $n") }
 
     /* 单位 */
-    fun units(m: Measurement, side: Int): U { val d = if (side == 0) m.a else m.b; return m.unit(unit["${m.id}.$side"] ?: d) ?: m.unit(d)!! }
+    fun units(m: Measurement, side: Int): U { val d = if (side == 0) m.a else m.b; return m.unit(unit["${m.id}.$side"] ?: d) ?: m.unit(d) ?: m.units[side] }
     fun setUnit(m: Measurement, side: Int, id: String) { if (units(m, 1 - side).id == id) unit["${m.id}.${1 - side}"] = units(m, side).id; unit["${m.id}.$side"] = id; s.save() }
     fun swap(m: Measurement) { val a = units(m, 0).id; val b = units(m, 1).id; unit["${m.id}.0"] = b; unit["${m.id}.1"] = a; s.save() }
     fun input(m: Measurement): Q = exact[m.id] ?: Typing.value(text[m.id] ?: "1")
     /** 低于绝对零度时是 null */
     fun valueIn(m: Measurement, to: U): Q? { val x = input(m); val u = units(m, act(m.id)); return if (m.min != null && Units.base(x, u) < m.min) null else Units.convert(x, u, to) }
-    fun shown(m: Measurement, side: Int): String { val sep = s.rules.sep; if (side == act(m.id) && exact[m.id] == null) return Fmt.typed(text[m.id] ?: "1", sep); return valueIn(m, units(m, side))?.let { Fmt.num(it, sep) } ?: "—" }
+    fun shown(m: Measurement, side: Int): String { val sep = s.rules.sep; if (side == act(m.id) && exact[m.id] == null) return Fmt.typed(text[m.id] ?: "1", sep); return valueIn(m, units(m, side))?.let { show(m, it, sep) } ?: "—" }
+    fun text(m: Measurement, to: U) = valueIn(m, to)?.let { show(m, it, s.rules.sep) } ?: "—"
     fun choose(m: Measurement, side: Int) {
         if (side == act(m.id)) return; val v = valueIn(m, units(m, side)) ?: return
-        val t = Fmt.num(v).replace('−', '-'); exact[m.id] = v; text[m.id] = if (t.all { it.isDigit() || it in "-." }) t else "0"; active[m.id] = side; fresh = true
+        val t = show(m, v).replace('−', '-'); exact[m.id] = v; text[m.id] = if (t.all { it.isDigit() || it in "-." }) t else "0"; active[m.id] = side; fresh = true
     }
 
     /* 进制 */
@@ -118,7 +138,7 @@ class ConvState(private val s: CalcState) {
                 val n = Typing.number(raw(x), key, was, x.max, x.places) ?: return tooBig(x.max); text["$tool.${x.id}"] = n; if (x.keep) s.save()
             }
             else -> {
-                val m = Units.of(tool) ?: return; if (key == "next") return swap(m)
+                val m = measure() ?: return; if (key == "next") return swap(m)
                 val n = Typing.number(text[m.id] ?: "1", key, was, neg = m.neg) ?: return tooBig(999_999_999_999_999); exact.remove(m.id); text[m.id] = n
             }
         }

@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.anshi1014.miuicalc"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = (findProperty("ver") as String?) ?: "3.0.0-beta2"
+        versionCode = 9
+        versionName = (findProperty("ver") as String?) ?: "3.0.0"
         // -Ptrial 出一个可以和正式版并排安装的试用版
         if (hasProperty("trial")) applicationIdSuffix = ".trial"
         manifestPlaceholders["label"] = if (hasProperty("trial")) "Miucalc 3 beta" else "Miucalc"

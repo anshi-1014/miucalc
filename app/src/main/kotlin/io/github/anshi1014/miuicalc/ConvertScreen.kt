@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -93,9 +95,9 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val weekZh = "日一二三四五六"
@@ -112,13 +114,15 @@ private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" ->
 fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
     val glass = LocalPage.current != null
     val track = if (glass) (if (dark) Color(0x0DFFFFFF) else Color(0x0F000000)) else if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (glass) (if (dark) Color(0x38FFFFFF) else Color(0xE6FFFFFF)) else if (dark) Color(0xFF3D3D40) else Color.White
-    Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).drawBehind {
+    Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).pointerInput(b) {
+        segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }) { b.haptic(); b.showConv(it == 1) }
+    }.drawBehind {
         b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; val r = size.height / 2
         drawRoundRect(track, cornerRadius = CornerRadius(r)); drawRoundRect(thumb, Offset(x, p), Size(w, size.height - 2 * p), CornerRadius(r - p))
     }) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
             val on = b.convOn == (i == 1)
-            Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { b.haptic(); b.showConv(i == 1) }.semantics { selected = on }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = on; onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                 Text(t, color = if (on) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
             }
         }
@@ -200,7 +204,7 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
             val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
-                    when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
+                    when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
                 }
                 if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
             }
@@ -209,7 +213,7 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
 }
 
 @Composable
-private fun Modes(b: Board, names: List<String>) = TabRowWithContour(names, b.s.conv.modeOf(), { b.s.conv.setMode(it) }, Modifier.fillMaxWidth().pane(Pane.PILL, 13.dp), colors = tabColors(wall = true), maxWidth = 240.dp)
+private fun Modes(b: Board, names: List<String>) = Segment(b, names, b.s.conv.modeOf(), Modifier.fillMaxWidth().pane(Pane.PILL, 13.dp), wall = true) { b.s.conv.setMode(it) }
 
 @Composable
 private fun Hint(t: String, color: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary) = Text(t, Modifier.fillMaxWidth().padding(horizontal = 8.dp), color = color, fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -243,7 +247,25 @@ private fun UnitBody(b: Board, m: Measurement, onUnit: (Int) -> Unit) {
     }
     val a = c.units(m, 0); val z = c.units(m, 1)
     if (bad) Hint(tr("不能低于绝对零度（−273.15 °C）", "Can't go below absolute zero (−273.15 °C)"), MiuixTheme.colorScheme.error)
+    else if (m.id == "money") Hint("1 ${a.sym} = ${Fmt.sig(Units.convert(Q.of(1), a, z), 6, b.s.rules.sep)} ${z.sym}")
     else if (!m.neg) Hint("1 ${tr(a.zh, a.sym)} = ${Fmt.num(Units.convert(Q.of(1), a, z), b.s.rules.sep)} ${tr(z.zh, z.sym)}")
+}
+
+/** 汇率：进来就更新；没网就用上次的，并说明是哪一天的 */
+@Composable
+private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
+    val c = b.s.conv; val r = c.rates; val ver = version(LocalContext.current); val scope = rememberCoroutineScope(); LaunchedEffect(Unit) { c.refresh(ver) }
+    val again = { scope.launch { c.refresh(ver, true) }; Unit }
+    if (r == null) return Panel(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
+        Text(if (c.busy || !c.offline) tr("正在拿最新汇率…", "Getting the latest rates…") else tr("还没有汇率。连上网络后再试一次。", "No rates yet. Connect to the internet and try again."), Modifier.fillMaxWidth(), fontSize = 15.sp, textAlign = TextAlign.Center)
+        if (c.offline && !c.busy) TextButton(tr("再试一次", "Try again"), again, Modifier.fillMaxWidth().padding(top = 14.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+    }
+    UnitBody(b, r.m, onUnit)
+    val day = r.day(c.units(r.m, 0).id, c.units(r.m, 1).id)
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("更新汇率", "Update rates"), role = Role.Button, onClick = again).padding(vertical = 4.dp)) {
+        Hint(if (c.busy) tr("正在更新…", "Updating…") else if (c.offline) tr("没连上网，用的是 $day 的汇率。点这里再试", "Offline. Using rates from $day. Tap to try again") else tr("$day 的汇率，点这里更新", "Rates from $day. Tap to update"))
+    }
+    Hint(tr("这是参考汇率，银行和换钱店的价钱会不一样。", "These are reference rates. Banks and money changers will differ."))
 }
 
 @Composable
@@ -326,7 +348,7 @@ private fun DateBody(b: Board, onDate: (Int) -> Unit) {
 @Composable
 private fun Pad(b: Board, pal: Palette, height: Dp) {
     val c = b.s.conv; val hex = c.tool == "radix"; val r = if (hex) c.radixOf() else 10; val n = b.s.look.gap.dp; val single = c.tool == "date"
-    val left = if (single || Units.of(c.tool)?.neg == true) "neg" else "00"; val unit = Units.of(c.tool) != null
+    val left = if (single || Units.of(c.tool)?.neg == true) "neg" else "00"; val unit = c.tool == "money" || Units.of(c.tool) != null
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
         val w = (maxWidth - n * 3) / 4; val slim = if (hex) 38.dp else 0.dp; val h = (maxHeight - n * 3 - if (hex) slim + n else 0.dp) / 4
         Column(verticalArrangement = Arrangement.spacedBy(n)) {
@@ -370,14 +392,17 @@ private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: B
 /** 选单位，同时列出现在的数换成每个单位是多少 */
 @Composable
 fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
-    val c = b.s.conv; val m = Units.of(c.tool) ?: return; val cur = c.units(m, side).id
+    val c = b.s.conv; val m = c.measure() ?: return; val cur = c.units(m, side).id; val money = m.id == "money"; var find by remember { mutableStateOf("") }
+    val list = remember(m, find) { val f = find.trim(); if (f.isEmpty()) m.units else m.units.filter { it.sym.contains(f, true) || it.zh.contains(f, true) || it.en.contains(f, true) } }
+    if (money) TextField(find, { find = it.take(20) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), label = tr("搜索货币", "Search currencies"), singleLine = true)
+    if (list.isEmpty()) return Hint(tr("找不到这个货币", "No currency matches"))
     Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = maxH), rememberLazyListState(maxOf(0, m.units.indexOfFirst { it.id == cur } - 3))) {
-            items(m.units.size) { i ->
-                val u = m.units[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+            items(list.size) { i ->
+                val u = list[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.RadioButton) { c.setUnit(m, side, u.id); close() }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(u.zh, u.en), Modifier.weight(1f), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    val v = c.valueIn(m, u)?.let { Fmt.num(it, b.s.rules.sep) } ?: "—"
+                    val v = c.text(m, u)
                     Text(if (tr(u.zh, u.en) == u.sym) v else "$v ${u.sym}", Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, maxLines = 1)
                     Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterEnd) { if (on) Icon(Icons.Check, null, Modifier.size(18.dp), ink) }
                 }

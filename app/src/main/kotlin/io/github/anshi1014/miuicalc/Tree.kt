@@ -42,6 +42,14 @@ fun toText(c: List<Node>): String {
     }
 }
 
+/** 记住一行现在有哪些项。还原时放回同一批项，所以画面上没变的字不会跳动 */
+class Mem(private val row: Row, private val items: List<Pair<Node, List<Mem>>>) {
+    fun put(): Row { row.c.clear(); for ((n, m) in items) { m.forEach { it.put() }; row.put(row.c.size, n) }; return row }
+    val empty get() = items.isEmpty()
+    fun same(r: Row): Boolean = r === row && r.c.size == items.size && items.indices.all { i -> r.c[i] === items[i].first && items[i].second.indices.all { k -> items[i].second[k].same(r.c[i].s[k]) } }
+}
+fun memOf(r: Row): Mem = Mem(r, r.c.map { n -> n to n.s.map(::memOf) })
+
 /** 光标和编辑动作 */
 class Editor {
     var root = Row(); private set
@@ -50,6 +58,7 @@ class Editor {
     val empty get() = root.c.isEmpty()
 
     fun reset(c: List<Node> = emptyList()) { root = rowOf(c); row = root; i = root.c.size }
+    fun restore(m: Mem, at: Row, k: Int) { root = m.put(); row = at; i = k }
     fun ins(n: Node): Node { row.put(i++, n); return n }
     fun into(n: Node, k: Int, end: Boolean = false) { row = n.s[k]; i = if (end) row.c.size else 0 }
     fun type(s: String) { for (x in s) ins(ch(x.toString())) }

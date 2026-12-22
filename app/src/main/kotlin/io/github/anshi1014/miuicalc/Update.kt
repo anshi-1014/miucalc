@@ -27,12 +27,21 @@ object Updates {
     }
     /** 查不到会丢出 IOException */
     suspend fun latest(mine: String): Release = withContext(Dispatchers.IO) {
-        val c = URL(API).openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = 8000; c.readTimeout = 8000; c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Miucalc/$mine")
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() }); val u = o.getString("html_url"); if (!u.startsWith("https://github.com/")) throw IOException("url")
+            val o = JSONObject(Net.get(API, mine)); val u = o.getString("html_url"); if (!u.startsWith("https://github.com/")) throw IOException("url")
             Release(o.getString("tag_name").removePrefix("v"), u, o.optString("body").replace("**", "").replace(Regex("(?m)^#+ *"), "").replace("\r", "").trim())
-        } catch (e: org.json.JSONException) { throw IOException(e) } finally { c.disconnect() }
+        } catch (e: org.json.JSONException) { throw IOException(e) }
+    }
+}
+
+/** 联网只有两件事会用到：检查更新和汇率 */
+object Net {
+    fun get(url: String, ver: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 8000; c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", "Miucalc/$ver")
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
     }
 }
