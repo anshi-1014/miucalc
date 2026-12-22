@@ -1,5 +1,12 @@
 package io.github.anshi1014.miuicalc
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +37,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +60,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 private class Swatch(val zh: String, val en: String, val c: Int)
@@ -76,7 +85,8 @@ private fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onLicense: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onPickBg: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+    val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
     Scaffold(topBar = { SmallTopAppBar(tr("设置", "Settings"), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(MiuixIcons.Back, back) } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
@@ -86,6 +96,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                     Group(tr("键盘", "Keypad")) {
                         Pick(tr("布局", "Layout"), listOf("flow" to tr("上滑展开", "Swipe up"), "casio" to tr("经典样式", "Classic style")), l.layout) { set(l.copy(layout = it), true) }
                         ArrowPreference(tr("自定义按键位置", "Rearrange keys"), summary = tr("拖动换位，点按可以换成别的功能", "Drag to move, tap to change what a key does"), onClick = { b.showPage(false); b.edit(true) })
+                        ArrowPreference(tr("自定义换算排布", "Rearrange converters"), summary = tr("长按拖动换位，点按可以隐藏", "Hold to drag, tap to hide ones you don't use"), onClick = { b.showPage(false); b.showConv(true); s.conv.edit(true) })
                     }
                 }
                 item {
@@ -112,6 +123,14 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                         Pick(null, listOf("sys" to tr("系统", "System"), "serif" to tr("衬线", "Serif"), "mono" to tr("等宽", "Mono")), l.font) { set(l.copy(font = it), false) }
                         Pick(tr("粗细", "Weight"), listOf("300" to tr("细", "Light"), "400" to tr("标准", "Regular"), "500" to tr("粗", "Bold")), "${l.wt}") { set(l.copy(wt = it.toInt()), false) }
                         Slide(tr("算式字号", "Expression size"), 70..140, 5, l.fs, pct) { set(l.copy(fs = it), false) }
+                    }
+                }
+                item {
+                    Group(tr("算式显示区", "Display")) {
+                        val side = listOf("l" to tr("靠左", "Left"), "c" to tr("居中", "Centre"), "r" to tr("靠右", "Right"))
+                        Pick(tr("算式", "Expression"), side, l.ex) { set(l.copy(ex = it), false) }
+                        Pick(tr("结果", "Result"), side, l.rx) { set(l.copy(rx = it), false) }
+                        Pick(tr("上下位置", "Position"), listOf("pad" to tr("贴近键盘", "Near keys"), "mid" to tr("居中", "Middle"), "split" to tr("上下分开", "Split")), l.vy) { set(l.copy(vy = it), false) }
                     }
                 }
                 item {
@@ -151,7 +170,7 @@ fun SettingsScreen(b: Board, pal: Palette, hasBg: Boolean, set: (Look, Boolean) 
                         ArrowPreference(tr("保存现在的外观", "Save the current look"), summary = tr("包括按键位置", "Includes key positions"), onClick = onSave)
                     }
                 }
-                item { Group(tr("关于", "About")) { ArrowPreference(tr("开源授权", "Open-source licences"), summary = "Miucalc 2.0.2", onClick = onLicense) } }
+                item { Group(tr("关于", "About")) { ArrowPreference(tr("关于 Miucalc", "About Miucalc"), summary = tr("版本 ", "Version ") + ver, onClick = onAbout) } }
             }
         }
     }
@@ -162,15 +181,39 @@ private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -
     Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.then(if (on) Modifier.border(2.5.dp, ring, CircleShape) else Modifier).padding(5.dp).background(fill, CircleShape))
 }
 
+fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+private const val REPO = "https://github.com/anshi-1014/miucalc"
+
+/** 关于：链接都交给浏览器，App 自己不联网 */
+@Composable
+fun About(s: CalcState, onLicense: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun go(u: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: ActivityNotFoundException) { s.toast("手机里没有可以打开链接的 App", "No app on this phone can open links") } }
+    val icon = remember { val d = ctx.packageManager.getApplicationIcon(ctx.packageName); val n = 216; Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { d.setBounds(0, 0, n, n); d.draw(Canvas(it)) }.asImageBitmap() }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(icon, null, Modifier.size(72.dp)); Text("Miucalc", Modifier.padding(top = 10.dp), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text(tr("版本 ", "Version ") + version(ctx), Modifier.padding(top = 2.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
+    }
+    Card(Modifier.fillMaxWidth()) {
+        ArrowPreference(tr("检查更新", "Check for updates"), summary = tr("用浏览器打开发布页", "Opens the release page in your browser"), onClick = { go("$REPO/releases/latest") })
+        ArrowPreference(tr("源码", "Source code"), summary = REPO.removePrefix("https://"), onClick = { go(REPO) })
+        ArrowPreference(tr("反馈问题", "Report a problem"), summary = "GitHub Issues", onClick = { go("$REPO/issues") })
+        ArrowPreference(tr("开源授权", "Open-source licences"), onClick = onLicense)
+    }
+}
+
 /** 顶部预览：改什么马上看得到 */
 @Composable
 private fun Preview(b: Board, pal: Palette) {
-    val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.FRAC, "", listOf(chars("1"), chars("2"))), ch("+"), Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }
+    val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1))) {
         Column(Modifier.padding(14.dp)) {
-            Spacer(Modifier.fillMaxWidth().height(66.dp).drawBehind {
+            Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
                 val g = drawContext.canvas.nativeCanvas; val w = size.width / density; val h = size.height / density; g.save(); g.scale(density, density)
-                if (pal.casio) b.pen.rect(g, 0f, 0f, w, h, 12f, 0xFFC8D2BE.toInt()); val z = 27f * l.fs / 100; val x = lay(sample, z, b.pen); b.pen.draw(g, x, w - 10 - x.w, h / 2 + z * AXIS, pal.show, pal.showOp); g.restore()
+                if (pal.casio) b.pen.rect(g, 0f, 0f, w, h, 12f, 0xFFC8D2BE.toInt()); val x = lay(sample, 19f * l.fs / 100, b.pen); val r = lay(answer, 25f * l.fs / 100, b.pen)
+                fun at(a: String, bw: Float) = when (a) { "l" -> 10f; "c" -> (w - bw) / 2; else -> w - 10 - bw }
+                val eh = x.a + x.d; val rh = r.a + r.d; val room = max(0f, h - 10 - eh - rh - 6); val sh = if (l.vy == "mid") room / 2 else 0f; val ry = h - 5 - sh
+                b.pen.draw(g, r, at(l.rx, r.w), ry - r.d, pal.show, pal.showOp); b.pen.draw(g, x, at(l.ex, x.w), if (l.vy == "split") 5 + x.a else ry - rh - 6 - x.d, pal.show, pal.showOp, .55f); g.restore()
             })
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path) }) }
         }

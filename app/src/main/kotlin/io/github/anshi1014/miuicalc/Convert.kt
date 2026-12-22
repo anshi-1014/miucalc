@@ -179,6 +179,15 @@ object Tools {
     )
 }
 
+/* ---------- 换算首页的排布 ---------- */
+object Arrange {
+    /** 去掉不认识和重复的；没提到的（新加的换算）排到最后；至少留一个 */
+    fun fix(all: List<String>, order: List<String>, hidden: List<String>): Pair<List<String>, List<String>> {
+        val h = hidden.filter { it in all }.distinct(); val o = order.filter { it in all && it !in h }.distinct(); val r = o + all.filter { it !in o && it !in h }
+        return if (r.isEmpty()) all to emptyList() else r to h
+    }
+}
+
 /* ---------- 输入 ---------- */
 object Typing {
     /** 返回新的文字；null 表示超过上限。fresh 时第一个数字会取代旧的数 */

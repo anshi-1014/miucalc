@@ -49,6 +49,8 @@ data class Look(
     val theme: String = "system", val accent: Int = 0xFFFF6900.toInt(), val layout: String = "flow", val r: Int = 62, val gap: Int = 8, val size: Int = 100, val kop: Int = 100,
     val fs: Int = 100, val font: String = "sys", val wt: Int = 400, val bg: Boolean = false, val blur: Int = 12, val dim: Int = 45,
     val speed: Int = 100, val bounce: Int = 22, val anim: Boolean = true, val haptic: Boolean = true, val flow: List<String> = Keys.flow, val casio: List<String> = Keys.casio,
+    /** 显示区：算式和结果靠左 l、居中 c、靠右 r；上下位置 pad 贴近键盘、mid 居中、split 上下分开 */
+    val ex: String = "r", val rx: String = "r", val vy: String = "pad",
 ) {
     val isCasio get() = layout == "casio"
     val keys get() = if (isCasio) casio else flow

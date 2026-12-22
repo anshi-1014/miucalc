@@ -35,6 +35,8 @@ class CalcState {
     var toast: (String, String) -> Unit = { _, _ -> }
     var save: () -> Unit = {}
     private var kept: String? = null
+    var egg: (Boolean) -> Unit = {}
+    private var taps = 0
 
     private fun ctx() = Engine.Ctx(rules.deg, ans, vars, rules.pct)
     private fun changed() { rev++; save() }
@@ -44,6 +46,7 @@ class CalcState {
     private fun put(s: String, keep: Boolean = false) { begin(keep); ed.type(s) }
 
     fun press(id0: String) {
+        if (id0 == "eq" && toText(ed.root.c) == "1014") { if (++taps == 10) { taps = 0; egg(true) } } else { taps = 0; egg(false) }
         var id = id0; val was = shift
         if (id != "shift" && shift) { shift = false; if (look.isCasio) Keys.all[id]?.shift?.let { id = it } }
         err = null

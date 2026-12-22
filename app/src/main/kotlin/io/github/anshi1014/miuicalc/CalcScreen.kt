@@ -141,6 +141,12 @@ fun CalcScreen(b: Board, pal: Palette) {
             val spoken = b.s.rev.let { s.err?.let { e -> if (b.zh) e.zh else e.en } ?: (toText(s.ed.root.c) + (s.form?.let { f -> " = " + toText(f.c) } ?: "")) }
             Spacer(Modifier.fillMaxWidth().height(200.dp).statusBarsPadding().padding(top = 56.dp).semantics { contentDescription = spoken; if (s.done) liveRegion = LiveRegionMode.Polite })
             for (c in b.cells) key(c.id) { KeyView(b, c, pal) }
+            if (b.eggOn) { val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
+                Spacer(Modifier.fillMaxSize().drawBehind {
+                    b.frame; val e = b.egg ?: return@drawBehind; val g = drawContext.canvas.nativeCanvas; paint.textSize = Egg.SIZE * .84f; paint.alpha = (255 * e.a.coerceIn(0f, 1f)).toInt()
+                    g.save(); g.scale(density, density); g.translate(e.x, e.y); g.rotate(e.rot); g.drawText("😎", 0f, -(paint.ascent() + paint.descent()) / 2, paint); g.restore()
+                })
+            }
         }
     }
 }
@@ -151,10 +157,11 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
     val s = b.s; val small = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp)) {
         val room = maxWidth
-        if (s.editing) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(tr("恢复默认", "Reset"), onReset, insideMargin = small, minHeight = 40.dp)
-            Text(tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            TextButton(tr("完成", "Done"), { b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = small, minHeight = 40.dp)
+        val conv = s.conv.editing
+        if (s.editing || conv) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(tr("恢复默认", "Reset"), { if (conv) s.conv.reset() else onReset() }, insideMargin = small, minHeight = 40.dp)
+            Text(if (conv) tr("长按拖动，点按隐藏", "Hold to drag, tap to hide") else tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(tr("完成", "Done"), { if (conv) s.conv.edit(false) else b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = small, minHeight = 40.dp)
         } else {
             val on = !b.convOn; val fade = Modifier.graphicsLayer { b.frame; alpha = 1 - b.conv.v.coerceIn(0f, 1f) }
             val hist = tr("历史记录", "History"); val hasM = (s.vars["M"]?.f ?: 0.0) != 0.0; val vars = tr("变量", "Variables") + if (hasM) tr("，M 有数值", ", M is set") else ""; val set = tr("设置", "Settings")
@@ -179,7 +186,7 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     Box(
         Modifier.layout { m, _ ->
             b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
-            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), c.py.dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q; scaleY = q } }
+            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q; scaleY = q } }
         }
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
@@ -196,8 +203,8 @@ private fun DrawScope.show(b: Board, pal: Palette) {
     if (b.lcd.v > .01f) { pen.rect(g, 12f, top, b.W - 24, max(0f, b.padTop - top - 4), 18f, 0xFFB3BEA8.toInt(), b.lcd.v); pen.rect(g, 13f, top + 2, b.W - 26, max(0f, b.padTop - top - 7), 17f, 0xFFC8D2BE.toInt(), b.lcd.v) }
     if (!b.s.look.isCasio && !b.s.editing) pen.rect(g, b.W / 2 - 20, b.padTop + 11, 40f, 4f, 2f, pal.sub, 1 - b.lcd.v)
     g.save(); val m = if (pal.casio) 16f else 0f; g.clipRect(m, top - 6, b.W - m, max(top, b.padTop)); g.translate(0f, b.padTop)
-    b.scene.draw(g, pen, pal.show, pal.showOp, b.exprA.v, b.resA.v)
-    if (b.errA.v > .01f) pen.label(g, b.errText, b.W - if (pal.casio) 28 else 24, if (pal.casio) -26f else -20f, 16f, pal.err, b.errA.v, Paint.Align.RIGHT)
-    if (!b.s.done && !b.s.editing && b.blink) pen.rect(g, b.cx.v - 1.1f, b.cy.v, 2.2f, b.chh.v, 1.1f, pal.showOp)
+    b.scene.draw(g, pen, pal.show, pal.showOp, b.exprA.v, b.resA.v, b.anchor(0), b.anchor(1))
+    if (b.errA.v > .01f) { val m2 = if (pal.casio) 28f else 24f; val al = b.s.look.rx; pen.label(g, b.errText, when (al) { "l" -> m2; "c" -> b.W / 2; else -> b.W - m2 }, b.errY + b.anchor(1), 16f, pal.err, b.errA.v, when (al) { "l" -> Paint.Align.LEFT; "c" -> Paint.Align.CENTER; else -> Paint.Align.RIGHT }) }
+    if (!b.s.done && !b.s.editing && b.blink) pen.rect(g, b.cx.v - 1.1f, b.cy.v + b.anchor(0), 2.2f, b.chh.v, 1.1f, pal.showOp)
     g.restore(); g.restore()
 }

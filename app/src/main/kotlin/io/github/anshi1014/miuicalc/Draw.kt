@@ -92,5 +92,5 @@ class Scene {
         fly = 0f
     }
     fun step(dt: Float): Boolean { var on = false; val it = m.values.iterator(); while (it.hasNext()) { val o = it.next(); val mv = o.step(dt); on = on || mv; if (o.dead && !mv) it.remove() }; return on }
-    fun draw(g: Canvas, pen: Pen, ink: Int, op: Int, a0: Float, a1: Float) { for (o in m.values) pen.item(g, o.k, o.s, o.x.v, o.y.v, o.w.v, o.h.v, o.z.v, if (o.op) op else ink, o.a.v * if (o.g == 1) a1 else a0) }
+    fun draw(g: Canvas, pen: Pen, ink: Int, op: Int, a0: Float, a1: Float, y0: Float, y1: Float) { for (o in m.values) pen.item(g, o.k, o.s, o.x.v, o.y.v + if (o.g == 1) y1 else y0, o.w.v, o.h.v, o.z.v, if (o.op) op else ink, o.a.v * if (o.g == 1) a1 else a0) }
 }

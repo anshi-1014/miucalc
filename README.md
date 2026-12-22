@@ -8,7 +8,7 @@ A HyperOS-style scientific calculator for Android, built with [miuix](https://gi
 
 ## Download
 
-Get the latest `.apk` from [Releases](https://github.com/anshi-1014/miuicalc/releases/latest). It needs Android 7.0 or later.
+Get the latest `.apk` from [Releases](https://github.com/anshi-1014/miucalc/releases/latest). It needs Android 7.0 or later.
 
 The app comes in English and Chinese. It follows your phone's language, and you can change it in Settings.
 
@@ -19,7 +19,7 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
 - **14 converters**: length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
-- **Your own look**: move keys around, change the theme colour, corners, font and background, and save it all as a preset
+- **Your own look**: move keys and converters around, choose where the text sits, change the theme colour, corners, font and background, and save it all as a preset
 - **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce
 - **History and variables**: kept on your phone, and the app never needs the internet
 
@@ -35,7 +35,7 @@ GitHub Actions also builds every push to `main`.
 
 ## Feedback
 
-Found a bug or have an idea? [Open an issue](https://github.com/anshi-1014/miuicalc/issues), in English or Chinese.
+Found a bug or have an idea? [Open an issue](https://github.com/anshi-1014/miucalc/issues), in English or Chinese.
 
 ---
 

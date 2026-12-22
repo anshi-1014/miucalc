@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
-private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE }
+private enum class Sheet { HISTORY, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE, ABOUT }
 
 @Composable
 private fun App(b: Board, bars: (Boolean) -> Unit) {
@@ -154,7 +154,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
-    BackHandler(b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    BackHandler(b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio)) { if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
@@ -170,13 +170,13 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                     Backdrop(l, bg); ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) }
                 }
                 if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.page.v.coerceAtLeast(0f) * size.width }) {
-                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.LICENSE) }
+                    SettingsScreen(b, pal, bg != null, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) }
                 }
-                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
+                val title = when (sheet) { Sheet.HISTORY -> tr("历史记录", "History"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UNIT -> tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 WindowBottomSheet(show = sheetOn, title = title, backgroundColor = MiuixTheme.colorScheme.surface, insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
-                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
+                        when (sheet) { Sheet.HISTORY -> History(b, close); Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(l.accent) { set(s.look.copy(accent = it), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s) { open(Sheet.LICENSE) }; Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     }
                 }
             }

@@ -6,11 +6,6 @@ def pad(s, m=N):
     for k in s.split(): tap(m.get(k, k), x, True)
     time.sleep(.6)
 def go(n): tap(n); time.sleep(1.2)
-def scroll_to(n):
-    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
-    for _ in range(14):
-        if f'text="{n}"' in tree(): return
-        sh(f'input swipe {w//2} {h*8//10} {w//2} {h*5//10} 500'); time.sleep(.6)
 sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); start(); shot('00_calc'); keys('AC 1 2 + 3 ='); go('Convert'); shot('01_home')
 check('首页 14 项', ['Length', 'Mass', 'Area', 'Time', 'Data', 'Volume', 'Speed', 'Temperature', 'Number bases', 'Discount', 'Tax', 'BMI', 'Date', 'Finance'])
 go('Length'); check('长度默认', ['1', '0.3937007874']); pad('2 5'); check('25 cm', '9.842519685'); pad('~'); check('25 in', '63.5'); shot('02_length'); go('Inch'); shot('03_units'); go('Foot'); check('25 ft', '762')

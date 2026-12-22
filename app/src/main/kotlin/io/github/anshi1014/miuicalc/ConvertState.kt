@@ -2,6 +2,7 @@ package io.github.anshi1014.miuicalc
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,6 +53,19 @@ class ConvState(private val s: CalcState) {
     /** 换到另一行时，那一行先保留完整精度，改动后才用文字 */
     private val exact = mutableStateMapOf<String, Q>()
     private var fresh = true
+
+    /* 首页排布 */
+    val order = mutableStateListOf<String>().apply { addAll(Tool.all.map { it.id }) }
+    val hidden = mutableStateListOf<String>()
+    var editing by mutableStateOf(false)
+    fun place(o: List<String>, h: List<String>) { val (a, b) = Arrange.fix(Tool.all.map { it.id }, o, h); order.clear(); order.addAll(a); hidden.clear(); hidden.addAll(b) }
+    fun move(id: String, to: Int) { val i = order.indexOf(id); val j = to.coerceIn(order.indices); if (i >= 0 && i != j) { order.removeAt(i); order.add(j, id) } }
+    fun toggle(id: String) {
+        if (id in hidden) { hidden.remove(id); order.add(id) } else if (order.size == 1) return s.toast("至少要留一个", "Keep at least one") else { order.remove(id); hidden.add(id) }
+        s.save()
+    }
+    fun reset() { place(emptyList(), emptyList()); s.save() }
+    fun edit(on: Boolean) { editing = on; if (!on) s.save() }
 
     fun open(id: String) { tool = id; fresh = true }
     fun act(id: String = tool) = active[id] ?: if (id == "radix") 2 else 0

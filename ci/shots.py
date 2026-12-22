@@ -6,10 +6,6 @@ w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
 sh(f'input swipe {w//2} {h*7//10} {w//2} {h*4//10} 250'); shot('04_open'); tap('Second function'); shot('05_shift'); tap('Second function')
 keys('AC 1 / 0 ='); shot('06_err'); tap('History'); shot('07_history'); sh('input keyevent 4'); time.sleep(1)
 tap('Variables'); shot('08_vars'); sh('input keyevent 4'); time.sleep(1)
-def scroll_to(n):
-    for _ in range(14):
-        if f'text="{n}"' in tree(): return
-        sh(f'input swipe {w//2} {h*8//10} {w//2} {h*5//10} 500'); time.sleep(.6)
 
 if len(sys.argv) > 2:                      # 旧系统只看主要画面
     tap('Settings'); shot('09_settings'); tap('Classic style'); back(); shot('10_classic')

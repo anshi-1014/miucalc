@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -35,6 +36,24 @@ class Cell(val id: String) {
 
 private fun lerp(a: Float, b: Float, p: Float) = a + (b - a) * p
 
+/** 彩蛋：掉下来、弹几下、淡出。y 是中心位置 */
+class Egg(val x0: Float, private val drop: Boolean) {
+    var y = -SIZE; var x = x0 - 26f; var rot = if (drop) -200f else 0f; var a = 1f; private set
+    private var v = 0f; private var t = 0f; private var off = false
+    fun cancel() { off = true }
+    /** 返回还要不要继续 */
+    fun step(dt: Float, floor: Float): Boolean {
+        t += dt
+        if (!drop) { y = floor; x = x0; if (off || t > 1.1f) a = 0f; return a > 0f }
+        v += 2300 * dt; y += v * dt
+        if (y > floor) { y = floor; v = if (v > 160) -v * .46f else 0f }
+        val k = exp(-2.6f * dt); rot *= k; x = x0 + (x - x0) * k
+        if (off || t > 2f) a -= dt / if (off) .16f else .35f
+        return a > 0f
+    }
+    companion object { const val SIZE = 68f }
+}
+
 /** 键盘、显示区的排版、动画和触控。单位都是 dp。 */
 class Board(val s: CalcState, val pen: Pen) {
     var frame by mutableLongStateOf(0L); private set
@@ -48,6 +67,13 @@ class Board(val s: CalcState, val pen: Pen) {
     private val byId = HashMap<String, Cell>()
     val open = Spring(0f, 340f)
     private val topOff = Spring(0f, 360f)
+    /** 拖键盘时整块的位移，往下为正 */
+    private val pull = Spring(0f, 320f)
+    private var span = 1f
+    /** 弹簧冲过头的部分也变成整块位移，按键不会被拉长 */
+    val lift get() = pull.v + if (s.look.isCasio) 0f else if (open.v < 0) -open.v * span else if (open.v > 1) (1 - open.v) * span else 0f
+    var egg: Egg? = null; private set
+    var eggOn by mutableStateOf(false); private set
     val page = Spring(1f, 300f)
     var pageShown by mutableStateOf(false)
     var pageOpen = false; private set
@@ -71,7 +97,7 @@ class Board(val s: CalcState, val pen: Pen) {
     private var rects: List<Rect6> = emptyList()
     private var scroll = 0f; private var panning = false; private var openBefore = 0f
 
-    init { s.vertical = ::vertical }
+    init { s.vertical = ::vertical; s.egg = { if (it) { egg = Egg(W / 2, Motion.on); eggOn = true; kick() } else { egg?.cancel(); if (eggOn) kick() } } }
 
     /* ---------- 排布 ---------- */
     private fun geo(p: Float): Pair<Float, List<Rect6>> {
@@ -97,7 +123,7 @@ class Board(val s: CalcState, val pen: Pen) {
         }
         return top to out
     }
-    private fun rebase() { val g = geo(open.v); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead) c.base = it } }
+    private fun rebase() { val g = geo(open.v.coerceIn(0f, 1f)); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead) c.base = it } }
 
     fun face(id: String) = if (s.shift && !s.look.isCasio) Keys.all[id]?.shift ?: id else id
     fun refaces() { for (c in cells) { val f = face(c.id); if (f != c.face) { c.face = f; if (Motion.on) c.flip.snap(0f).to(1f) } }; kick() }
@@ -108,7 +134,7 @@ class Board(val s: CalcState, val pen: Pen) {
         val list = s.look.keys; val live = list.toSet()
         for (id in list) if (id !in byId) Cell(id).also { byId[id] = it; cells += it }
         for (c in cells) { c.dead = c.id !in live; c.slot = list.indexOf(c.id) }
-        val g = geo(open.v); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
+        span = max(1f, geo(0f).first - geo(1f).first); val g = geo(open.v.coerceIn(0f, 1f)); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
         for (c in cells) {
             val o = c.base; val r = if (c.dead) null else rects[c.slot]
             if (r == null) { if (o != null && o.a != 0f) { c.a.v += o.a; c.base = Rect6(o.x, o.y, o.w, o.h, 0f, o.f) }; if (!flip) c.a.snap(0f); continue }
@@ -117,12 +143,12 @@ class Board(val s: CalcState, val pen: Pen) {
             c.base = r
         }
         if (flip) topOff.v = oldTop - baseTop else topOff.snap(0f)
-        padTop = baseTop + topOff.v; lcd.to(if (s.look.isCasio) 1f else 0f); if (!flip) lcd.snap(lcd.t)
+        padTop = baseTop + topOff.v + lift; lcd.to(if (s.look.isCasio) 1f else 0f); if (!flip) lcd.snap(lcd.t)
         display(); kick()
     }
     fun resize(w: Float, h: Float, t: Float, b: Float) { if (w == W && h == H && t == insTop && b == insBottom) return; W = w; H = h; insTop = t; insBottom = b; arrange(false) }
     fun setOpen(o: Boolean) { open.to(if (o) 1f else 0f); s.open = o; s.save(); kick() }
-    fun edit(on: Boolean) { s.editing = on; if (on) showConv(false); if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
+    fun edit(on: Boolean) { s.editing = on; if (on) { showConv(false); s.conv.editing = false }; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
     fun showPage(on: Boolean) { pageOpen = on; if (on) pageShown = true; page.to(if (on) 0f else 1f); kick() }
 
     fun showConv(on: Boolean) { convOn = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); kick() }
@@ -131,14 +157,15 @@ class Board(val s: CalcState, val pen: Pen) {
     /* ---------- 每一帧 ---------- */
     fun tick(dt: Float): Boolean {
         var on = open.step(dt); if (on) rebase()
-        on = topOff.step(dt) || on
-        val pt = baseTop + topOff.v; if (abs(pt - padTop) > .01f) { padTop = pt; display() }
+        on = topOff.step(dt) || on; on = pull.step(dt) || on
+        val pt = baseTop + topOff.v + lift; if (abs(pt - padTop) > .01f) { padTop = pt; display() }
         val gone = ArrayList<Cell>()
         for (c in cells) { val m = c.step(dt); on = on || m; if (c.dead && !m && c.pa < .01f) gone += c }
         if (gone.isNotEmpty()) { cells.removeAll(gone); gone.forEach { byId.remove(it.id) } }
         for (x in arrayOf(page, conv, tool, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
         on = scene.step(dt) || on
         if (page.still && !pageOpen && pageShown) pageShown = false
+        egg?.let { if (it.step(dt * Motion.speed, padTop - Egg.SIZE / 2)) on = true else { egg = null; eggOn = false } }
         if (conv.still) { convShown = convOn; calcShown = !convOn }
         if (tool.still && !toolOn && toolShown) toolShown = false
         frame++; return on
@@ -152,18 +179,21 @@ class Board(val s: CalcState, val pen: Pen) {
     fun display() {
         if (W <= 0) return
         val cas = s.look.isCasio; val px = if (cas) 28f else 24f; val w = W - 2 * px; val av = max(60f, padTop - insTop - 56 - if (cas) 22 else 12); val fs = s.look.fs / 100f * (W / 390).coerceIn(.85f, 1.35f)
-        val bot = if (cas) -20f else -14f; val list = ArrayList<Item>(); var rh = if (s.err != null) 34f else 0f
+        val bot = if (cas) -20f else -14f; val list = ArrayList<Item>(); var rh = if (s.err != null) 34f else 0f; var res: Box? = null
+        fun at(a: String, bw: Float) = when (a) { "l" -> px; "c" -> (W - bw) / 2; else -> W - px - bw }
         s.form?.let { f ->
             val row = rowOf(listOf(eq) + f.c); mark(row.c); val key = { n: Node, p: String -> "r$p/${n.ix}" }
             var z = (if (s.done) 54 else 27) * fs; var r = lay(row, z, pen, key = key); val q = minOf(1f, w / r.w, av * (if (s.done) .56f else .36f) / (r.a + r.d))
             if (q < 1) { z = max(12f, z * q); r = lay(row, z, pen, key = key) }
-            for (t in r.items) { t.x += W - px - r.w; t.y += bot - r.d; t.g = 1; list += t }; rh = r.a + r.d + (if (s.done) 14 else 10) * fs
+            res = r; rh = r.a + r.d + (if (s.done) 14 else 10) * fs
         }
         var ez = (if (s.done) 25 else 46) * fs; var e = lay(s.ed.root, ez, pen); val eh = max(24f, av - rh)
         repeat(4) { val q = minOf(1f, max(w / max(1f, e.w), if (s.done) .5f else .62f * 46 * fs / ez), eh / (e.a + e.d)); if (q <= .985f && ez > 13f) { ez = max(13f, ez * q); e = lay(s.ed.root, ez, pen) } }
-        carets = e.carets; val over = max(0f, e.w - w); var x0 = W - px - e.w
+        carets = e.carets; val over = max(0f, e.w - w); var x0 = if (over > 0) W - px - e.w else at(s.look.ex, e.w)
         if (over > 0) { val c = cur(); if (c != null && !panning && !s.done) { val at = x0 + scroll + c.x; if (at < px + 16) scroll += px + 16 - at; if (at > W - px) scroll -= at - (W - px) }; scroll = scroll.coerceIn(0f, over); x0 += scroll } else scroll = 0f
-        val y0 = bot - rh - e.d; for (t in e.items) { t.x += x0; t.y += y0; list += t }; for (c in carets) { c.x += x0; c.y += y0 }
+        val sh = if (s.look.vy == "mid") -max(0f, av - rh - e.a - e.d) / 2 else 0f
+        res?.let { r -> val rx = at(s.look.rx, r.w); val ry = bot + sh - r.d - anchor(1); for (t in r.items) { t.x += rx; t.y += ry; t.g = 1; list += t } }; errY = bot + sh - 6 - anchor(1)
+        val y0 = (if (s.look.vy == "split") bot - av + e.a else bot + sh - rh - e.d) - anchor(0); for (t in e.items) { t.x += x0; t.y += y0; list += t }; for (c in carets) { c.x += x0; c.y += y0 }
         if (s.fly != 0f) { scene.fly = s.fly; s.fly = 0f }
         scene.target(list, pen); exprA.to(if (s.done) .55f else 1f); resA.to(if (s.done) 1f else .55f)
         s.err?.let { errText = if (zh) it.zh else it.en }; errA.to(if (s.err != null) 1f else 0f)
@@ -171,6 +201,9 @@ class Board(val s: CalcState, val pen: Pen) {
         kick()
     }
     var zh = true
+    var errY = 0f; private set
+    /** 算式(0)和结果(1)贴着哪里：键盘上沿是 0，显示区顶端是负数。这样键盘展开时字不会晃 */
+    fun anchor(g: Int): Float { val r = padTop - insTop - 56; return when (s.look.vy) { "mid" -> -r / 2; "split" -> if (g == 0) -r else 0f; else -> 0f } }
 
     private fun vertical(d: Int) {
         val c = cur() ?: return; fun mid(q: Caret) = q.y - q.z * .3f
@@ -192,7 +225,7 @@ class Board(val s: CalcState, val pen: Pen) {
 
     /** 点键、长按删除，或者变成上滑展开 */
     private inner class KeyTouch(val c: Cell?, val x0: Float, val y0: Float, var lt: Long, scope: CoroutineScope) : Touch {
-        var live = true; var did = false; var p0 = 0f; var ys = 0f; var vel = 0f; var job: Job? = null
+        var live = true; var did = false; var ly = 0f; var vel = 0f; var job: Job? = null; val drag = PadDrag()
         init {
             if (c != null) { c.press.to(if (Motion.on) .9f else 1f); c.glow.to(1f); haptic(); kick(); if (c.id == "del") job = scope.launch { delay(420); while (true) { did = true; press("del"); delay(70) } } }
         }
@@ -200,14 +233,14 @@ class Board(val s: CalcState, val pen: Pen) {
         override fun move(x: Float, y: Float, t: Long) {
             val dx = x - x0; val dy = y - y0
             if (swipe === this) {
-                val span = geo(0f).first - geo(1f).first; val n = p0 - (y - ys) / span; val p = if (n > 1) 1 + (n - 1) * .25f else if (n < 0) n * .25f else n
-                val dt = max(1L, t - lt); vel = lerp(vel, (p - open.v) / dt * 1000, .5f); lt = t; open.snap(p); rebase(); kick()
-            } else if (live && swipe == null && !s.look.isCasio && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; p0 = open.v; ys = y; vel = 0f; lt = t; release() }
+                val dt = max(1L, t - lt); vel = lerp(vel, (y - ly) / dt * 1000, .5f); lt = t; ly = y
+                drag.move(y, span); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
+            } else if (live && swipe == null && !s.look.isCasio && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y); ly = y; vel = 0f; lt = t; release() }
             else if (live && abs(dx) > 60) release()
         }
         override fun up(cancel: Boolean) {
             val was = live; release()
-            if (swipe === this) { swipe = null; setOpen(open.v + vel * .12f > .5f); if (Motion.on) open.d = vel; kick(); return }
+            if (swipe === this) { swipe = null; setOpen(drag.opens(vel, span)); pull.to(0f); if (Motion.on && vel < 0 && drag.raw >= 0) open.d = -vel / span; kick(); return }
             if (was && !cancel) { if (c == null) setOpen(open.t < .5f) else if (!did) press(face(c.id)) }
         }
     }
@@ -234,7 +267,7 @@ class Board(val s: CalcState, val pen: Pen) {
         override fun up(cancel: Boolean) {
             job.cancel(); panning = false; if (moved || held || cancel) return
             if (s.done) { s.resume(); display() }
-            carets.minByOrNull { hypot(it.x - x0, (it.y - it.z * .3f - (y0 - padTop)) * 1.3f) }?.let { s.caretAt(it.row, it.i) }
+            carets.minByOrNull { hypot(it.x - x0, (it.y - it.z * .3f - (y0 - padTop - anchor(0))) * 1.3f) }?.let { s.caretAt(it.row, it.i) }
         }
     }
 }

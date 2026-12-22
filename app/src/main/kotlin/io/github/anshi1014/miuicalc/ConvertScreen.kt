@@ -1,14 +1,18 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,7 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,11 +59,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
@@ -68,8 +79,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,7 +102,6 @@ import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
 import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.min
 
 private val weekZh = "日一二三四五六"
 private val weekEn = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
@@ -120,23 +134,59 @@ private fun pressScale(on: Boolean, low: Float, look: Look): Float {
     val v by animateFloatAsState(if (on && look.anim) low else 1f, if (look.anim) spring(1 - look.bounce / 100f, 1100f * look.speed / 100f * look.speed / 100f) else snap(), label = "press"); return v
 }
 
-/** 换算首页：14 个入口 */
+/** 换算首页。每个图标自己算位置，换位和隐藏时用弹簧滑过去 */
 @Composable
 fun ConvertHome(b: Board) {
+    val c = b.s.conv; val edit = c.editing
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp)) {
-        val h = ((maxHeight - 24.dp) / 5).coerceIn(92.dp, 118.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp)) {
-            for (row in Tool.all.chunked(3)) Row(Modifier.fillMaxWidth().height(h)) {
-                for (t in row) {
-                    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val k = pressScale(down, .92f, b.s.look)
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(4.dp).graphicsLayer { scaleX = k; scaleY = k }.clip(RoundedCornerShape(22.dp)).clickable(src, androidx.compose.foundation.LocalIndication.current, role = Role.Button) { b.haptic(); b.s.conv.open(t.id); b.showTool(true) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(t.icon, null, Modifier.size(30.dp), MiuixTheme.colorScheme.onSurface)
-                        Text(tr(t.zh, t.en), Modifier.padding(top = 9.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        val h = ((maxHeight - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().height(h * rows + if (edit) head + h * maxOf(1, low) else 0.dp)) {
+                if (edit) Column(Modifier.offset(y = h * rows).fillMaxWidth().padding(horizontal = 12.dp)) {
+                    HorizontalDivider(); Text(if (c.hidden.isEmpty()) tr("点上面的图标，就会收到这里", "Tap an icon above to hide it here") else tr("已隐藏，点一下放回去", "Hidden. Tap to put back"), Modifier.padding(top = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                for (t in Tool.all) key(t.id) {
+                    val i = c.order.indexOf(t.id); val gone = i < 0
+                    if (!gone || edit) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + head else 0.dp) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Tile(b: Board, t: Tool, gone: Boolean, w: Dp, h: Dp, x: Dp, y: Dp) {
+    val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current; val scope = rememberCoroutineScope()
+    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp = with(d) { w.toPx() }; val hp = with(d) { h.toPx() }
+    val ax = remember { Animatable(tx) }; val ay = remember { Animatable(ty) }; var held by remember { mutableStateOf(false) }
+    val sp: AnimationSpec<Float> = if (l.anim) spring<Float>(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
+    LaunchedEffect(tx, ty, held) { if (!held) { launch { ax.animateTo(tx, sp) }; ay.animateTo(ty, sp) } }
+    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val k = pressScale(down && !held, .92f, l); val grow = pressScale(held, 1.12f, l)
+    val name = tr(t.zh, t.en); val act = if (!edit) null else if (gone) tr("放回去", "put back") else tr("隐藏", "hide"); val fwd = tr("往前移", "Move earlier"); val bwd = tr("往后移", "Move later")
+    Box(
+        Modifier.zIndex(if (held) 1f else 0f).offset { IntOffset(ax.value.roundToInt(), ay.value.roundToInt()) }.size(w, h).padding(4.dp)
+            .graphicsLayer { val z = k * grow; scaleX = z; scaleY = z; alpha = if (gone) .55f else 1f }.clip(RoundedCornerShape(22.dp))
+            .then(if (held) Modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh) else Modifier)
+            .clickable(src, LocalIndication.current, onClickLabel = act, role = Role.Button) { b.haptic(); if (edit) c.toggle(t.id) else { c.open(t.id); b.showTool(true) } }
+            .semantics { if (edit && !gone) customActions = listOf(CustomAccessibilityAction(fwd) { c.move(t.id, c.order.indexOf(t.id) - 1); true }, CustomAccessibilityAction(bwd) { c.move(t.id, c.order.indexOf(t.id) + 1); true }) }
+            .then(if (edit && !gone) Modifier.pointerInput(t.id, wp, hp) {
+                var pos = Offset.Zero
+                detectDragGesturesAfterLongPress(onDragStart = { pos = Offset(ax.value, ay.value); held = true; b.haptic() }, onDragEnd = { held = false; b.s.save() }, onDragCancel = { held = false; b.s.save() }) { e, m ->
+                    e.consume(); pos += m; scope.launch { ax.snapTo(pos.x) }; scope.launch { ay.snapTo(pos.y) }
+                    val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
+                    if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
+                }
+            } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(t.icon, null, Modifier.size(30.dp), MiuixTheme.colorScheme.onSurface)
+            Text(name, Modifier.padding(top = 9.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (edit) { val bg = if (gone) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary; val fg = if (gone) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.surface
+            Spacer(Modifier.align(Alignment.Center).offset(24.dp, (-32).dp).size(18.dp).drawBehind {
+                val r = size.width / 2; val a = r * .46f; val s = 1.8.dp.toPx(); drawCircle(bg); drawLine(fg, Offset(r - a, r), Offset(r + a, r), s, StrokeCap.Round); if (gone) drawLine(fg, Offset(r, r - a), Offset(r, r + a), s, StrokeCap.Round)
+            }) }
     }
 }
 

@@ -8,7 +8,7 @@
 
 ## 下载
 
-到 [Releases](https://github.com/anshi-1014/miuicalc/releases/latest) 下载最新的 `.apk`，安卓 7.0 以上可用。
+到 [Releases](https://github.com/anshi-1014/miucalc/releases/latest) 下载最新的 `.apk`，安卓 7.0 以上可用。
 
 ## 功能
 
@@ -17,7 +17,7 @@
 - **科学计算**：次方、根号、三角函数、对数、阶乘、排列组合
 - **14 种换算**：长度、质量、面积、时间、数据、体积、速度、温度、进制、折扣、税、BMI、日期、理财
 - **两种键盘**：上滑展开科学键，或切换成经典样式
-- **自由定制**：按键位置、主题色、圆角、字体、背景图，整套外观可以存成方案
+- **自由定制**：按键位置、换算排布、算式显示位置、主题色、圆角、字体、背景图，整套外观可以存成方案
 - **流畅动画**：弹簧动画随时可以打断，速度和弹性可以调
 - **历史记录和变量**：都存在手机里，App 不需要联网
 
@@ -33,7 +33,7 @@ gradle :app:assembleRelease
 
 ## 反馈
 
-发现问题或有想法，欢迎[提 Issue](https://github.com/anshi-1014/miuicalc/issues)，中文英文都可以。
+发现问题或有想法，欢迎[提 Issue](https://github.com/anshi-1014/miucalc/issues)，中文英文都可以。
 
 ---
 

@@ -9,13 +9,14 @@ def tree():
         if 'hierarchy' in x: return x
         time.sleep(1)
     return ''
-def find(name, x=None, last=False):
+def find(name, x=None, last=False, quiet=False):
     x = x or tree(); ns = re.findall(r'<node [^>]*>', x)
     for n in reversed(ns) if last else ns:
         if f'content-desc="{name}"' in n or f'text="{name}"' in n:
             a = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))); 
             if a[2] > a[0] and a[3] > a[1]: return (a[0]+a[2])//2, (a[1]+a[3])//2
-    print('!! 找不到', name); return None
+    if not quiet: print('!! 找不到', name)
+    return None
 def tap(name, x=None, last=False):
     p = find(name, x, last)
     if p: sh(f'input tap {p[0]} {p[1]}')
@@ -23,6 +24,13 @@ def keys(s):
     x = tree()
     for k in s.split(): tap({'+':'Plus','-':'Minus','*':'Multiply','/':'Divide','=':'Equals','>':'Move right','F':'Fraction','R':'Square root','2^':'Square','AC':'Clear all','SD':'Switch fraction and decimal'}.get(k, k), x)
 def shot(n): time.sleep(1.2); open(f'{OUT}/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p')); print('shot', n)
+def scroll_to(n):
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+    for _ in range(16):
+        p = find(n, quiet=True)
+        if p and p[1] < h * 88 // 100: return p
+        sh(f'input swipe {w//2} {h*8//10} {w//2} {h*55//100} 500'); time.sleep(.6)
+sh('settings put global hide_error_dialogs 1')          # 模拟器自己的桌面卡住时，不要挡住画面
 fails = []
 def texts(x=None):
     import html
@@ -36,6 +44,7 @@ def check(name, want, x=None):
     print('OK  ' if not miss else 'FAIL', name, '' if not miss else f'缺少 {miss}，画面是 {t}'); fails.extend([name] if miss else [])
 def start(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
 def back(): sh('input keyevent 4'); time.sleep(1)
+def ok(name, good, note=''): print('OK  ' if good else 'FAIL', name, note); fails.extend([] if good else [name])
 def finish(title):
     log = adb('logcat', '-d', '-b', 'crash').decode(errors='replace'); bad = PKG in log
     open(f'{OUT}/crash.txt', 'w').write(log if bad else ''); print('CRASH' if bad else 'no crash', log[-3500:] if bad else '')
