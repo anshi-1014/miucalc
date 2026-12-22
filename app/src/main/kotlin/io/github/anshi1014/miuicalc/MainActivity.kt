@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -159,7 +160,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
+                Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
                     Backdrop(l, bg)
                     Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
                     if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { ConvertHome(b) }

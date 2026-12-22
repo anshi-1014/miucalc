@@ -17,6 +17,7 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Real fractions**: shown stacked, can be nested, and switch to decimals with one tap
 - **Exact results**: √8 gives 2√2, and 1/3 + 1/6 gives 1/2
 - **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
+- **14 converters**: length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
 - **Your own look**: move keys around, change the theme colour, corners, font and background, and save it all as a preset
 - **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce

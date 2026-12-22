@@ -3,7 +3,7 @@ from ui import *
 N = {'>': 'Next field', '~': 'Swap units', '-': 'Plus or minus', '.': 'Decimal point', 'AC': 'Clear all', 'DEL': 'Delete'}; Z = {'>': '下一项', '~': '对调单位', '-': '正负号', '.': '小数点', 'AC': '全部清除', 'DEL': '删除'}
 def pad(s, m=N):
     x = tree()
-    for k in s.split(): tap(m.get(k, k), x)
+    for k in s.split(): tap(m.get(k, k), x, True)
     time.sleep(.6)
 def go(n): tap(n); time.sleep(1.2)
 def scroll_to(n):
@@ -30,14 +30,20 @@ sh(f'am force-stop {PKG}'); start(); go('Convert'); go('Tax'); check('税率有�
 if len(sys.argv) < 3:
     tap('Settings'); time.sleep(1); scroll_to('华文'); tap('华文'); time.sleep(1); back(); shot('20_home_zh'); sh('cmd uimode night yes'); time.sleep(2); shot('21_home_dark')
     for i, (t, k) in enumerate([('长度', '2 5'), ('温度', '3 7'), ('进制', '2 5 5'), ('折扣', '1 0 0 > 1 2'), ('税', '1 0 0'), ('BMI', '1 6 0 > 6 1 . 5'), ('理财', '1 0 0 0 0 > 5 0 0'), ('日期', '')]):
-        go(t); pad(k, Z); shot(f'22_zh_{i}'); 
+        go(t)
+        if t == '日期': go('相差几天')
+        if t == '理财': go('存款')
+        pad(k, Z); shot(f'22_zh_{i}')
         if t == '折扣': check('8.8 折', '8.8 折')
         if t == '长度': go('厘米'); shot('22_zh_units'); back()
         if t == '日期': go('结束日期'); shot('22_zh_picker'); back(); go('加减天数'); pad('1 0 0 -', Z); shot('22_zh_minus')
         back()
     sh('cmd uimode night no'); back(); shot('23_calc_zh')
     sh('wm size 720x1280'); sh('wm density 320'); time.sleep(4); start(); shot('30_small_calc'); go('换算'); shot('31_small_home')
-    for i, t in enumerate(['长度', '进制', '税', '理财']): go(t); shot(f'32_small_{i}'); back()
+    for i, t in enumerate(['长度', '进制', '税', '理财']):
+        go(t)
+        if t == '理财': go('存款'); check('小屏看得到结果', '到期总额')
+        shot(f'32_small_{i}'); back()
     sh('settings put system font_scale 1.3'); time.sleep(3); shot('33_big_font'); go('理财'); shot('34_big_finance'); back(); go('长度'); shot('35_big_length'); back(); back(); shot('36_big_calc')
     sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); time.sleep(3)
 finish('换算测试')

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +94,8 @@ private val weekEn = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 private val monthEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private fun Day.text(zh: Boolean) = if (zh) "$y 年 $m 月 $d 日" else "$d ${monthEn[m - 1]} $y"
 private fun Day.weekText(zh: Boolean) = if (zh) "星期${weekZh[week]}" else weekEn[week]
+/** 矮屏幕把每行和键盘收紧一点，让结果露出来 */
+private val Board.short get() = H - insTop - insBottom < 640
 private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" -> FontFamily.Monospace; else -> FontFamily.Default }
 
 /** 顶部的“计算 | 换算”。滑块位置跟着弹簧走，途中再点也接得上 */
@@ -147,12 +150,12 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
             Text(tr(t.zh, t.en), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * .46f * b.s.look.size / 100f).coerceIn(full * .4f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
+            val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
                     when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
                 }
-                if (keys) Pad(b, pal, pad)
+                if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
             }
         }
     }
@@ -202,7 +205,7 @@ private fun RadixBody(b: Board) {
     Card(Modifier.fillMaxWidth()) {
         for ((i, r) in Radix.all.withIndex()) {
             val on = i == c.act(); val t = Radix.show(Radix.text(c.radix, r), r, b.s.rules.sep)
-            Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable(role = Role.RadioButton) { c.pick(i) }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (b.short) 54.dp else 62.dp).clickable(role = Role.RadioButton) { c.pick(i) }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = if (b.short) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(92.dp)) { Text(names[i].first, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text(names[i].second, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 12.sp) }
                 Text(t, Modifier.weight(1f), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
             }
@@ -213,7 +216,7 @@ private fun RadixBody(b: Board) {
 
 @Composable
 private fun InRow(b: Board, name: String, value: String, unit: String, on: Boolean, click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(54.dp).clickable(role = Role.Button, onClick = click).semantics { selected = on }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(if (b.short) 44.dp else 54.dp).clickable(role = Role.Button, onClick = click).semantics { selected = on }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(.45f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         Box(Modifier.weight(.55f), contentAlignment = Alignment.CenterEnd) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +231,7 @@ private fun InRow(b: Board, name: String, value: String, unit: String, on: Boole
 private fun OutCard(b: Board, outs: List<Out>) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(vertical = 6.dp)) {
         for (o in outs) { val name = tr(o.zh, o.en); if (name.isEmpty()) continue
-            Row(Modifier.fillMaxWidth().height(if (o.big) 56.dp else 40.dp).padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (o.big) (if (b.short) 48.dp else 56.dp) else if (b.short) 34.dp else 40.dp).padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(.42f), color = if (o.big) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = if (o.big) 15.sp else 14.sp, fontWeight = if (o.big) FontWeight.Medium else FontWeight.Normal, maxLines = 2)
                 Num(b, tr(o.v, o.vEn), false, if (o.big) 30f else 17f, Modifier.weight(.58f).fillMaxHeight().then(if (o.big) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier))
             }
@@ -320,7 +323,7 @@ private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: B
 fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
     val c = b.s.conv; val m = Units.of(c.tool) ?: return; val cur = c.units(m, side).id
     Card(Modifier.fillMaxWidth()) {
-        LazyColumn(Modifier.heightIn(max = maxH)) {
+        LazyColumn(Modifier.heightIn(max = maxH), rememberLazyListState(maxOf(0, m.units.indexOfFirst { it.id == cur } - 3))) {
             items(m.units.size) { i ->
                 val u = m.units[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.RadioButton) { c.setUnit(m, side, u.id); close() }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

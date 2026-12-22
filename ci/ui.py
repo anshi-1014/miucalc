@@ -9,15 +9,15 @@ def tree():
         if 'hierarchy' in x: return x
         time.sleep(1)
     return ''
-def find(name, x=None):
-    x = x or tree()
-    for n in re.findall(r'<node [^>]*>', x):
+def find(name, x=None, last=False):
+    x = x or tree(); ns = re.findall(r'<node [^>]*>', x)
+    for n in reversed(ns) if last else ns:
         if f'content-desc="{name}"' in n or f'text="{name}"' in n:
             a = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))); 
             if a[2] > a[0] and a[3] > a[1]: return (a[0]+a[2])//2, (a[1]+a[3])//2
     print('!! 找不到', name); return None
-def tap(name, x=None):
-    p = find(name, x)
+def tap(name, x=None, last=False):
+    p = find(name, x, last)
     if p: sh(f'input tap {p[0]} {p[1]}')
 def keys(s):
     x = tree()
