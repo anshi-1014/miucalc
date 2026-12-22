@@ -169,7 +169,7 @@ fun DrawScope.glassBackground(dark: Boolean, accent: Color) {
     val w = size.width; val h = size.height
     drawRect(Brush.linearGradient(if (dark) listOf(Color(0xFF35204A), Color(0xFF10304F)) else listOf(Color(0xFFFFE3CF), Color(0xFFC9DEFF)), Offset.Zero, Offset(w, h)))
     fun blob(x: Float, y: Float, r: Float, c: Color) = drawCircle(Brush.linearGradient(listOf(c, c.copy(alpha = .75f)), Offset(w * x, h * y - w * r), Offset(w * x, h * y + w * r)), w * r, Offset(w * x, h * y))
-    blob(.86f, .40f, .33f, if (dark) accent.toward(Color.Black, .32f) else accent.toward(Color.White, .42f))
+    blob(.86f, .52f, .33f, if (dark) accent.toward(Color.Black, .32f) else accent.toward(Color.White, .42f))
     blob(.14f, .66f, .30f, if (dark) Color(0xFF1A756E) else Color(0xFF9BE3D4))
     blob(.80f, .90f, .27f, if (dark) Color(0xFF5B3A9C) else Color(0xFFC2B2FF))
 }
