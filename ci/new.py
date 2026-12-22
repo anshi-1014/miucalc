@@ -24,9 +24,17 @@ def drag(y0, moves, name):
 mid = h * 7 // 10
 a, r, z = drag(mid, [60, 80, 80], 'pull_closed'); ok('收起时往下拉：往下移', r[0][1] > a[1] + 10 and r[1][1] > r[0][1] + 10, f'{a} {r}'); ok('按键没有变形', all(abs((q[3]-q[1]) - (a[3]-a[1])) <= 2 for q in r)); ok('越拉越重', r[2][1] - r[1][1] < r[1][1] - r[0][1], [q[1] for q in r]); ok('放手回原位', z == a, f'{z}')
 sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5); ok('上滑展开', box('sin') is not None); shot('pull_open_0')
-a, r, z = drag(mid, [45], 'pull_open_small'); ok('展开时小拉：往下移', r[0][1] > a[1] + 10, f'{a} {r}'); ok('小拉放手还是展开', z == a, f'{z}')
-a, r, z = drag(mid, [60, 100], 'pull_open_big'); ok('展开时大拉：往下移', r[0][1] > a[1] + 10 and r[1][1] > r[0][1] + 10, f'{a} {r}'); ok('按键没有变形 2', all(abs((q[3]-q[1]) - (a[3]-a[1])) <= 2 for q in r)); s = box('sin'); ok('大拉放手收起', s is None or s[3] - s[1] < 5, f'{s}')
-sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5); a, r, z = drag(mid, [-80], 'pull_up'); ok('展开后再往上拉：往上移', r[0][1] < a[1] - 10, f'{a} {r}'); ok('回原位', z == a); go('Second function'); go('Second function'); sh('input keyevent 4'); time.sleep(1.2)
+def size(q): return q[3] - q[1]
+a, r, z = drag(mid, [40, 20, 20], 'pull_open_small'); ok('展开后往下拉：跟着手指收', size(a) < size(r[0]) < size(r[1]) < size(r[2]), f'{a} {r}'); z0 = z
+a, r, z = drag(mid, [45], 'pull_open_back') if box('sin') else (None, None, None); ok('小拉放手还是展开', z is None or z == a, f'{z}')
+if not box('sin'): sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5)
+a, r, z = drag(mid, [150], 'pull_open_big'); s = box('sin'); ok('大拉放手收起', s is None or s[3] - s[1] < 5, f'{s}')
+keys('AC 1 2 3 + 4 5'); p = subprocess.Popen(['adb', 'shell', 'screenrecord --bit-rate 16000000 --time-limit 14 /sdcard/m.mp4']); time.sleep(1.5)
+for up in (1, 0, 1, 0): y1, y2 = (mid, h*4//10) if up else (h*45//100, h*75//100); sh(f'input swipe {w//2} {y1} {w//2} {y2} 220'); time.sleep(1.2)
+sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 150; input swipe {w//2} {h*45//100} {w//2} {h*75//100} 150; input swipe {w//2} {mid} {w//2} {h*4//10} 150'); time.sleep(1.5)     # 动画途中打断
+p.wait(); adb('pull', '/sdcard/m.mp4', f'{OUT}/motion.mp4')
+if box('sin'): sh('input keyevent 4'); time.sleep(1.2)
+if len(sys.argv) > 2: finish('键盘测试'); sys.exit()
 
 print('== 彩蛋')
 def yellow(im): return sum(1 for p in im.resize((w // 8, h // 8)).get_flattened_data() if p[0] > 225 and p[1] > 170 and p[2] < 110 and p[1] - p[2] > 90)
@@ -63,7 +71,7 @@ go('Tax'); go('BMI'); shot('arr_hidden'); go('Done'); x = texts(); ok('隐藏了
 go('Mass'); check('还能正常打开', 'Kilogram'); back(); back(); setting('Rearrange converters'); go('Tax'); shot('arr_restore'); sh('input keyevent 4'); time.sleep(1); x = texts(); ok('放回来', 'Tax' in x and 'Done' not in x)
 back(); setting('Rearrange converters'); go('Reset'); ok('恢复默认', near(pos('Length'), p['Length']) and near(pos('Volume'), p['Volume'])); go('Done')
 
-print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Version 2.1.0', 'Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])
+print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Version 2.1.1', 'Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])
 go('Open-source licences'); shot('about_licence'); back(); back()
 for n, u in (('Check for updates', 'miucalc/releases/latest'), ('Source code', 'anshi-1014/miucalc'), ('Report a problem', 'miucalc/issues')):
     start(); setting('About Miucalc'); go(n); time.sleep(3); d = sh('dumpsys activity activities'); t = re.search(r'topResumedActivity=.*', d); ok(f'{n} 打开浏览器', t and PKG not in t.group(0), t and t.group(0)); shot('link_' + u.split('/')[-1]); sh(f'am force-stop {PKG}'); sh('input keyevent 3'); time.sleep(1)

@@ -48,12 +48,9 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      # 提交说明里写 [quick] 就只测拖键盘
       matrix:
-        include:
-          - { name: convert, api: 34, profile: pixel_7, cmd: "python3 -u ci/convert.py out/convert 2>&1 | tee out/convert.log" }
-          - { name: new, api: 34, profile: pixel_7, cmd: "python3 -u ci/new.py out/new 2>&1 | tee out/new.log" }
-          - { name: shots, api: 34, profile: pixel_7, cmd: "python3 -u ci/shots.py out/shots 2>&1 | tee out/shots.log" }
-          - { name: old, api: 26, profile: pixel, cmd: "python3 -u ci/shots.py out/old basic 2>&1 | tee out/old.log; python3 -u ci/convert.py out/old_convert basic 2>&1 | tee out/old_convert.log" }
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"name":"pad","api":34,"profile":"pixel_7","cmd":"python3 -u ci/new.py out/pad quick 2>&1 | tee out/pad.log"}]' || '[{"name":"convert","api":34,"profile":"pixel_7","cmd":"python3 -u ci/convert.py out/convert 2>&1 | tee out/convert.log"},{"name":"new","api":34,"profile":"pixel_7","cmd":"python3 -u ci/new.py out/new 2>&1 | tee out/new.log"},{"name":"shots","api":34,"profile":"pixel_7","cmd":"python3 -u ci/shots.py out/shots 2>&1 | tee out/shots.log"},{"name":"old","api":26,"profile":"pixel","cmd":"python3 -u ci/shots.py out/old basic 2>&1 | tee out/old.log; python3 -u ci/convert.py out/old_convert basic 2>&1 | tee out/old_convert.log"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

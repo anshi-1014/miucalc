@@ -33,27 +33,35 @@ class Spring(var v: Float = 0f, private val k: Float = 420f) {
 }
 
 /**
- * 拖键盘的手感，单位 dp。键盘只会顺着手指动：往上拉先展开，展开后再拉、或者往下拉，都是整块有阻力地移动，按键不变形。
- * p 是展开程度；raw 是手指多走的距离，往下为正。
+ * 拖键盘的手感，单位 dp。
+ * 展开和收回：一直跟着手指走，两头再拉就只走四分之一。
+ * 收起时往下拉：整块有阻力地往下移，按键不变形。
+ * 动画途中按住也接得上：和当时位置的差别，会在手指走开的头一段慢慢补掉。
  */
 class PadDrag {
+    /** 展开程度，0 收起，1 展开 */
     var p = 0f; private set
-    var raw = 0f; private set
-    private var y = 0f
-    fun begin(p0: Float, lift: Float, y0: Float) { p = p0.coerceIn(0f, 1f); raw = unrub(lift); y = y0 }
-    fun move(y1: Float, span: Float) {
-        var d = y1 - y; y = y1
-        if (d < 0) {
-            if (raw > 0) { val k = min(raw, -d); raw -= k; d += k }
-            if (d < 0 && p < 1f) { val k = min((1 - p) * span, -d); p = min(1f, p + k / span); d += k; if (d > -.001f) d = 0f }
-        } else if (raw < 0) { val k = min(-raw, d); raw += k; d -= k }
-        raw += d
+    /** 整块往下移多少 */
+    var lift = 0f; private set
+    private var n0 = 0f; private var y0 = 0f; private var span = 1f; private var shut = true
+    private var dp = 0f; private var dl = 0f; private var far = 0f; private var gain = 1f
+
+    fun begin(p0: Float, l0: Float, y: Float, sp: Float) {
+        y0 = y; span = sp; shut = p0 < .03f; far = 0f
+        n0 = if (shut) (if (l0 > 0) -unrub(l0) / span else max(0f, p0)) else if (p0 > 1) 1 + (p0 - 1) / EDGE else p0
+        dp = 0f; dl = 0f; map(n0); dp = p0 - p; dl = l0 - lift; p = p0; lift = l0
     }
-    val lift get() = rub(raw)
-    /** 放手后要不要展开。v 是手指速度，dp/秒，往下为正 */
-    fun opens(v: Float, span: Float) = if (max(0f, raw) + v * .12f > PULL) false else p - v * .12f / span > .5f
+    private fun map(n: Float) {
+        gain = if (n > 1) EDGE else if (n < 0) (if (shut) 0f else EDGE) else 1f
+        p = if (n > 1) 1 + (n - 1) * EDGE else if (n < 0) n * gain else n; lift = if (n < 0 && shut) rub(-n * span) else 0f
+    }
+    fun move(y: Float) { far = max(far, abs(y - y0)); map(n0 - (y - y0) / span); val k = max(0f, 1 - far / 60); p += dp * k; lift += dl * k }
+    /** 手指速度 v（dp/秒，往下为正）换成展开程度的速度 */
+    fun speed(v: Float) = -v / span * gain
+    /** 放手后要不要展开 */
+    fun opens(v: Float) = p + speed(v) * .12f > .5f
     companion object {
-        const val PULL = 60f
+        private const val EDGE = .25f
         private const val L = 130f
         fun rub(x: Float): Float { val a = abs(x); val r = L * (1 - 1 / (a * .55f / L + 1)); return if (x < 0) -r else r }
         fun unrub(x: Float): Float { val a = min(abs(x), L * .95f); val r = L / .55f * (1 / (1 - a / L) - 1); return if (x < 0) -r else r }

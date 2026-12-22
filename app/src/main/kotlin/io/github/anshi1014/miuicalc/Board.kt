@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -67,11 +68,10 @@ class Board(val s: CalcState, val pen: Pen) {
     private val byId = HashMap<String, Cell>()
     val open = Spring(0f, 340f)
     private val topOff = Spring(0f, 360f)
-    /** 拖键盘时整块的位移，往下为正 */
+    /** 收起时往下拉，整块的位移 */
     private val pull = Spring(0f, 320f)
     private var span = 1f
-    /** 弹簧冲过头的部分也变成整块位移，按键不会被拉长 */
-    val lift get() = pull.v + if (s.look.isCasio) 0f else if (open.v < 0) -open.v * span else if (open.v > 1) (1 - open.v) * span else 0f
+    val lift get() = pull.v
     var egg: Egg? = null; private set
     var eggOn by mutableStateOf(false); private set
     val page = Spring(1f, 300f)
@@ -123,7 +123,7 @@ class Board(val s: CalcState, val pen: Pen) {
         }
         return top to out
     }
-    private fun rebase() { val g = geo(open.v.coerceIn(0f, 1f)); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead) c.base = it } }
+    private fun rebase() { val g = geo(open.v); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead) c.base = it } }
 
     fun face(id: String) = if (s.shift && !s.look.isCasio) Keys.all[id]?.shift ?: id else id
     fun refaces() { for (c in cells) { val f = face(c.id); if (f != c.face) { c.face = f; if (Motion.on) c.flip.snap(0f).to(1f) } }; kick() }
@@ -134,7 +134,7 @@ class Board(val s: CalcState, val pen: Pen) {
         val list = s.look.keys; val live = list.toSet()
         for (id in list) if (id !in byId) Cell(id).also { byId[id] = it; cells += it }
         for (c in cells) { c.dead = c.id !in live; c.slot = list.indexOf(c.id) }
-        span = max(1f, geo(0f).first - geo(1f).first); val g = geo(open.v.coerceIn(0f, 1f)); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
+        span = max(1f, geo(0f).first - geo(1f).first); val g = geo(open.v); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
         for (c in cells) {
             val o = c.base; val r = if (c.dead) null else rects[c.slot]
             if (r == null) { if (o != null && o.a != 0f) { c.a.v += o.a; c.base = Rect6(o.x, o.y, o.w, o.h, 0f, o.f) }; if (!flip) c.a.snap(0f); continue }
@@ -234,13 +234,13 @@ class Board(val s: CalcState, val pen: Pen) {
             val dx = x - x0; val dy = y - y0
             if (swipe === this) {
                 val dt = max(1L, t - lt); vel = lerp(vel, (y - ly) / dt * 1000, .5f); lt = t; ly = y
-                drag.move(y, span); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
-            } else if (live && swipe == null && !s.look.isCasio && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y); ly = y; vel = 0f; lt = t; release() }
+                drag.move(y); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
+            } else if (live && swipe == null && !s.look.isCasio && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y, span); ly = y; vel = 0f; lt = t; release() }
             else if (live && abs(dx) > 60) release()
         }
         override fun up(cancel: Boolean) {
             val was = live; release()
-            if (swipe === this) { swipe = null; setOpen(drag.opens(vel, span)); pull.to(0f); if (Motion.on && vel < 0 && drag.raw >= 0) open.d = -vel / span; kick(); return }
+            if (swipe === this) { swipe = null; if (SystemClock.uptimeMillis() - lt > 90) vel = 0f; setOpen(drag.opens(vel)); pull.to(0f); if (Motion.on) open.d = drag.speed(vel); kick(); return }
             if (was && !cancel) { if (c == null) setOpen(open.t < .5f) else if (!did) press(face(c.id)) }
         }
     }
