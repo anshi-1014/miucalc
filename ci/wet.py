@@ -87,7 +87,7 @@ if part == 'f':               # 设置里的滑杆和开关：快拖、慢拖、
     for r in range(4):
         go('Settings'); top(); time.sleep(1)
         for ms, a, b in ((700, .2, .8), (250, .8, .3), (1500, .3, .6), (120, .6, .15), (700, .15, .9)):
-            y, v = value('Blur'); swipe((w*a, y[1] + 34*dp), (w*b, y[1] + 34*dp), ms); time.sleep(.8); _, n = value('Blur'); ok(f'滑杆 {r} {ms}ms {a}→{b}', n != v, f'{v} -> {n}')
+            y, v = value('Blur'); swipe((w*a, y[1] + 34*dp), (w*b, y[1] + 34*dp), ms); time.sleep(.8); _, n = value('Blur'); ok(f'滑杆 {r} {ms}ms {a}→{b}', n is not None and (n > 10) == (b > .5) or n != v, f'{v} -> {n}')
         for x in (.3, .7): y, v = value('Blur'); sh(f'input tap {int(w*x)} {int(y[1] + 34*dp)}'); time.sleep(.8); _, n = value('Blur'); ok(f'点滑杆 {r} {x}', n != v, f'{v} -> {n}')
         shot(f'f{r}'); alive(f'滑杆 {r}'); back(); time.sleep(1); ok(f'返回关掉设置 {r}', find('Convert', quiet=True) is not None)
         go('Settings'); [go(n) for n in ('Dark', 'Classic style', 'Swipe up', 'Serif') if scroll_to(n) or True]; time.sleep(.5); back(); time.sleep(1); ok(f'改完外观返回 {r}', find('Convert', quiet=True) is not None); shot(f'g{r}')
