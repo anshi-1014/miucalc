@@ -3,7 +3,7 @@ from ui import *
 part = sys.argv[2]
 sh(f'pm clear {PKG}'); sh('logcat -G 8M'); sh('logcat -c'); sh('logcat -c -b crash'); start(); w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups()); dp = int(re.search(r'(\d+)', sh('wm density')).group(1)) / 160
 crashes = []
-stream = subprocess.Popen(f'adb logcat -v time > {OUT}/live.txt', shell=True)      # 模拟器自己断线时也留得住记录
+stream = subprocess.Popen(['adb', 'logcat', '-v', 'time'], stdout=open(f'{OUT}/live.txt', 'wb'), stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)      # 模拟器自己断线时也留得住记录
 def pid(): return sh(f'pidof {PKG}').strip()
 def go(n, last=False):
     for _ in range(6):
@@ -73,5 +73,5 @@ if part == 'c':
         if not pid(): start()
         alive(f'乱点 {r}'); start()
     shot('06_monkey')
+stream.kill(); os.remove(f'{OUT}/live.txt')
 print('闪退', len(crashes)); finish('液态玻璃耐久 ' + part)
-os.path.exists(f'{OUT}/live.txt') and (stream.kill(), os.remove(f'{OUT}/live.txt'))
