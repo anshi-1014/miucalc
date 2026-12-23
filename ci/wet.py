@@ -103,6 +103,17 @@ if part == 'g':               # 把 b 的那一段拆开，每一步记时间和
         if s: [swipe((w*a, s[1] + 34*dp), (w*b, s[1] + 34*dp), 700) for a, b in ((.2, .8), (.8, .3), (.3, .6))]; note('drag')
         back(); time.sleep(1); note('back'); alive(f'一轮 {r}')
         if not find('Convert', quiet=True): print('没有回到计算页', re.findall(r'(?:text|content-desc)="([^"]+)"', tree())[:30]); back(); time.sleep(1); note('back2')
+if part == 'k':               # 很快地来回拨滑杆 40 次，每次都要有反应
+    go('Settings'); y = find('Blur'); bad = 0
+    def val():
+        x = tree()
+        for t in re.findall(r'<node [^>]*>', x):
+            m = re.search(r'text="(\d+)"', t); q = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', t).group(1))))
+            if m and q[0] > w*.75 and abs((q[1]+q[3])/2 - y[1]) < 14*dp: return int(m.group(1))
+    last = val()
+    for i in range(40):
+        a, b = ((.2, .8), (.8, .3))[i % 2]; swipe((w*a, y[1] + 34*dp), (w*b, y[1] + 34*dp), (250, 120, 80)[i % 3]); time.sleep(1); n = val(); hit = n is not None and (n > 10) == (b > .5); bad += not hit; print(i, (250, 120, 80)[i % 3], f'{last} -> {n}', '' if hit else '没反应'); last = n
+    ok('快拨都有反应', bad == 0, f'{bad}/40')
 if part == 'c':
     for r in range(5):
         print(sh(f'monkey -p {PKG} --pct-touch 55 --pct-motion 45 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --ignore-crashes --throttle 25 -s {r + 7} 2500').splitlines()[-2:]); time.sleep(1)

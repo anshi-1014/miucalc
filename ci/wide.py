@@ -53,7 +53,8 @@ def look(*names):
     back(); time.sleep(1)
 def casio(tag): look('Classic style'); keys('AC 7 * 8 ='); time.sleep(1); shot(f'{tag}_20casio'); inside(f'{tag} 经典样式排得下'); look('Swipe up')
 def edit(tag): go('Settings'); seek('Rearrange keys'); go('Rearrange keys'); shot(f'{tag}_21edit'); go('Done')
-sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night yes'); start(); go('Settings'); go('Glass'); seek('Liquid glass'); go('Liquid glass'); back(); time.sleep(1)
+sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night yes'); start()
+if not os.environ.get('OLD'): go('Settings'); go('Glass'); seek('Liquid glass'); go('Liquid glass'); back(); time.sleep(1)
 if part == 'phone':
     shot('p_00'); shape(1080, 2400, 420, 1); tour('land'); casio('land'); edit('land'); sh('cmd uimode night no'); time.sleep(3); shot('land_22light'); go('Convert'); shot('land_23light'); go('Calculate')
     shape(1080, 2400, 480, 1); tour('small', False); shape(1080, 2400, 420, 0); shot('p_99'); inside_portrait = find('7'); ok('转回直的', inside_portrait is not None)
