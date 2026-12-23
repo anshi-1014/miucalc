@@ -4,6 +4,8 @@
 
 A HyperOS-style scientific calculator and unit converter for Android, built with [miuix](https://github.com/compose-miuix-ui/miuix).
 
+**[Try it in your browser](https://anshi-1014.github.io/miucalc/)** on a phone, tablet or computer. The web version has the calculator itself; currency, converters and history are in the app.
+
 ![Miucalc screenshots](docs/preview.jpg)
 
 ## Download

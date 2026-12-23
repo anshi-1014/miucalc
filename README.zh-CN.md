@@ -4,6 +4,8 @@
 
 小米 HyperOS 风格的安卓科学计算器和单位换算，用 [miuix](https://github.com/compose-miuix-ui/miuix) 制作。
 
+**[在浏览器里试用](https://anshi-1014.github.io/miucalc/)**，手机、平板和电脑都可以打开。网页版只有计算器，汇率、换算和历史记录在 App 里。
+
 ![Miucalc 界面预览](docs/preview.zh-CN.jpg)
 
 ## 下载
