@@ -173,7 +173,7 @@ private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScop
     return this.onGloballyPositioned { me[0] = it }.drawWithContent {
         val q = p(); val a = q.coerceIn(0f, 1f); back(this); thumb(this, 1 - a); if (a < .01f) { drawContent(); return@drawWithContent }
         shot(words) { this@drawWithContent.drawContent() }; drawLayer(words)
-        val t = box(this); val z = 1 + grow * q; val w = t.width * z; val h = t.height * z; val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
+        val t = box(this); val w = t.width + min(t.width * grow, 20.dp.toPx()) * q; val h = t.height * (1 + grow * q); val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
         val at = page.where(me[0]); val whole = size
         shot(drop, IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawRect(fill.copy(alpha = fill.alpha * (1 - (1 - keep) * a)), Offset(l, o), Size(w, h)); drawLayer(words) } }
         shader.setFloatUniform("size", w, h); shader.setFloatUniform("r", r); shader.setFloatUniform("H", min(11.dp.toPx(), h / 2) * a); shader.setFloatUniform("A", min(15.dp.toPx(), wet.amount) * a); shader.setFloatUniform("u", density); shader.setFloatUniform("dark", if (dark) 1f else 0f); shader.setFloatUniform("on", a)

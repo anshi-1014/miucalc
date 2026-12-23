@@ -40,9 +40,9 @@ if part == 'b':
     for r in range(3):
         go('Settings'); shot(f'03_set{r}')
         for n in ('Dark', 'Classic style', 'Swipe up', 'Serif', 'System', 'Light'): scroll_to(n); go(n); alive(f'设置 {n} {r}')
-        [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(6)]; time.sleep(1); s = find('Blur')
+        [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(6)]; time.sleep(1); s = find('Blur'); shot(f'03b_{r}')
         if s: [swipe((w*a, s[1] + 34*dp), (w*b, s[1] + 34*dp), 700) for a, b in ((.2, .8), (.8, .3), (.3, .6))]
-        alive(f'拉模糊度 {r}'); back(); time.sleep(1); go('Convert'); go('Finance'); shot(f'04_fin{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 300) for _ in range(3)]; shot(f'05_fin{r}'); q = find('7'); burst([q or (w/2, h*.7)], 12); alive(f'理财 {r}'); back()
+        alive(f'拉模糊度 {r}'); shot(f'03c_{r}'); back(); time.sleep(1); shot(f'03d_{r}'); go('Convert'); go('Finance'); shot(f'04_fin{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 300) for _ in range(3)]; shot(f'05_fin{r}'); q = find('7'); burst([q or (w/2, h*.7)], 12); alive(f'理财 {r}'); back()
         go('Currency'); time.sleep(4); go('Choose currencies'); [go(n) for n in ('Japanese Yen', 'Euro') if find(n, quiet=True)]; back(); time.sleep(1); swipe((w/2, h*.42), (w/2, h*.32), 400); shot(f'06_cash{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 200) for _ in range(3)]; [swipe((w/2, h*.25), (w/2, h*.45), 200) for _ in range(3)]; alive(f'汇率 {r}'); back(); go('Calculate')
         for n in ('History', 'Variables'): go(n); time.sleep(.5); back(); alive(f'{n} {r}')
 if part == 'd':               # 对照：同样的滚动，不开液态玻璃
@@ -67,6 +67,26 @@ if part == 'e':               # 每一页的样子
         go('Convert'); shot(f'{th}_11conv'); go('Length'); shot(f'{th}_12len'); back(); time.sleep(1); go('Finance'); shot(f'{th}_13fin'); back(); time.sleep(1); go('Calculate'); alive('换算')
         sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); shot(f'{th}_14land'); sh('settings put system user_rotation 0'); time.sleep(3); alive('横屏')
         if th == 'light': go('Settings'); scroll_to('Dark'); go('Dark'); back(); time.sleep(1)
+if part == 'f':               # 设置里的滑杆和开关：快拖、慢拖、点一下，数值一定要变；返回一定要关掉
+    def value(n):
+        x = tree(); y = find(n, x, quiet=True)
+        if not y: return None, None
+        best = None
+        for t in re.findall(r'<node [^>]*>', x):
+            m = re.search(r'text="(-?\d+)%?"', t); q = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', t).group(1))))
+            if m and q[0] > w*.75 and abs((q[1]+q[3])/2 - y[1]) < 14*dp: best = int(m.group(1))
+        return y, best
+    def top():
+        for _ in range(12):
+            if find('Style', quiet=True): return
+            swipe((w/2, h*.4), (w/2, h*.8), 200); time.sleep(.5)
+    for r in range(4):
+        go('Settings'); top(); time.sleep(1)
+        for ms, a, b in ((700, .2, .8), (250, .8, .3), (1500, .3, .6), (120, .6, .15), (700, .15, .9)):
+            y, v = value('Blur'); swipe((w*a, y[1] + 34*dp), (w*b, y[1] + 34*dp), ms); time.sleep(.8); _, n = value('Blur'); ok(f'滑杆 {r} {ms}ms {a}→{b}', n != v, f'{v} -> {n}')
+        for x in (.3, .7): y, v = value('Blur'); sh(f'input tap {int(w*x)} {int(y[1] + 34*dp)}'); time.sleep(.8); _, n = value('Blur'); ok(f'点滑杆 {r} {x}', n != v, f'{v} -> {n}')
+        shot(f'f{r}'); alive(f'滑杆 {r}'); back(); time.sleep(1); ok(f'返回关掉设置 {r}', find('Convert', quiet=True) is not None)
+        go('Settings'); [go(n) for n in ('Dark', 'Classic style', 'Swipe up', 'Serif') if scroll_to(n) or True]; time.sleep(.5); back(); time.sleep(1); ok(f'改完外观返回 {r}', find('Convert', quiet=True) is not None); shot(f'g{r}')
 if part == 'c':
     for r in range(5):
         print(sh(f'monkey -p {PKG} --pct-touch 55 --pct-motion 45 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --ignore-crashes --throttle 25 -s {r + 7} 2500').splitlines()[-2:]); time.sleep(1)
