@@ -68,7 +68,7 @@ setting('Rearrange converters'); shot('arr_0'); p = {n: pos(n) for n in ('Length
 sh(f"input draganddrop {p['Length'][0]} {p['Length'][1]} {p['Volume'][0]} {p['Volume'][1]} 1500"); time.sleep(1.5); q = {n: pos(n) for n in p}; near = lambda a, b: a and b and abs(a[0]-b[0]) < 12 and abs(a[1]-b[1]) < 130
 ok('拖动换位', near(q['Length'], p['Volume']) and near(q['Mass'], p['Length']) and near(q['Volume'], p['Data']), f'{p} {q}'); shot('arr_1')
 go('Tax'); go('BMI'); shot('arr_hidden'); go('Done'); x = texts(); ok('隐藏了', 'Tax' not in x and 'BMI' not in x and 'Date' in x, x); shot('arr_done'); sh(f'am force-stop {PKG}'); start(); go('Convert'); x = texts(); ok('重开还记得', 'Tax' not in x and near(pos('Mass'), p['Length']), x)
-go('Mass'); check('还能正常打开', 'Kilogram'); back(); back(); setting('Rearrange converters'); go('Tax'); shot('arr_restore'); sh('input keyevent 4'); time.sleep(1); x = texts(); ok('放回来', 'Tax' in x and 'Done' not in x)
+go('Mass'); check('还能正常打开', 'Kilogram'); back(); back(); setting('Rearrange converters'); scroll_to('Tax'); go('Tax'); shot('arr_restore'); sh('input keyevent 4'); time.sleep(1); x = texts(); ok('放回来', 'Tax' in x and 'Done' not in x)
 back(); setting('Rearrange converters'); go('Reset'); ok('恢复默认', near(pos('Length'), p['Length']) and near(pos('Volume'), p['Volume'])); go('Done')
 
 print('== 关于'); back(); setting('About Miucalc'); shot('about'); check('关于', ['Check for updates', 'Source code', 'Report a problem', 'Open-source licences'])

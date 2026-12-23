@@ -16,6 +16,6 @@ for name, T in (('zh', Z), ('en', E)):
         time.sleep(1.5)
     calc(); shot(f'{name}_1_flat')
     go(T['Settings']); go(T['Glass']); back(); time.sleep(1.5); calc(); sh(f'input swipe {w//2} {h*7//10} {w//2} {h*4//10} 250'); time.sleep(2); shot(f'{name}_2_glass'); sh(f'input swipe {w//2} {h*45//100} {w//2} {h*75//100} 300'); time.sleep(2)
-    go(T['Settings']); go(T['Wallpaper']); shot(f'{name}_3_walls'); go(T['Ocean']); go(T['Apply']); back(); back(); go(T['Convert']); shot(f'{name}_4_convert'); go(T['Currency']); time.sleep(8); x = tree(); [tap(k, x, True) for k in '1 0 0'.split()]; time.sleep(1.5); shot(f'{name}_5_money'); back(); back()
-    go(T['Settings']); go(T['Wallpaper']); go(T['Violet']); go(T['Apply']); back(); go(T['Dark']); back(); time.sleep(2); calc(); shot(f'{name}_6_dark')
+    go(T['Settings']); go(T['Flat']); go(T['Wallpaper']); shot(f'{name}_3_walls'); go(T['Ocean']); go(T['Apply']); back(); back(); go(T['Convert']); shot(f'{name}_4_convert'); go(T['Currency']); time.sleep(8); x = tree(); [tap(k, x, True) for k in '1 0 0'.split()]; time.sleep(1.5); shot(f'{name}_5_money'); back(); back()
+    go(T['Settings']); go(T['Glass']); go(T['Wallpaper']); go(T['Violet']); go(T['Apply']); back(); go(T['Dark']); back(); time.sleep(2); calc(); shot(f'{name}_6_dark')
 sh('am broadcast -a com.android.systemui.demo -e command exit'); finish('README 截图')

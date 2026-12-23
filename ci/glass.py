@@ -48,7 +48,7 @@ if part == 'c':
     print(subprocess.run(['adb', 'install', '-r', '-d', 'apk/outdated.apk'], capture_output=True, text=True).stdout.strip()); sh(f'pm clear {PKG}'); start(); time.sleep(6); x = texts(); hint = next((t for t in x if t.startswith('Update available')), None); ok('打开就提示新版本', hint is not None, hint); shot('30_hint')
     if hint:
         keys('1 + 2'); ok('提示不挡计算', any(t.startswith('1+2') for t in texts())); go(hint); check('更新内容', ['Download', 'Skip this version']); shot('31_notes'); go('Download'); t = None
-        for _ in range(12):
+        for _ in range(30):
             time.sleep(1.5); t = re.search(r'topResumedActivity=.*', sh('dumpsys activity activities'))
             if t and PKG not in t.group(0): break
         ok('去下载会开浏览器', t and PKG not in t.group(0), t and t.group(0))

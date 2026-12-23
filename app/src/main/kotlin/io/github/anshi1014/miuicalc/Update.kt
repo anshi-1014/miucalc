@@ -29,7 +29,7 @@ object Updates {
     suspend fun latest(mine: String): Release = withContext(Dispatchers.IO) {
         try {
             val o = JSONObject(Net.get(API, mine)); val u = o.getString("html_url"); if (!u.startsWith("https://github.com/")) throw IOException("url")
-            Release(o.getString("tag_name").removePrefix("v"), u, o.optString("body").replace("**", "").replace(Regex("(?m)^#+ *"), "").replace("\r", "").trim())
+            Release(o.getString("tag_name").removePrefix("v"), u, o.optString("body").replace("**", "").replace("\\*", "*").replace(Regex("(?m)^#+ *"), "").replace("\r", "").trim())
         } catch (e: org.json.JSONException) { throw IOException(e) }
     }
 }
