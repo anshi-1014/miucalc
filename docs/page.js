@@ -2,7 +2,7 @@
 const { Node, ch, chars, rowOf, toText, evaluate, forms, Editor, lay, ERR } = Calc;
 const $ = id => document.getElementById(id), root = document.documentElement, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, p) => a + (b - a) * p;
 const FONT = 'Roboto,"MiSans","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif';
-const cfg = { lang: /^zh/i.test(navigator.language) ? 'zh-Hans' : 'en', skin: 0, mode: 0, wall: 'ocean' }; try { Object.assign(cfg, JSON.parse(localStorage.getItem('miucalc') || '{}')); } catch {}
+const cfg = { lang: 'en', skin: 0, mode: 0, wall: 'ocean' }; try { Object.assign(cfg, JSON.parse(localStorage.getItem('miucalc') || '{}')); } catch {}
 const keep = () => { try { localStorage.setItem('miucalc', JSON.stringify(cfg)); } catch {} }, zh = () => cfg.lang !== 'en', tr = (z, e) => zh() ? z : e;
 let tt; const toast = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 1800); };
 
@@ -85,9 +85,10 @@ function place() {
   $('bar').style.transform = `translateY(${g.top - 42}px)`; layShow();
 }
 function size() {
-  const r = pad.getBoundingClientRect(), hr = $('hero').getBoundingClientRect(); if (!r.width) return; const wide = r.width >= 600 && r.width / r.height >= .95, first = !G.W, flip = wide !== G.wide; G = { ...G, W: r.width, H: r.height, wide, ox: r.left - hr.left, oy: r.top - hr.top };
+  // 滚动时首屏会缩小，所以用排版尺寸，不用画面上的尺寸
+  const hero = $('hero'), r = { width: pad.offsetWidth, height: pad.offsetHeight, left: 0, top: 0 }, hr = { width: hero.offsetWidth, height: hero.offsetHeight }; if (!r.width) return; for (let e = pad; e && e !== hero; e = e.offsetParent) { r.left += e.offsetLeft; r.top += e.offsetTop; } root.style.setProperty('--hero', hr.height + 'px'); const wide = r.width >= 600 && r.width / r.height >= .95, first = !G.W, flip = wide !== G.wide; G = { ...G, W: r.width, H: r.height, wide, ox: r.left, oy: r.top };
   $('hand').style.visibility = wide ? 'hidden' : ''; if (first || flip) { const big = !wide && r.width >= 560; open.set(big ? 1 : 0); $('hand').setAttribute('aria-expanded', big); }
-  const sy = $('say').getBoundingClientRect().top - hr.top, wh = Math.round(sy > r.height ? sy : hr.height); if (hr.width !== WB.w || wh !== WB.h) { WB = { w: hr.width, h: wh }; $('wall').style.height = wh + 'px'; paper(); } const c = $('show'), d = Math.min(3, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; c.style.height = r.height + 'px'; place(); jump = true; layShow(); draw();
+  const wh = hr.height; if (hr.width !== WB.w || wh !== WB.h) { WB = { w: hr.width, h: wh }; paper(); } const c = $('show'), d = Math.min(3, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; c.style.height = r.height + 'px'; place(); jump = true; layShow(); draw();
 }
 const setOpen = o => { open.to(o ? 1 : 0); $('hand').setAttribute('aria-expanded', !!o); kick(); };
 { let d = null; const h = $('hand'); h.addEventListener('pointerdown', e => { d = { y: e.clientY, p: open.v, m: false, s: Math.max(60, geo(0).top - geo(1).top) }; h.setPointerCapture(e.pointerId); }); h.addEventListener('pointermove', e => { if (!d) return; const y = d.y - e.clientY; if (Math.abs(y) > 5) d.m = true; if (d.m) { let p = d.p + y / d.s; p = p > 1 ? 1 + (p - 1) * .2 : p < 0 ? p * .2 : p; open.set(p); place(); kick(); } }); const up = () => { if (!d) return; setOpen(d.m ? open.v > .5 : open.t < .5); d = null; }; h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen(open.t < .5); } }); }
@@ -115,10 +116,11 @@ function draw() {
   g.globalAlpha = 1; if (S.err) { g.fillStyle = root.classList.contains('dk') ? '#ff7a66' : '#c02413'; g.font = '16px ' + FONT; g.textAlign = 'right'; g.fillText(ERR[S.err][zh() ? 0 : 1], G.W - 8, -54); g.textAlign = 'left'; }
   if (!S.done && blink) { g.fillStyle = acc; g.beginPath(); g.roundRect(cx.v - 1.1, cy.v, 2.2, ch2.v, 1.1); g.fill(); } g.restore();
 }
-$('show').addEventListener('click', e => { const r = $('show').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top - G.top; if (y > -40) return; if (S.done) { S.done = false; layShow(); } const c = carets.reduce((a, c) => { const d = Math.hypot(c.x - x, (c.y - c.z * .3 - y) * 1.3); return d < a[0] ? [d, c] : a; }, [1e9])[1]; if (c) { ed.row = c.row; ed.i = c.i; S.err = null; live(); layShow(); } });
+$('show').addEventListener('click', e => { const r = $('show').getBoundingClientRect(), x = (e.clientX - r.left) * G.W / r.width, y = (e.clientY - r.top) * G.H / r.height - G.top; if (y > -40) return; if (S.done) { S.done = false; layShow(); } const c = carets.reduce((a, c) => { const d = Math.hypot(c.x - x, (c.y - c.z * .3 - y) * 1.3); return d < a[0] ? [d, c] : a; }, [1e9])[1]; if (c) { ed.row = c.row; ed.i = c.i; S.err = null; live(); layShow(); } });
 
 /* ---------- 壁纸 ---------- */
 const PAPER = [['none', '无', 'None', '#ff6900'], ['spots', '光斑', 'Spots', '#ff6900'], ['ocean', '海蓝', 'Ocean', '#2a86d8'], ['mint', '薄荷', 'Mint', '#12996f'], ['violet', '紫霞', 'Violet', '#8457f0'], ['sunset', '日落', 'Sunset', '#e0607a']];
+const SKY = { none: ['#f7f7f7', '#000000'], spots: ['#ffe3cf', '#35204a'], ocean: ['#f1f9ff', '#0c1a2c'], mint: ['#f1fcf7', '#0d241f'], violet: ['#f8f1ff', '#1d1233'], sunset: ['#fff7ea', '#1f1430'] };
 function wall(g, w, h, id, dk) {
   const u = Math.min(w, h * .72), grad = (cs, x1 = 0, y1 = h) => { const q = g.createLinearGradient(0, 0, x1, y1); cs.forEach((c, i) => q.addColorStop(i / (cs.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); };
   const blob = (x, y, r, c, a = .75) => { const q = g.createLinearGradient(0, h * y - u * r, 0, h * y + u * r); q.addColorStop(0, c); q.addColorStop(1, c + Math.round(a * 255).toString(16).padStart(2, '0')); g.fillStyle = q; g.beginPath(); g.arc(w * x, h * y, u * r, 0, 7); g.fill(); };
@@ -137,10 +139,25 @@ function bake() {
   const dk = dark(), { w, h } = WB;
   const s = document.createElement('canvas'), k = Math.max(w, h) / 260; s.width = Math.max(8, w / k); s.height = Math.max(8, h / k); const q = s.getContext('2d', { willReadFrequently: true }); q.scale(s.width / w, s.height / h); wall(q, w, h, cfg.wall, dk); blur(s, Math.max(1, Math.round((cfg.skin ? 12 : 20) / k))); return cfg.wall === 'none' ? '' : s.toDataURL();
 }
-function hang(url) { const { w, h } = WB, d = Math.min(1.5, devicePixelRatio || 1), c = $('wall'), st = pad.style; c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); wall(g, w, h, cfg.wall, dark()); st.setProperty('--bl', url ? `url(${url})` : 'none'); st.setProperty('--bw', w + 'px'); st.setProperty('--bh', h + 'px'); }
+function hang(url) { const { w, h } = WB, d = Math.min(1.5, devicePixelRatio || 1), c = $('wall'), c2 = $('wall2'), st = root.style; for (const e of [c, c2]) { e.width = w * d; e.height = h * d; e.style.height = h + 'px'; } const g = c.getContext('2d'); g.scale(d, d); wall(g, w, h, cfg.wall, dark()); c2.getContext('2d').drawImage(c, 0, 0); const q = SKY[cfg.wall][dark() ? 1 : 0]; document.querySelector('meta[name=theme-color]').content = q; st.setProperty('--bl', url ? `url(${url})` : 'none'); st.setProperty('--bw', w + 'px'); st.setProperty('--bh', h + 'px'); }
 const paper = () => hang(bake());
+/** 等滑块滑到位才换颜色，不然新旧画面会叠出两个滑块 */
+const rest = () => new Promise(r => { const t = performance.now(), q = () => segs.every(s => s.idle()) || performance.now() - t > 300 ? r() : setTimeout(q, 12); q(); });
 let turn = 0; function look(first) {
-  if (first === true) return dress(bake()); const n = ++turn, url = bake(), im = new Image(); im.src = url || 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; const go = () => { if (n === turn) dress(url); }; im.decode().then(go, go);
+  if (first === true) return dress(bake()); const n = ++turn, url = bake(), im = new Image(); im.src = url || 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; const go = () => { if (n === turn) fade(() => dress(url)); }; Promise.all([im.decode().catch(() => {}), rest()]).then(go);
+}
+/** 换颜色：旧画面和新画面叠着过渡，过程中照样能按 */
+let vt; function fade(f) {
+  if (calm || document.hidden || !document.startViewTransition) return f(); const was = root.classList.contains('dk'), now = dark(); root.dataset.go = was === now ? 'swap' : now ? 'night' : 'day'; const t = vt = document.startViewTransition(f), done = () => { if (vt === t) delete root.dataset.go; }; t.ready.catch(() => {}); t.finished.then(done, done);
+}
+/** 过渡时画面是快照，浏览器只会点到最外层；这里按位置找到真正的按键，把手势转给它 */
+let hand = null; {
+  const at = e => { const y = e.clientY, a = document.querySelector('#more').getBoundingClientRect().top, b = document.querySelector('.end').getBoundingClientRect().bottom, zone = y < a ? '#hero' : y < b ? '.sheet' : '#get'; return [...document.querySelectorAll('button,a,.seg')].find(q => { if (!q.closest(zone) || q.disabled) return false; const r = q.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && y >= r.top && y <= r.bottom; }); };
+  const pass = (e, n) => { if (e.target !== hand.el && !hand.el.contains(e.target)) hand.el.dispatchEvent(new PointerEvent(n, { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, button: 0 })); };
+  addEventListener('pointerdown', e => { if (!e.isTrusted || e.button || e.target !== root || !root.dataset.go) return; const el = at(e); if (el) { hand = { el, x: e.clientX, y: e.clientY, id: e.pointerId }; pass(e, 'pointerdown'); } }, true);
+  addEventListener('pointermove', e => { if (e.isTrusted && hand && e.pointerId === hand.id) pass(e, 'pointermove'); }, true);
+  addEventListener('pointerup', e => { if (!e.isTrusted || !hand || e.pointerId !== hand.id) return; pass(e, 'pointerup'); const h = hand; hand = null; if (!h.el.classList.contains('seg') && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 24) h.el.click(); }, true);
+  addEventListener('pointercancel', e => { if (e.isTrusted && hand && e.pointerId === hand.id) { pass(e, 'pointercancel'); hand = null; } }, true);
 }
 function dress(url) {
   const dk = dark(), p = PAPER.find(x => x[0] === cfg.wall) || PAPER[2]; root.classList.toggle('dk', dk); root.classList.toggle('gl', cfg.skin === 1); root.lang = cfg.lang; acc = p[3]; const st = root.style; st.setProperty('--ac', acc); st.setProperty('--act', dk ? acc : { '#ff6900': '#c24e00', '#2a86d8': '#1d6db6', '#12996f': '#0c7655', '#8457f0': '#6c3fdc', '#e0607a': '#bb3b56' }[acc]); st.setProperty('--on', acc === '#ff6900' ? '#1c0c00' : '#fff'); ink = dk ? '#f2f2f2' : '#000';
@@ -153,7 +170,7 @@ for (const [id] of PAPER) { const b = document.createElement('button'); b.append
 const segs = []; function seg(el, opts, get, set) {
   const n = opts().length; el.innerHTML = '<i></i>' + '<span></span>'.repeat(n); el.tabIndex = 0; el.setAttribute('role', 'slider'); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', n); const b = el.firstChild, sp = [...el.querySelectorAll('span')], hd = new Sp(get(), 700, .82), tl = new Sp(get(), 420, 1), pr = new Sp(0, 1754, .99); let d = null, hov = get();
   const lit = i => { hov = i; sp.forEach((s, j) => s.classList.toggle('on', i === j)); el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuetext', opts()[i]); }, cell = e => { const r = el.getBoundingClientRect(); return (e.clientX - r.left - 5) / ((r.width - 10) / n); }, down = o => { pr.k = o ? 1754 : 438; pr.to(o ? 1 : 0); kick(); }, go = i => { lit(i); hd.to(i); tl.to(i); kick(); if (i !== get()) set(i); };
-  const o = { step(dt) { const a = hd.step(dt), c = tl.step(dt), e = pr.step(dt); o.draw(); return a || c || e; }, draw() { const c = (el.clientWidth - 10) / n, a = Math.min(hd.v, tl.v), z = Math.min(Math.max(hd.v, tl.v), a + .3), h = 36 * (1 - .09 * pr.v), s = 3.15 * pr.v; b.style.cssText = `width:${(z - a + 1) * c - s}px;height:${h}px;transform:translate(${5 + a * c + s / 2}px,${5 + (36 - h) / 2}px)`; }, names() { sp.forEach((s, i) => s.textContent = opts()[i]); el.setAttribute('aria-label', opts().join(' | ')); lit(get()); hd.to(get()); tl.to(get()); o.draw(); } }; segs.push(o);
+  const o = { idle: () => Math.abs(hd.v - hd.t) < .015 && Math.abs(tl.v - tl.t) < .03, step(dt) { const a = hd.step(dt), c = tl.step(dt), e = pr.step(dt); o.draw(); return a || c || e; }, draw() { const c = (el.clientWidth - 10) / n, a = Math.min(hd.v, tl.v), z = Math.min(Math.max(hd.v, tl.v), a + .3), h = 36 * (1 - .09 * pr.v), s = 3.15 * pr.v; b.style.cssText = `width:${(z - a + 1) * c - s}px;height:${h}px;transform:translate(${5 + a * c + s / 2}px,${5 + (36 - h) / 2}px)`; }, names() { sp.forEach((s, i) => s.textContent = opts()[i]); el.setAttribute('aria-label', opts().join(' | ')); lit(get()); hd.to(get()); tl.to(get()); o.draw(); } }; segs.push(o);
   el.addEventListener('pointerdown', e => { if (e.button) return; const f = cell(e); d = { f, gap: hd.v - f + .5, x: e.clientX, m: false }; down(1); }); el.addEventListener('pointermove', e => { if (!d) return; if (!d.m) { if (Math.abs(e.clientX - d.x) < 7) return; d.m = true; try { el.setPointerCapture(e.pointerId); } catch {} } const f = cell(e), k = Math.abs(d.gap) <= .5 ? 1 : Math.max(0, 1 - Math.abs(f - d.f) / .35), x = cl(f - .5 + d.gap * k, 0, n - 1); hd.set(x); tl.to(x); const i = Math.round(x); if (i !== hov) lit(i); kick(); });
   const end = (e, ok) => { if (!d) return; down(0); if (d.m) go(Math.round(hd.v)); else if (ok) go(cl(Math.floor(cell(e)), 0, n - 1)); d = null; }; el.addEventListener('pointerup', e => end(e, true)); el.addEventListener('pointercancel', e => end(e, false)); el.addEventListener('pointerleave', e => { if (d && !d.m) end(e, false); }); el.addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); go(cl(hov + k, 0, n - 1)); } });
 }
@@ -164,8 +181,10 @@ const LIST = [['历史记录', 'History', '左滑删除，右滑置顶，删错�
 const words = () => { const i = zh() ? 0 : 1, l = zh() ? 'zh' : 'en'; if ($('pics').dataset.l === l) return; $('pics').dataset.l = l; $('pics').innerHTML = PICS.map(p => `<li><img src="img/${l}-${p[0]}.webp" width="540" height="1200" loading="lazy" alt="${p[1 + i]}"><h3>${p[1 + i]}</h3><p>${p[3 + i]}</p></li>`).join(''); $('list').innerHTML = LIST.map(p => `<li><b>${p[i]}</b><span>${p[2 + i]}</span></li>`).join(''); };
 
 /* ---------- 开始 ---------- */
+// 宽屏时介绍在计算器左边，窄屏时放进面板
+const wideQ = matchMedia('(min-width:1000px) and (min-aspect-ratio:21/20)'), seat = () => wideQ.matches ? $('calc').after($('say')) : document.querySelector('.more').after($('say')); seat(); wideQ.addEventListener('change', seat);
 build(); seg($('s0'), () => [tr('扁平', 'Flat'), tr('玻璃', 'Glass')], () => cfg.skin, i => { cfg.skin = i; look(); }); seg($('s1'), () => [tr('自动', 'Auto'), tr('浅色', 'Light'), tr('深色', 'Dark')], () => cfg.mode, i => { cfg.mode = i; look(); });
-$('undo').addEventListener('click', () => press('undo')); $('redo').addEventListener('click', () => press('redo')); $('deg').addEventListener('click', () => { S.deg = !S.deg; S.done = false; $('deg').textContent = S.deg ? 'DEG' : 'RAD'; live(); layShow(); }); $('lang').addEventListener('click', () => { cfg.lang = zh() ? 'en' : 'zh-Hans'; look(); requestAnimationFrame(size); });
+$('undo').addEventListener('click', () => press('undo')); $('redo').addEventListener('click', () => press('redo')); $('deg').addEventListener('click', () => { S.deg = !S.deg; S.done = false; $('deg').textContent = S.deg ? 'DEG' : 'RAD'; live(); layShow(); }); $('lang').addEventListener('click', () => { cfg.lang = zh() ? 'en' : 'zh-Hans'; look(); });
 const TYPE = { '+': 'add', '-': 'sub', '*': 'mul', x: 'mul', '/': 'div', '^': 'pow', '(': 'lp', ')': 'rp', '.': 'dot', ',': 'dot', '%': 'pct', '!': 'fact', Enter: 'eq', '=': 'eq', Backspace: 'del', Delete: 'ac', Escape: 'ac', ArrowLeft: 'left', ArrowRight: 'right', p: 'pi', r: 'sqrt', f: 'frac', s: 'sin', c: 'cos', t: 'tan', l: 'ln', g: 'log', e: 'e', d: 'sd', a: 'ans' };
 addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.ctrlKey || e.metaKey) { if (k === 'z' || k === 'y') { e.preventDefault(); press(k === 'y' || e.shiftKey ? 'redo' : 'undo'); } else if (k === 'c' && !String(getSelection())) copy(); return; }
