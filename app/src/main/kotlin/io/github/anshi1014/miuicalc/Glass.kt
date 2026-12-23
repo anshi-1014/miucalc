@@ -212,7 +212,7 @@ fun Modifier.haze(list: GraphicsLayer, base: Color, dark: Boolean, on: () -> Flo
         if (on() <= 0f) return@drawBehind
         // 模糊会让边缘变透明，所以四周多画一圈，画上去时再裁掉
         val r = 24.dp.toPx() / SMALL; val m = (r * 2.4f).roundToInt(); val o = m * SMALL; val all = Size(size.width + 2 * o, size.height + 2 * o); small.renderEffect = BlurEffect(r, r, TileMode.Clamp)
-        small.record(size = IntSize((all.width / SMALL).roundToInt(), (all.height / SMALL).roundToInt())) {
+        shot(small, IntSize((all.width / SMALL).roundToInt(), (all.height / SMALL).roundToInt())) {
             drawRect(base); scale(1 / SMALL, Offset.Zero) { translate(o, o) {
                 page?.kit?.let { k -> translate(-o, -o) { k.draw(drawContext.canvas.nativeCanvas, if (k.flat) Pane.KEY else Pane.CARD, -o, -o, all.width, all.height, 0f) } }; drawLayer(list)
             } }

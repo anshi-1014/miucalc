@@ -142,10 +142,10 @@ private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScop
     val words = rememberGraphicsLayer(); val drop = rememberGraphicsLayer(); val shader = remember { RuntimeShader(DROP_SHADER) }; val me = remember { arrayOfNulls<LayoutCoordinates>(1) }; val dark = page.kit?.dark == true
     return this.onGloballyPositioned { me[0] = it }.drawWithContent {
         val q = p(); val a = q.coerceIn(0f, 1f); back(this); thumb(this, 1 - a); if (a < .01f) { drawContent(); return@drawWithContent }
-        words.record { this@drawWithContent.drawContent() }; drawLayer(words)
+        shot(words) { this@drawWithContent.drawContent() }; drawLayer(words)
         val t = box(this); val z = 1 + .3f * q; val w = t.width * z; val h = t.height * z; val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
         val at = page.where(me[0]); val whole = size
-        drop.record(size = IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawLayer(words) } }
+        shot(drop, IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawLayer(words) } }
         shader.setFloatUniform("size", w, h); shader.setFloatUniform("r", r); shader.setFloatUniform("H", min(11.dp.toPx(), h / 2) * a); shader.setFloatUniform("A", min(15.dp.toPx(), wet.amount) * a); shader.setFloatUniform("u", density); shader.setFloatUniform("dark", if (dark) 1f else 0f)
         drop.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect(); drop.alpha = a
         translate(l, o) { drawLayer(drop) }
@@ -161,7 +161,7 @@ fun Modifier.seam(left: () -> Int): Modifier {
     val all = rememberGraphicsLayer(); val small = rememberGraphicsLayer(); val blurs = Build.VERSION.SDK_INT >= 31
     return drawWithContent {
         val k = (left() / 28.dp.toPx()).coerceIn(0f, 1f); if (k <= 0f) { drawContent(); return@drawWithContent }
-        all.record { this@drawWithContent.drawContent() }; val b = min(52.dp.toPx(), size.height * .4f); val top = size.height - b; val rest = Color.Black.copy(alpha = 1 - k)
+        shot(all) { this@drawWithContent.drawContent() }; val b = min(52.dp.toPx(), size.height * .4f); val top = size.height - b; val rest = Color.Black.copy(alpha = 1 - k)
         // 清楚的那一份：到了衔接处的一半就淡掉
         masked(Brush.verticalGradient(0f to Color.Black, (if (blurs) .62f else 1f) to rest, 1f to rest, startY = top, endY = size.height)) { drawLayer(all) }
         if (blurs) soft(all, small, b, top, k)
@@ -170,10 +170,16 @@ fun Modifier.seam(left: () -> Int): Modifier {
 @RequiresApi(31)
 private fun ContentDrawScope.soft(all: androidx.compose.ui.graphics.layer.GraphicsLayer, small: androidx.compose.ui.graphics.layer.GraphicsLayer, b: Float, top: Float, k: Float) {
     val n = 3f; val r = 7.dp.toPx() / n; val m = 20.dp.toPx(); val area = Size(size.width + 2 * m, b + 2 * m)
-    small.renderEffect = BlurEffect(r, r, TileMode.Decal); small.record(size = IntSize(ceil(area.width / n).toInt(), ceil(area.height / n).toInt())) { scale(1 / n, androidx.compose.ui.geometry.Offset.Zero) { translate(m, m - top) { drawLayer(all) } } }
+    small.renderEffect = BlurEffect(r, r, TileMode.Decal); shot(small, IntSize(ceil(area.width / n).toInt(), ceil(area.height / n).toInt())) { scale(1 / n, androidx.compose.ui.geometry.Offset.Zero) { translate(m, m - top) { drawLayer(all) } } }
     masked(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Black.copy(alpha = k), 1f to Color.Transparent, startY = top, endY = size.height)) { translate(-m, top - m) { scale(n, androidx.compose.ui.geometry.Offset.Zero) { drawLayer(small) } } }
 }
 /** 画完再乘上一张渐变的蒙版 */
 private inline fun DrawScope.masked(mask: Brush, crossinline block: DrawScope.() -> Unit) {
     drawIntoCanvas { c -> c.saveLayer(Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint()); c.clipRect(0f, 0f, size.width, size.height); block(this); drawRect(mask, blendMode = BlendMode.DstIn); c.restore() }
 }
+
+/**
+ * 把一段画面存进图层。密度要先抄成固定的数字再交给图层：直接交出去的是「正在画的这个范围」，
+ * 图层套图层时两边会互相问密度，问到堆栈溢出。
+ */
+fun DrawScope.shot(to: androidx.compose.ui.graphics.layer.GraphicsLayer, area: IntSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), block: DrawScope.() -> Unit) = to.record(androidx.compose.ui.unit.Density(density, fontScale), layoutDirection, area, block)

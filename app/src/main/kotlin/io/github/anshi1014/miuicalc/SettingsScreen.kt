@@ -209,7 +209,7 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
     val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
     val on = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; layer.record { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(top = with(d) { top.toDp() }, bottom = end), content = items)
+        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(top = with(d) { top.toDp() }, bottom = end), content = items)
         Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
             Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
             Column { bar(); preview() }
