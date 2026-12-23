@@ -87,6 +87,18 @@ if part == 'f':               # 设置里的滑杆和开关：快拖、慢拖、
         for x in (.3, .7): y, v = value('Blur'); sh(f'input tap {int(w*x)} {int(y[1] + 34*dp)}'); time.sleep(.8); _, n = value('Blur'); ok(f'点滑杆 {r} {x}', n != v, f'{v} -> {n}')
         shot(f'f{r}'); alive(f'滑杆 {r}'); back(); time.sleep(1); ok(f'返回关掉设置 {r}', find('Convert', quiet=True) is not None)
         go('Settings'); [go(n) for n in ('Dark', 'Classic style', 'Swipe up', 'Serif') if scroll_to(n) or True]; time.sleep(.5); back(); time.sleep(1); ok(f'改完外观返回 {r}', find('Convert', quiet=True) is not None); shot(f'g{r}')
+if part == 'g':               # 把 b 的那一段拆开，每一步记时间和截图
+    t0 = time.time(); i = 0
+    def note(m): 
+        global i; i += 1; shot(f'n{i:02d}_{m}'.replace(' ', '')); print(f'{time.time() - t0:6.1f}s', m, 'ANR' if 'responding' in sh('uiautomator dump /sdcard/v.xml; cat /sdcard/v.xml') else '')
+    i = 0
+    for r in range(3):
+        go('Settings'); note('open')
+        for n in ('Dark', 'Classic style', 'Swipe up', 'Serif', 'System', 'Light'): scroll_to(n); print(n, find(n, quiet=True)); go(n); note(n)
+        [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(6)]; time.sleep(1); note('up'); s = find('Blur')
+        if s: [swipe((w*a, s[1] + 34*dp), (w*b, s[1] + 34*dp), 700) for a, b in ((.2, .8), (.8, .3), (.3, .6))]; note('drag')
+        back(); time.sleep(1); note('back'); alive(f'一轮 {r}')
+        if not find('Convert', quiet=True): print('没有回到计算页', re.findall(r'(?:text|content-desc)="([^"]+)"', tree())[:30]); back(); time.sleep(1); note('back2')
 if part == 'c':
     for r in range(5):
         print(sh(f'monkey -p {PKG} --pct-touch 55 --pct-motion 45 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --ignore-crashes --throttle 25 -s {r + 7} 2500').splitlines()[-2:]); time.sleep(1)
