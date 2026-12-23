@@ -3,6 +3,7 @@ from ui import *
 part = sys.argv[2]
 sh(f'pm clear {PKG}'); sh('logcat -G 8M'); sh('logcat -c'); sh('logcat -c -b crash'); start(); w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups()); dp = int(re.search(r'(\d+)', sh('wm density')).group(1)) / 160
 crashes = []
+stream = subprocess.Popen(f'adb logcat -v time > {OUT}/live.txt', shell=True)      # 模拟器自己断线时也留得住记录
 def pid(): return sh(f'pidof {PKG}').strip()
 def go(n, last=False):
     for _ in range(6):
@@ -12,13 +13,14 @@ def go(n, last=False):
     tap(n, last=last); time.sleep(1.3)
 def alive(name):
     global was
+    if 'x' not in sh('wm size'): print(f'模拟器断线：{name}'); os.system(f'tail -c 60000 {OUT}/live.txt > {OUT}/dead.txt; rm {OUT}/live.txt'); os._exit(0)
     now = pid(); bad = now != was or not now
     ok(name, not bad, f'{was} -> {now}')
     if bad:
         log = sh('logcat -d -b crash'); crashes.append(name); open(f'{OUT}/crash_{len(crashes)}.txt', 'w').write(name + '\n' + log + '\n==== all ====\n' + '\n'.join(sh('logcat -d').splitlines()[-400:])); print('\n'.join(log.splitlines()[:60])); sh('logcat -c -b crash'); start(); was = pid()
 def burst(points, n): sh('; '.join(f'input tap {int(x)} {int(y)}' for x, y in [points[i % len(points)] for i in range(n)]))
 def swipe(a, b, ms=250): sh(f'input swipe {int(a[0])} {int(a[1])} {int(b[0])} {int(b[1])} {ms}')
-go('Settings'); go('Glass'); scroll_to('Liquid glass'); go('Liquid glass'); ok('有折射强度', find('Refraction', quiet=True) is not None or True); shot('00_settings'); back(); time.sleep(1); shot('01_calc'); was = pid()
+go('Settings'); go('Glass'); scroll_to('Liquid glass'); part == 'd' or go('Liquid glass'); ok('有折射强度', find('Refraction', quiet=True) is not None or True); shot('00_settings'); back(); time.sleep(1); shot('01_calc'); was = pid()
 x = tree(); P = [find(k, x) for k in '7 8 9 4 5 6 1 2 3'.split()]; C = find('Convert', x); K = find('Calculate', x)
 if part == 'a':
     for r in range(6):
@@ -43,6 +45,21 @@ if part == 'b':
         alive(f'拉模糊度 {r}'); back(); time.sleep(1); go('Convert'); go('Finance'); shot(f'04_fin{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 300) for _ in range(3)]; shot(f'05_fin{r}'); q = find('7'); burst([q or (w/2, h*.7)], 12); alive(f'理财 {r}'); back()
         go('Currency'); time.sleep(4); go('Choose currencies'); [go(n) for n in ('Japanese Yen', 'Euro') if find(n, quiet=True)]; back(); time.sleep(1); swipe((w/2, h*.42), (w/2, h*.32), 400); shot(f'06_cash{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 200) for _ in range(3)]; [swipe((w/2, h*.25), (w/2, h*.45), 200) for _ in range(3)]; alive(f'汇率 {r}'); back(); go('Calculate')
         for n in ('History', 'Variables'): go(n); time.sleep(.5); back(); alive(f'{n} {r}')
+if part == 'd':               # 对照：同样的滚动，不开液态玻璃
+    for r in range(12): go('Settings'); alive(f'进设置 {r}'); [swipe((w/2, h*.8), (w/2, h*.35), 180) for _ in range(5)]; [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; alive(f'设置来回滚 {r}'); back(); time.sleep(.6)
+if part == 'e':               # 每一页的样子
+    def up(n=1): [swipe((w/2, h*.8), (w/2, h*.4), 400) for _ in range(n)]; time.sleep(1)
+    for th in ('light', 'dark'):
+        go('Settings'); [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; time.sleep(1); shot(f'{th}_1set')
+        s = find('Blur')
+        if s: sh(f'input swipe {int(w*.3)} {int(s[1]+34*dp)} {int(w*.6)} {int(s[1]+34*dp)} 3500 & sleep 1.6; screencap -p /sdcard/a.png; wait'); open(f'{OUT}/{th}_2drag.png', 'wb').write(adb('exec-out', 'cat', '/sdcard/a.png')); alive('拖滑杆')
+        up(); shot(f'{th}_3set'); up(); shot(f'{th}_4set'); up(); up(); shot(f'{th}_5set')
+        scroll_to('Everyday percent'); go('Everyday percent'); alive('开关'); go('Everyday percent'); alive('开关'); shot(f'{th}_6set')
+        scroll_to('About Miucalc'); go('About Miucalc'); shot(f'{th}_7about'); go('Check automatically'); shot(f'{th}_7b'); go('Check automatically'); alive('关于'); back(); time.sleep(1)
+        back(); time.sleep(1); go('History'); shot(f'{th}_8hist'); back(); time.sleep(1); go('Variables'); shot(f'{th}_9vars'); back(); time.sleep(1); shot(f'{th}_10calc')
+        go('Convert'); shot(f'{th}_11conv'); go('Length'); shot(f'{th}_12len'); back(); time.sleep(1); go('Finance'); shot(f'{th}_13fin'); back(); time.sleep(1); go('Calculate'); alive('换算')
+        sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); shot(f'{th}_14land'); sh('settings put system user_rotation 0'); time.sleep(3); alive('横屏')
+        if th == 'light': go('Settings'); scroll_to('Dark'); go('Dark'); back(); time.sleep(1)
 if part == 'c':
     for r in range(5):
         print(sh(f'monkey -p {PKG} --pct-touch 55 --pct-motion 45 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --ignore-crashes --throttle 25 -s {r + 7} 2500').splitlines()[-2:]); time.sleep(1)
@@ -50,3 +67,4 @@ if part == 'c':
         alive(f'乱点 {r}'); start()
     shot('06_monkey')
 print('闪退', len(crashes)); finish('液态玻璃耐久 ' + part)
+os.path.exists(f'{OUT}/live.txt') and (stream.kill(), os.remove(f'{OUT}/live.txt'))

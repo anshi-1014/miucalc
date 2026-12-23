@@ -80,6 +80,19 @@ half4 main(float2 q) {
     return half4(clamp(shine(c, d, g, u, H, dark), 0.0, 1.0), 1.0);
 }
 """
+/* 卡片、弹窗、图标和小按钮：中间照旧是磨砂，字才看得清；靠边的一圈换成折射。open 是中间镂空，只留一圈 */
+private const val SLAB_SHADER = """
+uniform shader bg, body; uniform float2 size, at, cell, wide; uniform float r, H, A, u, dark, open; uniform float4 fill;
+$SHAPE
+half4 main(float2 q) {
+    float2 h = size * 0.5; float2 p = q - h; float d = sd(p, h, r); half3 b = body.eval((q + at) / wide).rgb;
+    if (-d >= H) return open > 0.5 ? half4(0.0) : half4(b, 1.0);
+    float2 g = grad(p, h, min(r * 1.5, min(h.x, h.y))); half3 c = bg.eval((bend(p, h, r, d, g, H, A) + h + at) / cell).rgb;
+    half y = dot(c, half3(0.213, 0.715, 0.072)); c = clamp(mix(half3(y), c, half(1.4)), 0.0, 1.0); c = mix(c, half3(fill.rgb), half(fill.a));
+    float k = smoothstep(-H, -0.2 * H, d); c = shine(open > 0.5 ? c : mix(b, c, half(k)), d, g, u, H, dark); half a = half(open > 0.5 ? k : 1.0);
+    return half4(clamp(c, 0.0, 1.0), 1.0) * a;
+}
+"""
 private const val DROP_SHADER = """
 uniform shader content; uniform float2 size; uniform float r, H, A, u, dark;
 $SHAPE
@@ -92,7 +105,7 @@ half4 main(float2 q) {
 
 /** 液态玻璃的按键：从模糊好的壁纸取色，只算边缘怎么弯。bend 是设置里的折射强度，50 是折射 20、边缘 20 */
 @RequiresApi(33)
-class Wet(b: Bitmap, private val size: IntSize, private val dark: Boolean, val d: Float, bend: Int, clear: Int) {
+class Wet(b: Bitmap, thin: Bitmap, thick: Bitmap, private val size: IntSize, private val dark: Boolean, val d: Float, bend: Int, clear: Int) {
     private val cx = size.width / b.width.toFloat(); private val cy = size.height / b.height.toFloat()
     private val source = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
     private val shader = RuntimeShader(KEY_SHADER).apply { setInputShader("bg", source); setFloatUniform("cell", cx, cy); setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f) }
@@ -100,6 +113,20 @@ class Wet(b: Bitmap, private val size: IntSize, private val dark: Boolean, val d
     private val plain = Paint(Paint.FILTER_BITMAP_FLAG); private val pic = b; private val box = android.graphics.RectF()
     val amount = amount(bend) * d; val rim = rim(bend) * d
     private val base = veil(clear)
+    private inner class Slab(t: Bitmap) {
+        private val s = RuntimeShader(SLAB_SHADER).apply {
+            setInputShader("bg", source); setInputShader("body", BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }); setFloatUniform("cell", cx, cy); setFloatUniform("wide", size.width / t.width.toFloat(), size.height / t.height.toFloat())
+            setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f); val v = if (dark) .11f else 1f; setFloatUniform("fill", v, v, if (dark) .13f else 1f, max(base, .3f))
+        }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun draw(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, open: Boolean) {
+            val e = min(min(rim, 16 * d), min(w, h) * .32f); s.setFloatUniform("size", w, h); s.setFloatUniform("at", x, y); s.setFloatUniform("r", r); s.setFloatUniform("H", e); s.setFloatUniform("A", min(amount, min(w, h) * .6f)); s.setFloatUniform("open", if (open) 1f else 0f)
+            p.shader = s; c.drawRoundRect(0f, 0f, w, h, r, r, p)
+        }
+    }
+    private val light by lazy { Slab(thin) }; private val heavy by lazy { Slab(thick) }
+    /** 卡片这一类：big 是卡片和弹窗，字比较多，中间磨砂比较厚；open 只画一圈边 */
+    fun slab(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, big: Boolean, open: Boolean = false) { if (w >= 1 && h >= 1) (if (big) heavy else light).draw(c, x, y, w, h, min(r, min(w, h) / 2), open) }
 
     /** 在 (0,0) 画一块；左上角在壁纸的 (x, y)。tint 是按键自己的颜色，ta 是它有多浓；p 是按下多少，(tx, ty) 是手指的位置 */
     fun draw(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, tint: Int = 0, ta: Float = 0f, p: Float = 0f, tx: Float = 0f, ty: Float = 0f) {
@@ -131,19 +158,19 @@ fun tug(v: Float, s: Float) = s * tanh(.05f * v / s)
  * box 是滑块的位置，back 画轨道，thumb 画平常的滑块（传进来的是还剩多少），under 画轨道下面的东西。
  */
 @Composable
-fun Modifier.droplet(p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit): Modifier {
+fun Modifier.droplet(p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, grow: Float = .3f): Modifier {
     val page = LocalPage.current; val wet = page?.kit?.wet
     if (!canLiquid || page == null || wet == null) return drawBehind { back(this); thumb(this, 1f) }
-    return wetDrop(page, wet, p, box, back, thumb, under)
+    return wetDrop(page, wet, p, box, back, thumb, under, grow)
 }
 @RequiresApi(33)
 @Composable
-private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit): Modifier {
+private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, grow: Float): Modifier {
     val words = rememberGraphicsLayer(); val drop = rememberGraphicsLayer(); val shader = remember { RuntimeShader(DROP_SHADER) }; val me = remember { arrayOfNulls<LayoutCoordinates>(1) }; val dark = page.kit?.dark == true
     return this.onGloballyPositioned { me[0] = it }.drawWithContent {
         val q = p(); val a = q.coerceIn(0f, 1f); back(this); thumb(this, 1 - a); if (a < .01f) { drawContent(); return@drawWithContent }
         shot(words) { this@drawWithContent.drawContent() }; drawLayer(words)
-        val t = box(this); val z = 1 + .3f * q; val w = t.width * z; val h = t.height * z; val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
+        val t = box(this); val z = 1 + grow * q; val w = t.width * z; val h = t.height * z; val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
         val at = page.where(me[0]); val whole = size
         shot(drop, IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawLayer(words) } }
         shader.setFloatUniform("size", w, h); shader.setFloatUniform("r", r); shader.setFloatUniform("H", min(11.dp.toPx(), h / 2) * a); shader.setFloatUniform("A", min(15.dp.toPx(), wet.amount) * a); shader.setFloatUniform("u", density); shader.setFloatUniform("dark", if (dark) 1f else 0f)

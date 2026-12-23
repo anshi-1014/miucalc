@@ -104,7 +104,7 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
         drawRoundRect(thumb.copy(alpha = thumb.alpha * left), Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(8.dp.toPx()))
     }, { page, x, y ->
         // 水滴底下：工具页是玻璃条，设置页是卡片
-        val c = drawContext.canvas.nativeCanvas; val m = 14.dp.toPx(); if (wall) page.kit?.draw(c, Pane.PILL, x, y, size.width, size.height, 13.dp.toPx()) else { c.save(); c.translate(-m, -m); page.kit?.draw(c, Pane.CARD, x - m, y - m, size.width + 2 * m, size.height + 2 * m, 0f); c.restore() }
+        val c = drawContext.canvas.nativeCanvas; val m = 14.dp.toPx(); if (wall) page.kit?.draw(c, Pane.PILL, x, y, size.width, size.height, 13.dp.toPx()) else { c.save(); c.translate(-m, -m); page.kit?.floor(c, x - m, y - m, size.width + 2 * m, size.height + 2 * m, page.inset); c.restore() }
     })) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
             names.forEachIndexed { i, t ->

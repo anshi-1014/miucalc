@@ -81,12 +81,17 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
     private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     /** 在 (0,0) 画一块 w×h 的玻璃；它左上角在背景的 (x, y)。inset 是放在另一块玻璃上，只盖一层白 */
-    fun draw(c: android.graphics.Canvas, kind: Pane, x: Float, y: Float, w: Float, h: Float, r: Float, inset: Boolean = false) {
+    fun draw(c: android.graphics.Canvas, kind: Pane, x: Float, y: Float, w: Float, h: Float, r: Float, inset: Boolean = false, still: Boolean = false) {
         if (w < 1 || h < 1) return
         val low = if (kind == Pane.SHEET) h + 2 * r else h; val q = min(r, min(w, low) / 2)
         if (flat) {
             if (inset) { if (kind != Pane.RIM && kind != Pane.PILL) c.drawRoundRect(0f, 0f, w, low, q, q, inner) } else { val cut = if (kind == Pane.KEY) thinCut else thickCut; m.setScale(cut.sx, cut.sy); m.postTranslate(-x, -y); cut.shader.setLocalMatrix(m); c.drawRoundRect(0f, 0f, w, low, q, q, cut.paint) }
             return
+        }
+        val l = wet
+        if (l != null && canLiquid && !inset && !still) {
+            if (kind == Pane.KEY) { val s = min(SPREAD * d, h * .32f); box.set(-s, -s + 2 * d, w + s, h + s + 2 * d); c.drawBitmap(shade, null, box, shadePaint) }
+            return l.slab(c, x, y, w, low, q, kind == Pane.CARD || kind == Pane.SHEET, kind == Pane.RIM)
         }
         if (inset) { if (kind != Pane.RIM) c.drawRoundRect(0f, 0f, w, low, q, q, inner) }
         else if (kind != Pane.RIM) {
@@ -99,6 +104,8 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
         val e = edgePaint.strokeWidth / 2; edge.setLocalMatrix(m); c.drawRoundRect(e, e, w - e, low - e, q - e, q - e, edgePaint)
     }
 
+    /** 卡片里面的底，没有边：给水滴滑块当背景。inset 是弹窗里的卡片，再盖一层白 */
+    fun floor(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, inset: Boolean) { if (w < 1 || h < 1) return; m.setScale(thickCut.sx, thickCut.sy); m.postTranslate(-x, -y); thickCut.shader.setLocalMatrix(m); c.drawRect(0f, 0f, w, h, thickCut.paint); if (inset) c.drawRect(0f, 0f, w, h, inner) }
     /** 按键：开了液态玻璃就用折射的那一种 */
     fun key(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, tint: Int = 0, ta: Float = 0f, p: Float = 0f, tx: Float = 0f, ty: Float = 0f) {
         val l = wet; if (l == null || !canLiquid) return draw(c, Pane.KEY, x, y, w, h, r); if (w < 1 || h < 1) return
@@ -122,21 +129,23 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
                 val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); return Triple(px, w, h)
             }
             val own = (photo?.blur ?: 0) * .6f; val cell = Frost.cell(sqrt(look.blur * look.blur + own * own)); val (px, w, h) = paint(cell, true)
-            val wet = if (canLiquid && look.wet) { val s = look.blurLiquid.toFloat(); val c = Frost.cell(s); val (q, a, e) = paint(c, false); Wet(bmp(Frost.blur(q, a, e, s / c), a, e), size, dark, density, look.bend, look.clear) } else null
-            return cook(px, w, h, cell, dark, size, density, look, own, wet = wet)
+            val fine = if (look.wet) { val s = look.blurLiquid.toFloat(); val c = Frost.cell(s); val (q, a, e) = paint(c, false); bmp(Frost.blur(q, a, e, s / c), a, e) } else null
+            return cook(px, w, h, cell, dark, size, density, look, own, fine = fine)
         }
         /** 用截下来的画面做，给弹窗用。shot 一格是 GRID 的一半 */
         fun of(shot: Bitmap, dark: Boolean, size: IntSize, density: Float, look: Look): GlassKit {
             val px = IntArray(shot.width * shot.height); shot.getPixels(px, 0, shot.width, 0, 0, shot.width, shot.height)
-            return if (look.blur < 8) cook(px, shot.width, shot.height, GRID / 2, dark, size, density, look, 0f, sheet = true) else cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, GRID, dark, size, density, look, 0f, sheet = true)
+            val fine = if (look.wet) bmp(Frost.blur(px, shot.width, shot.height, look.blurLiquid / (GRID / 2)), shot.width, shot.height) else null
+            return if (look.blur < 8) cook(px, shot.width, shot.height, GRID / 2, dark, size, density, look, 0f, true, fine) else cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, GRID, dark, size, density, look, 0f, true, fine)
         }
         fun grid(size: IntSize, density: Float, cell: Float = GRID) = Pair((size.width / density / cell).roundToInt().coerceIn(16, 720) / 2 * 2, (size.height / density / cell).roundToInt().coerceIn(16, 720) / 2 * 2)
-        private fun cook(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, own: Float, sheet: Boolean = false, wet: Wet? = null): GlassKit {
+        private fun cook(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, own: Float, sheet: Boolean = false, fine: Bitmap? = null): GlassKit {
             val s = look.blur.toFloat(); val one = Frost.blur(px, w, h, sqrt(s * s + own * own) / cell)
             if (!look.isGlass) return GlassKit(bmp(one, w, h), bmp(Frost.card(one, dark, sheet), w, h), size, dark, density, true)
             // 卡片上字多，模糊度调到很低时也留一点，字才看得清
             val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * (s / 13f).coerceIn(.35f, 1.6f) / cell / 2)
-            return GlassKit(bmp(Frost.thin(one, dark, look.clear), w, h), bmp(Frost.thick(two, dark, look.clear), w / 2, h / 2), size, dark, density, wet = wet)
+            val thin = bmp(Frost.thin(one, dark, look.clear), w, h); val thick = bmp(Frost.thick(two, dark, look.clear), w / 2, h / 2)
+            return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid && fine != null) Wet(fine, thin, thick, size, dark, density, look.bend, look.clear) else null)
         }
         private const val GRID = 5f
     }
@@ -214,7 +223,7 @@ fun Modifier.haze(list: GraphicsLayer, base: Color, dark: Boolean, on: () -> Flo
         val r = 24.dp.toPx() / SMALL; val m = (r * 2.4f).roundToInt(); val o = m * SMALL; val all = Size(size.width + 2 * o, size.height + 2 * o); small.renderEffect = BlurEffect(r, r, TileMode.Clamp)
         shot(small, IntSize((all.width / SMALL).roundToInt(), (all.height / SMALL).roundToInt())) {
             drawRect(base); scale(1 / SMALL, Offset.Zero) { translate(o, o) {
-                page?.kit?.let { k -> translate(-o, -o) { k.draw(drawContext.canvas.nativeCanvas, if (k.flat) Pane.KEY else Pane.CARD, -o, -o, all.width, all.height, 0f) } }; drawLayer(list)
+                page?.kit?.let { k -> translate(-o, -o) { k.draw(drawContext.canvas.nativeCanvas, if (k.flat) Pane.KEY else Pane.CARD, -o, -o, all.width, all.height, 0f, still = true) } }; drawLayer(list)
             } }
         }
         clipRect { translate(-o, -o) { scale(SMALL, Offset.Zero) { drawLayer(small) } } }

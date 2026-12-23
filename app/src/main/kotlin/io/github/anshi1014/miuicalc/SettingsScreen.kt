@@ -97,10 +97,13 @@ private fun Pick(b: Board, title: String?, options: List<Pair<String, String>>, 
 }
 
 @Composable
-fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = SliderPreference(
+fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = if (LocalPage.current?.kit?.wet != null) WetSlide(title, range, step, value, show, set) else SliderPreference(
     value = value.toFloat(), onValueChange = { val n = ((it - range.first) / step).roundToInt() * step + range.first; if (n != value) set(n) },
     title = title, valueText = show(value), valueRange = range.first.toFloat()..range.last.toFloat(),
 )
+
+@Composable
+fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) = if (LocalPage.current?.kit?.wet != null) WetToggle(on, set, title, summary) else SwitchPreference(on, set, title, summary = summary)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,12 +116,12 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 item {
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
-                        if (!glass) SwitchPreference(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
+                        if (!glass) Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
                         if (!glass && l.frost) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) }
                         if (glass) {
                             if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
                             Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
-                            if (canLiquid) SwitchPreference(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，按键边缘会折射壁纸", "iOS style. Key edges bend the wallpaper"))
+                            if (canLiquid) Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app"))
                             if (l.wet) Slide(tr("折射强度", "Refraction"), 0..100, 5, l.bend, pct) { set(l.copy(bend = it), false) }
                         }
                         val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
@@ -135,7 +138,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 item {
                     Group(tr("颜色", "Colour")) {
                         Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
-                        if (tone != null) SwitchPreference(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
+                        if (tone != null) Toggle(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val auto = l.auto && tone != null
@@ -170,10 +173,10 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 }
                 item {
                     Group(tr("动画和手感", "Motion and touch")) {
-                        SwitchPreference(l.anim, { set(l.copy(anim = it), false) }, tr("动画", "Animations"), summary = tr("动画途中可以随时打断", "You can interrupt them at any point"))
+                        Toggle(l.anim, { set(l.copy(anim = it), false) }, tr("动画", "Animations"), summary = tr("动画途中可以随时打断", "You can interrupt them at any point"))
                         Slide(tr("速度", "Speed"), 50..200, 5, l.speed, pct) { set(l.copy(speed = it), false) }
                         Slide(tr("弹性", "Bounce"), 0..60, 2, l.bounce, pct) { set(l.copy(bounce = it), false) }
-                        SwitchPreference(l.haptic, { set(l.copy(haptic = it), false) }, tr("按键振动", "Vibrate on key press"))
+                        Toggle(l.haptic, { set(l.copy(haptic = it), false) }, tr("按键振动", "Vibrate on key press"))
                     }
                 }
                 item {
@@ -181,8 +184,8 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                     Group(tr("计算", "Calculation")) {
                         Pick(b, tr("结果先显示", "Show results as"), listOf("auto" to tr("自动", "Auto"), "exact" to tr("分数", "Fraction"), "dec" to tr("小数", "Decimal")), r.first) { s.applyRules(r.copy(first = it)) }
                         Slide(tr("小数位数", "Decimal places"), -1..9, 1, r.fix, { if (it < 0) (if (b.zh) "自动" else "Auto") else "$it" }) { s.applyRules(r.copy(fix = it)) }
-                        SwitchPreference(r.sep, { s.applyRules(r.copy(sep = it)) }, tr("千位分隔符", "Thousands separator"), summary = tr("1234567 显示成 1,234,567", "Show 1234567 as 1,234,567"))
-                        SwitchPreference(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
+                        Toggle(r.sep, { s.applyRules(r.copy(sep = it)) }, tr("千位分隔符", "Thousands separator"), summary = tr("1234567 显示成 1,234,567", "Show 1234567 as 1,234,567"))
+                        Toggle(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
                     }
                 }
                 item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
@@ -271,7 +274,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
     }
     Panel(Modifier.fillMaxWidth()) {
         ArrowPreference(tr("检查更新", "Check for updates"), summary = when (state) { "busy" -> tr("正在检查…", "Checking…"); "ok" -> tr("已经是最新版本", "You have the latest version"); "fail" -> tr("查不到。检查网络后再试一次", "Couldn't check. Check your connection and try again"); else -> tr("点一下马上检查", "Tap to check now") }, onClick = { check() })
-        SwitchPreference(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
+        Toggle(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
         ArrowPreference(tr("源码", "Source code"), summary = REPO.removePrefix("https://"), onClick = { go(REPO) })
         ArrowPreference(tr("反馈问题", "Report a problem"), summary = "GitHub Issues", onClick = { go("$REPO/issues") })
         ArrowPreference(tr("开源授权", "Open-source licences"), onClick = onLicense)
