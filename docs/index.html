@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Miucalc - HyperOS 风格科学计算器 | Scientific calculator for Android</title>
+<meta name="description" content="Miucalc 是 HyperOS 风格的安卓科学计算器，免费开源。分数上下排列，根号保留精确值，还有汇率和 15 种换算。可以先在网页上试用。A free, open-source HyperOS-style scientific calculator for Android. Try it in your browser.">
+<link rel="canonical" href="https://anshi-1014.github.io/miucalc/">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website"><meta property="og:title" content="Miucalc"><meta property="og:url" content="https://anshi-1014.github.io/miucalc/"><meta property="og:image" content="https://anshi-1014.github.io/miucalc/preview.jpg">
+<meta property="og:description" content="HyperOS 风格的安卓科学计算器，免费开源，可以先在网页上试用。A free, open-source scientific calculator for Android.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Miucalc","operatingSystem":"Android 7.0+","applicationCategory":"UtilitiesApplication","url":"https://anshi-1014.github.io/miucalc/","downloadUrl":"https://github.com/anshi-1014/miucalc/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<style>
+:root{--ink:#000;--dim:#0000009e;--bg:#f7f7f7;--card:#fff;--line:#0000001a;--num:255,255,255;--fn:234,234,236;--fnk:#1a1a1a;--soft:#0000000f;--thumb:#fffffff2;--ac:#2a86d8;--on:#fff;--act:#1f6fb8;--t:.7;--glass:#ffffffb8}
+:root.dk{color-scheme:dark;--ink:#f2f2f2;--dim:#ffffffa6;--bg:#000;--card:#1f1f21;--line:#ffffff1f;--num:42,42,44;--fn:25,25,27;--fnk:#ededed;--soft:#ffffff1a;--thumb:#ffffff33;--act:var(--ac);--glass:#1d1f26b0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "MiSans","PingFang SC","Noto Sans SC","Microsoft YaHei",Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}img{max-width:100%;display:block}
+:root[lang=en] .z,:root:not([lang=en]) .e{display:none!important}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.wrap{padding-inline:max(16px,env(safe-area-inset-left),min(4vw,64px)) max(16px,env(safe-area-inset-right),min(4vw,64px))}
+header.wrap{padding-inline:max(16px,min(4vw,64px),calc((100vw - 1760px)/2 + min(4vw,64px)))}header{position:absolute;z-index:3;inset:0 0 auto;height:56px;display:flex;align-items:center;gap:10px}
+header b{flex:1;display:flex;align-items:center;gap:10px;font-size:18px}header svg{width:32px;height:32px;border-radius:10px;background:#1c1c1e}
+.pill{min-height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15px;background:var(--glass);transition:transform .22s cubic-bezier(.2,0,0,1)}.pill:active{transform:scale(.96);transition-duration:.1s}.pill.go{background:var(--ac);color:var(--on)}
+/* 首屏：壁纸、介绍和计算器 */
+#hero{position:relative;padding-top:56px;isolation:isolate;overflow:clip}#wall{position:absolute;inset:0 0 auto;width:100%;z-index:-1}
+#calc{position:relative;height:calc(100svh - 56px - 52px);min-height:500px;max-width:820px;margin:auto;touch-action:pan-y}
+#show{position:absolute;inset:0 0 auto;width:100%;cursor:text}
+.k{position:absolute;left:0;top:0;contain:layout paint style;transition:scale .22s cubic-bezier(.2,0,0,1);display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;color:var(--ink);background-color:rgb(var(--c));background-image:linear-gradient(rgba(var(--c),var(--t)),rgba(var(--c),var(--t))),var(--bl);background-size:auto,var(--bw) var(--bh);background-position:0 0,var(--bx) var(--by);--c:var(--num)}
+.k>svg{overflow:visible}.k::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:0;transition:opacity .25s}.k.d{transition-duration:.1s}.k.d::after{opacity:.12;transition-duration:.05s}
+.fn{--c:var(--fn);color:var(--fnk)}.op{color:var(--act)}.eq{background:var(--ac);color:var(--on)}
+.gl .k{--t:.42;box-shadow:0 3px 10px #0000001f,inset 0 0 0 1px #ffffffb0,inset 0 -12px 18px -10px #ffffff80}.gl .fn{--t:.5}.dk.gl .k{--t:.34;box-shadow:0 3px 10px #0004,inset 0 0 0 1px #ffffff33,inset 0 -12px 18px -12px #ffffff30}.gl .eq{background:color-mix(in srgb,var(--ac) 82%,transparent)}
+#bar{position:absolute;left:0;right:0;height:40px;display:flex;align-items:center;gap:2px}#bar button{height:40px;min-width:44px;display:grid;place-items:center;border-radius:20px;font-weight:700;font-size:13px;color:var(--dim)}#bar button:disabled{opacity:.25;cursor:default}#bar svg{width:20px;height:20px}#hand{flex:1;touch-action:none}#hand i{width:42px;height:4px;border-radius:2px;background:var(--dim);opacity:.6}#bar #deg{min-width:52px;height:32px;background:var(--soft);color:var(--ink)}
+.more{height:52px;display:grid;place-items:center;font-size:14px;color:var(--dim)}
+.say{display:grid;gap:18px;padding-block:28px 40px;max-width:820px;margin:auto}h1{font-size:clamp(30px,3.6vw,54px);line-height:1.12;letter-spacing:-.01em;text-wrap:balance}.say>p{font-size:17px;max-width:30em}.say small,.tip{font-size:14px;color:color-mix(in srgb,var(--ink) 78%,transparent)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}.btns .pill{min-height:50px;border-radius:25px;padding:0 22px;font-size:16px}
+#style{order:-1;background:var(--card);border-radius:22px;padding:14px;display:grid;gap:12px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.seg{position:relative;height:46px;border-radius:14px;background:var(--soft);display:flex;padding:0 5px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;isolation:isolate}.seg i{position:absolute;left:0;top:0;z-index:-1;background:var(--thumb);border-radius:9px}.seg span{flex:1;display:grid;place-items:center;font-size:14px;color:var(--dim)}.seg .on{color:var(--ink);font-weight:700}
+#walls{display:flex;gap:8px}#walls button{flex:1;max-width:72px;aspect-ratio:.82;border-radius:12px;overflow:hidden;position:relative}#walls canvas{width:100%;height:100%;display:block}#walls [aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}#walls button::after{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}
+.tip{display:none}@media (hover:hover) and (pointer:fine){.tip{display:block}}
+/* 宽屏：左边介绍，右边计算器 */
+@media (min-width:1000px) and (min-aspect-ratio:21/20){
+ #hero .in{display:grid;grid-template-columns:minmax(320px,.62fr) minmax(0,1.38fr);gap:clamp(28px,4vw,84px);max-width:1760px;margin:auto;align-items:center;height:calc(100svh - 56px);min-height:600px;max-height:1100px}
+ #calc{order:2;height:calc(100% - 28px);min-height:0;max-width:none;width:100%;align-self:start}.say{order:1;padding-block:0 28px;margin:0}.more{display:none}#style{order:0;background:var(--glass)}}
+@media (max-height:520px) and (orientation:landscape){#calc{min-height:300px;height:calc(100svh - 52px);max-width:none}.more{display:none}}
+/* App 里还有 */
+section.band{padding-block:clamp(44px,6vw,96px)}.in2{max-width:1360px;margin:auto;display:grid;gap:clamp(24px,3vw,44px)}h2{font-size:clamp(26px,2.8vw,42px);line-height:1.15}
+#pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px;list-style:none}@media (min-width:820px){#pics{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}}
+#pics img{width:100%;height:auto;border-radius:clamp(16px,2vw,28px);box-shadow:0 0 0 1px var(--line)}#pics h3{font-size:17px;margin-top:12px}#pics p{font-size:15px;color:var(--dim);line-height:1.5}
+#list{background:var(--card);border-radius:22px;padding:6px 20px;list-style:none;columns:1;column-gap:48px}@media (min-width:900px){#list{columns:2;padding:12px 32px}#list li:nth-child(3n){border:0}}#list li:last-child{border:0}#list li{break-inside:avoid;padding:14px 0;border-bottom:1px solid var(--line)}#list b{display:block}#list span{color:var(--dim);font-size:15px}
+#get{background:var(--ac);color:var(--on)}#get .in2{grid-template-columns:minmax(0,1fr);justify-items:start;gap:16px}#get .pill{background:var(--on);color:var(--ac);min-height:52px;border-radius:26px;padding:0 24px;font-size:16px}#get .pill.b{background:none;color:var(--on);box-shadow:inset 0 0 0 2px}@media (min-width:900px){#get .in2{grid-template-columns:1fr auto;align-items:center}}
+footer{padding-block:28px 40px;font-size:14px;color:var(--dim)}footer a{text-decoration:underline;text-underline-offset:3px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#2b2b2ef2;color:#fff;border-radius:22px;padding:10px 18px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9}#toast.on{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="wrap"><b><svg viewBox="25 25 100 100" aria-hidden="true"><g transform="translate(25 24.5)" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"><path d="M41 19L59 37M59 19L41 37M40.5 63L50 74M59.500 63L43 82"/><path stroke="#ff6900" d="M26 50H74"/></g></svg>Miucalc</b><button class="pill" id="lang"><span class="z">English</span><span class="e">华文</span></button><a class="pill" href="https://github.com/anshi-1014/miucalc">GitHub</a></header>
+<main>
+<div id="hero"><canvas id="wall" aria-hidden="true"></canvas><div class="in wrap">
+ <div id="calc" role="application" aria-label="Miucalc"><canvas id="show" aria-hidden="true"></canvas><p class="sr" id="spoken" aria-live="polite"></p>
+  <div id="bar"><button id="undo" aria-label="撤销 Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.500 5L4 9.500L8.500 14M4 9.500H14.500a5 5 0 0 1 0 10H9"/></svg></button><button id="redo" aria-label="重做 Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.500 5L20 9.500L15.500 14M20 9.500H9.500a5 5 0 0 0 0 10H15"/></svg></button><button id="hand" aria-label="展开科学键 Scientific keys" aria-expanded="false"><i></i></button><button id="deg">DEG</button></div></div>
+ <a class="more" href="#say"><span class="z">往下看样式和介绍</span><span class="e">Scroll for styles and features</span></a>
+ <div class="say" id="say"><h1><span class="z">HyperOS 风格的科学计算器</span><span class="e">A scientific calculator, HyperOS style</span></h1>
+  <p><span class="z">分数上下排列，根号保留精确值。先在这里按按看，喜欢再装到安卓手机。</span><span class="e">Fractions stack the way you write them, and roots stay exact. Try it here, then install it on your Android phone.</span></p>
+  <div class="btns"><a class="pill go" href="https://github.com/anshi-1014/miucalc/releases/latest"><span class="z">下载 APK</span><span class="e">Download APK</span></a><a class="pill" href="https://github.com/anshi-1014/miucalc"><span class="z">在 GitHub 看源码</span><span class="e">Source on GitHub</span></a></div>
+  <small><span class="z">免费、开源、没有广告，不到 2 MB。安卓 7.0 以上可用。</span><span class="e">Free, open source and ad-free, under 2 MB. Needs Android 7.0 or later.</span></small>
+  <div id="style"><div class="two"><div class="seg" id="s0"></div><div class="seg" id="s1"></div></div><div id="walls"></div></div>
+  <p class="tip"><span class="z">可以直接用键盘打：/ 是除，^ 是次方，R 是根号，F 是分数，Enter 是等于，Ctrl+Z 撤销。</span><span class="e">Type on your keyboard: / divides, ^ is a power, R a root, F a fraction, Enter equals and Ctrl+Z undoes.</span></p></div>
+</div></div>
+<section class="band wrap"><div class="in2"><h2><span class="z">装了 App，还有这些</span><span class="e">There’s more in the app</span></h2><ul id="pics"></ul><ul id="list"></ul></div></section>
+<section class="band wrap" id="get"><div class="in2"><div><h2><span class="z">装到你的安卓手机</span><span class="e">Get it on your Android phone</span></h2><p><span class="z">下载 APK，打开就能安装。以后有新版本，App 会提醒你。</span><span class="e">Download the APK and open it to install. The app tells you when there’s an update.</span></p></div><div class="btns"><a class="pill" href="https://github.com/anshi-1014/miucalc/releases/latest"><span class="z">下载最新版</span><span class="e">Download the latest</span></a><a class="pill b" href="https://github.com/anshi-1014/miucalc/issues"><span class="z">反馈问题</span><span class="e">Report a problem</span></a></div></div></section>
+</main>
+<footer class="wrap"><div class="in2" style="gap:6px"><p><span class="z">网页上的计算都在你的浏览器里完成，不会上传。</span><span class="e">Everything you calculate here stays in your browser.</span></p><p><span class="z">个人作品，和小米没有关系。以 </span><span class="e">A personal project, not affiliated with Xiaomi. Licensed under </span><a href="https://github.com/anshi-1014/miucalc/blob/main/LICENSE">Apache 2.0</a><span class="z"> 授权，界面风格参考 </span><span class="e">, with a look based on </span><a href="https://github.com/compose-miuix-ui/miuix">miuix</a><span class="z">。</span><span class="e">.</span></p></div></footer>
+<div id="toast" role="status"></div>
+<script src="calc.js"></script>
+<script src="page.js"></script>
+</body></html>
