@@ -213,7 +213,7 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
     if (sh.side) return Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)).sides(), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.widthIn(max = 1080.dp).fillMaxSize()) {
             Column(Modifier.weight(.43f)) { bar(); preview() }
-            LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, bottom = end), content = items)
+            LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = (if (sh.low) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()) + 8.dp, bottom = end), content = items)
         }
     }
     if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {

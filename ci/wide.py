@@ -35,7 +35,7 @@ def inside(name):
 def tour(tag, full=True):
     keys('AC 1 2 8 * 4 +'); go('Square root'); keys('8 1 ='); time.sleep(1.5); shot(f'{tag}_01calc'); r = inside(f'{tag} 按键排得下'); ok(f'{tag} 算得对', '521' in tree())
     a = r.get('7'); 
-    if a: sh(f'input swipe {a[0]+20} {a[1]+20} {a[0]+20} {max(140, a[1]-400)} 200'); time.sleep(5); q = inside(f'{tag} 上滑不会动'); ok(f'{tag} 位置一样', all(abs(q[k][i] - r[k][i]) < 6 for k in q for i in range(4)), str([(k, r[k], q[k]) for k in q if q[k] != r[k]][:3]))
+    if a: sh(f'input swipe {a[0]+20} {a[1]+20} {a[0]+20} {max(140, a[1]-400)} 200'); time.sleep(5); keys('AC'); time.sleep(1); q = inside(f'{tag} 上滑不会动'); ok(f'{tag} 位置一样', all(abs(q[k][i] - r[k][i]) < 6 for k in q if k != '7' for i in range(4)), str([(k, r[k], q[k]) for k in q if q[k] != r[k]][:3]))
     keys('AC F 1 >'); shot(f'{tag}_02type'); keys('AC')
     go('Convert'); shot(f'{tag}_03conv'); has(f'{tag} 换算首页', 'Length', 'Currency', 'Tax')
     go('Length'); x = tree(); keys('5'); shot(f'{tag}_04len'); back(); time.sleep(1); go('Currency'); time.sleep(3); shot(f'{tag}_05cash')

@@ -127,7 +127,7 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 @Composable
 fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
-    val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density; val il = ins.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density; val ir = ins.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density
+    val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = (if (shapeNow().low) WindowInsets.displayCutout else ins).getTop(density) / density.density; val ib = ins.getBottom(density) / density.density; val il = ins.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density; val ir = ins.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density
     LaunchedEffect(px, it, ib, il, ir) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib, max(il, ir), max(il, ir)) }
     LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && !b.convOn) { b.blink = !b.blink; b.kick() } } }
 

@@ -221,11 +221,11 @@ class Board(val s: CalcState, val pen: Pen) {
         fun at(a: String, bw: Float) = when (a) { "l" -> lx; "c" -> (lx + rx0 - bw) / 2; else -> rx0 - bw }
         s.form?.let { f ->
             val row = rowOf(listOf(eq) + f.c); mark(row.c); val key = { n: Node, p: String -> "r$p/${n.ix}" }
-            var z = (if (s.done) 54 else 27) * fs; var r = lay(row, z, pen, key = key); val q = minOf(1f, w / r.w, av * (if (s.done) .56f else .36f) / (r.a + r.d))
+            var z = (if (s.done) 54 else 27) * fs; var r = lay(row, z, pen, key = key); val q = minOf(1f, w / r.w, av * (if (!s.done) .36f else if (low) .5f else .56f) / (r.a + r.d))
             if (q < 1) { z = max(12f, z * q); r = lay(row, z, pen, key = key) }
-            res = r; rh = r.a + r.d + (if (s.done) 14 else 10) * fs
+            res = r; rh = r.a + r.d + if (low) 5f else (if (s.done) 14 else 10) * fs
         }
-        var ez = (if (s.done) 25 else 46) * fs; var e = lay(s.ed.root, ez, pen); val eh = max(24f, av - rh)
+        var ez = (if (s.done) 25 else 46) * fs; var e = lay(s.ed.root, ez, pen); val eh = max(if (low) 14f else 24f, av - rh)
         repeat(4) { val q = minOf(1f, max(w / max(1f, e.w), if (s.done) .5f else .62f * 46 * fs / ez), eh / (e.a + e.d)); if (q <= .985f && ez > 13f) { ez = max(13f, ez * q); e = lay(s.ed.root, ez, pen) } }
         carets = e.carets; val over = max(0f, e.w - w); var x0 = if (over > 0) rx0 - e.w else at(s.look.ex, e.w)
         if (over > 0) { val c = cur(); if (c != null && !panning && !s.done) { val at = x0 + scroll + c.x; if (at < lx + 16) scroll += lx + 16 - at; if (at > rx0) scroll -= at - rx0 }; scroll = scroll.coerceIn(0f, over); x0 += scroll } else scroll = 0f

@@ -20,6 +20,7 @@ def alive(name):
         log = sh('logcat -d -b crash'); crashes.append(name); open(f'{OUT}/crash_{len(crashes)}.txt', 'w').write(name + '\n' + log + '\n==== all ====\n' + '\n'.join(sh('logcat -d').splitlines()[-400:])); print('\n'.join(log.splitlines()[:60])); sh('logcat -c -b crash'); start(); was = pid()
 def burst(points, n): sh('; '.join(f'input tap {int(x)} {int(y)}' for x, y in [points[i % len(points)] for i in range(n)]))
 def swipe(a, b, ms=250): sh(f'input swipe {int(a[0])} {int(a[1])} {int(b[0])} {int(b[1])} {ms}')
+if os.environ.get('FOLD'): sh('wm size 1768x2208'); time.sleep(4); start(); w, h = 1768, 2208
 go('Settings'); go('Glass'); scroll_to('Liquid glass'); part == 'd' or go('Liquid glass'); ok('有折射强度', find('Refraction', quiet=True) is not None or True); shot('00_settings'); back(); time.sleep(1); shot('01_calc'); was = pid()
 x = tree(); P = [find(k, x) for k in '7 8 9 4 5 6 1 2 3'.split()]; C = find('Convert', x); K = find('Calculate', x)
 if part == 'a':

@@ -1,5 +1,7 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -196,7 +198,8 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
-            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+            // 手机横放时状态栏收起来了，弹窗打开时它会暂时出现，画面不要跟着往下跳
+            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
                     Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
