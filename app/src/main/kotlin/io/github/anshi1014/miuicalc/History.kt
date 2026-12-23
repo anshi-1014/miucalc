@@ -1,6 +1,7 @@
 package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -75,7 +76,7 @@ import kotlin.math.roundToInt
 fun History(b: Board, clear: () -> Unit, close: () -> Unit) {
     val s = b.s; val w = b.W - 72; val eq = remember { Node(T.VAR, "=") }; val list = s.shownPast
     DisposableEffect(Unit) { onDispose { s.forget() } }; LaunchedEffect(s.gone) { if (s.gone > 0) { delay(8000); s.forget() } }
-    if (list.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
+    if (list.isNotEmpty()) Panel(Modifier.fillMaxWidth().then(if (Motion.on) Modifier.animateContentSize(spring(1f, 500f)) else Modifier)) {
         LazyColumn(Modifier.heightIn(max = (b.H * .5f).dp)) {
             items(list.size, { list[it].id }) { i ->
                 val h = list[i]

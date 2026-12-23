@@ -161,7 +161,11 @@ fun ConvertHome(b: Board) {
         val sp: AnimationSpec<Dp> = if (l.anim) spring(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
         val grid by animateDpAsState(h * rows, sp, label = "grid"); var barH by remember { mutableStateOf(if (frame == 0) 104.dp else 178.dp) }; val bar by animateDpAsState(barH, sp, label = "bar"); val gap = 12.dp; val d = LocalDensity.current
         val fade by animateFloatAsState(if (edit) 1f else 0f, if (l.anim) spring(1f, 500f) else snap(), label = "edit"); val open = edit || fade > .01f
-        val scroll = rememberScrollState(); LaunchedEffect(edit) { if (!edit) scroll.animateScrollTo(0) }
+        val scroll = rememberScrollState(); var busy by remember { mutableStateOf(false) }; var seen by remember { mutableStateOf(false) }
+        // 矮屏幕看不到图标下面的外框选项，进入自定义、手指放开后就往上推一点，露出来
+        LaunchedEffect(edit, busy) {
+            if (!edit) { seen = false; scroll.animateScrollTo(0) } else if (!busy && !seen) { seen = true; delay(300); val over = h * rows + gap + 24.dp - (maxHeight - nav); val all = over + barH; scroll.animateScrollTo(with(d) { (if (all > h) minOf(all, maxOf(over + 104.dp, h)) else all).coerceAtLeast(0.dp).roundToPx() }) }
+        }
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
             awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
@@ -174,7 +178,7 @@ fun ConvertHome(b: Board) {
                 }
                 for (t in Tool.all) key(t.id) {
                     val i = c.order.indexOf(t.id); val gone = i < 0
-                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + gap + barH + head else 0.dp, scope) { fade } }
+                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
                 }
             }
         }
@@ -210,7 +214,7 @@ private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long
 }
 
 @Composable
-private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float) {
+private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
     val glass = LocalPage.current != null
     val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current
     val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() })
@@ -232,7 +236,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: 
                     try {
                         val up = holds(f, if (c.editing) 300L else HOLD); if (up == true) { currentEvent.changes.forEach { it.consume() }; click() }; if (up != null || away) return@awaitEachGesture
                         // 长按 0.8 秒进入自定义；手指不用放开，直接拖这个图标
-                        b.thud(); if (!c.editing) c.edit(true); var pos = Offset(ax.value, ay.value); held = true
+                        b.thud(); busy(true); if (!c.editing) c.edit(true); var pos = Offset(ax.value, ay.value); held = true
                         while (true) {
                             val e = awaitPointerEvent(); val p = e.changes.find { it.id == f.id } ?: break; p.consume(); if (!p.pressed) break
                             // 位置是相对图标自己的，图标一直在动，所以用这一次和上一次的差
@@ -240,7 +244,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: 
                             val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
                             if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
                         }
-                    } finally { down = false; if (held) { held = false; b.s.save() } }
+                    } finally { down = false; if (held) { held = false; busy(false); b.s.save() } }
                 }
             }.padding(4.dp)
             .graphicsLayer {
