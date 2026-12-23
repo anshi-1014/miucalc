@@ -77,7 +77,7 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
     private val edge = if (dark) column(0f to .30f, .3f to .12f, .7f to .12f, 1f to .26f) else column(0f to .95f, .3f to .5f, .7f to .5f, 1f to .9f)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = glow }
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = edge; it.style = Paint.Style.STROKE; it.strokeWidth = max(1f, .9f * d) }
-    private val inner = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = if (dark) white(.09f) else white(.6f) }
+    private val inner = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = if (dark) white(if (wet != null) .07f else .09f) else white(if (wet != null) .38f else .6f) }
     private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     /** 在 (0,0) 画一块 w×h 的玻璃；它左上角在背景的 (x, y)。inset 是放在另一块玻璃上，只盖一层白 */
@@ -129,23 +129,29 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
                 val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); return Triple(px, w, h)
             }
             val own = (photo?.blur ?: 0) * .6f; val cell = Frost.cell(sqrt(look.blur * look.blur + own * own)); val (px, w, h) = paint(cell, true)
-            val fine = if (look.wet) { val s = look.blurLiquid.toFloat(); val c = Frost.cell(s); val (q, a, e) = paint(c, false); bmp(Frost.blur(q, a, e, s / c), a, e) } else null
-            return cook(px, w, h, cell, dark, size, density, look, own, fine = fine)
+            if (look.wet) { val c = Frost.cell(look.blurLiquid.toFloat()); val (q, a, e) = paint(c, false); return clear(q, a, e, c, dark, size, density, look) }
+            return cook(px, w, h, cell, dark, size, density, look, own)
         }
         /** 用截下来的画面做，给弹窗用。shot 一格是 GRID 的一半 */
         fun of(shot: Bitmap, dark: Boolean, size: IntSize, density: Float, look: Look): GlassKit {
             val px = IntArray(shot.width * shot.height); shot.getPixels(px, 0, shot.width, 0, 0, shot.width, shot.height)
-            val fine = if (look.wet) bmp(Frost.blur(px, shot.width, shot.height, look.blurLiquid / (GRID / 2)), shot.width, shot.height) else null
-            return if (look.blur < 8) cook(px, shot.width, shot.height, GRID / 2, dark, size, density, look, 0f, true, fine) else cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, GRID, dark, size, density, look, 0f, true, fine)
+            if (look.wet) return clear(px, shot.width, shot.height, GRID / 2, dark, size, density, look, true)
+            return if (look.blur < 8) cook(px, shot.width, shot.height, GRID / 2, dark, size, density, look, 0f, true) else cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, GRID, dark, size, density, look, 0f, true)
         }
         fun grid(size: IntSize, density: Float, cell: Float = GRID) = Pair((size.width / density / cell).roundToInt().coerceIn(16, 720) / 2 * 2, (size.height / density / cell).roundToInt().coerceIn(16, 720) / 2 * 2)
-        private fun cook(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, own: Float, sheet: Boolean = false, fine: Bitmap? = null): GlassKit {
+        private fun cook(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, own: Float, sheet: Boolean = false): GlassKit {
             val s = look.blur.toFloat(); val one = Frost.blur(px, w, h, sqrt(s * s + own * own) / cell)
             if (!look.isGlass) return GlassKit(bmp(one, w, h), bmp(Frost.card(one, dark, sheet), w, h), size, dark, density, true)
             // 卡片上字多，模糊度调到很低时也留一点，字才看得清
             val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * (s / 13f).coerceIn(.35f, 1.6f) / cell / 2)
-            val thin = bmp(Frost.thin(one, dark, look.clear), w, h); val thick = bmp(Frost.thick(two, dark, look.clear), w / 2, h / 2)
-            return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid && fine != null) Wet(fine, thin, thick, size, dark, density, look.bend, look.clear) else null)
+            return GlassKit(bmp(Frost.thin(one, dark, look.clear), w, h), bmp(Frost.thick(two, dark, look.clear), w / 2, h / 2), size, dark, density)
+        }
+        /** 液态玻璃的一套：边缘折射用最清楚的那张，图标和小按钮模糊一点，卡片再多一点，都不掺灰 */
+        private fun clear(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, sheet: Boolean = false): GlassKit {
+            val b = look.blurLiquid.toFloat(); val fine = bmp(Frost.blur(px, w, h, b / cell), w, h); val two = Frost.half(px, w, h); val small = cell * 2
+            fun soft(s: Float) = Frost.clean(Frost.blur(two, w / 2, h / 2, s / small), dark, look.clear, sheet)
+            val thin = bmp(soft(max(b * 1.2f, 2f)), w / 2, h / 2); val thick = bmp(soft(max(b * 1.8f, if (sheet) 18f else 7f)), w / 2, h / 2)
+            return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid) Wet(fine, thin, thick, size, dark, density, look.bend, look.clear, Frost.haze(dark, look.clear, sheet)) else null)
         }
         private const val GRID = 5f
     }

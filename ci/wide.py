@@ -1,0 +1,61 @@
+"""横屏、平板、折叠屏的样子和操作。用 wm size 在同一台模拟器上换形状。用法：wide.py 输出目录 phone|tablet|fold"""
+from ui import *
+part = sys.argv[2]
+def shape(w, h, dpi, rot):
+    sh(f'settings put system accelerometer_rotation 0; settings put system user_rotation {rot}; wm size {w}x{h}; wm density {dpi}'); time.sleep(4); start()
+def size(): x = tree(); m = [list(map(int, re.findall(r'\d+', b))) for b in re.findall(r'bounds="([^"]*)"', x)]; return max(a[2] for a in m), max(a[3] for a in m)
+def go(n, last=False):
+    for _ in range(4):
+        if find(n, quiet=True, last=last): break
+        time.sleep(1)
+    else: seek(n)
+    tap(n, last=last); time.sleep(1.4)
+def seek(n):
+    """在能滚动的那一边找，横放时选项在右边"""
+    W, H = size(); x = W * 3 // 4 if W > H else W // 2
+    for d in (1, -1):
+        for _ in range(14):
+            p = find(n, quiet=True)
+            if p and p[1] < H * .9: return p
+            a, b = (H * .8, H * .45) if d > 0 else (H * .5, H * .85); sh(f'input swipe {x} {int(a)} {x} {int(b)} 450'); time.sleep(.5)
+    print('!! 找不到', n)
+def has(name, *want):
+    x = tree(); bad = [w for w in want if not find(w, x, quiet=True)]; ok(name, not bad, f'缺少 {bad}' if bad else '')
+def inside(name):
+    """没有按键跑出屏幕或互相盖住"""
+    x = tree(); W, H = size(); r = {}
+    for k in '7 8 9 4 5 6 1 2 3 0'.split() + ['Decimal point', 'Equals', 'Plus', 'sin', 'Square root', 'Clear all']:
+        for n in re.findall(r'<node [^>]*>', x):
+            if f'content-desc="{k}"' in n: r[k] = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))); break
+    hit = [(a, b) for a in r for b in r if a < b and r[a][0] < r[b][2] and r[b][0] < r[a][2] and r[a][1] < r[b][3] and r[b][1] < r[a][3]]
+    ok(name, len(r) >= 16 and not hit and all(v[2] <= W and v[3] <= H for v in r.values()), f'{len(r)} 个键，重叠 {hit[:3]}'); return r
+def tour(tag, full=True):
+    keys('AC 1 2 8 * 4 +'); go('Square root'); keys('8 1 ='); time.sleep(1.5); shot(f'{tag}_01calc'); r = inside(f'{tag} 按键排得下'); ok(f'{tag} 算得对', '521' in tree())
+    a = r.get('7'); 
+    if a: sh(f'input swipe {a[0]+20} {a[1]+20} {a[0]+20} {max(5, a[1]-400)} 200'); time.sleep(1.5); q = inside(f'{tag} 上滑不会动'); ok(f'{tag} 位置一样', q == r)
+    keys('AC F 1 >'); shot(f'{tag}_02type'); keys('AC')
+    go('Convert'); shot(f'{tag}_03conv'); has(f'{tag} 换算首页', 'Length', 'Currency', 'Tax')
+    go('Length'); x = tree(); keys('5'); shot(f'{tag}_04len'); back(); time.sleep(1); go('Currency'); time.sleep(3); shot(f'{tag}_05cash')
+    if full: go('Choose currencies'); shot(f'{tag}_06pick'); back(); time.sleep(1)
+    back(); time.sleep(1); go('Finance'); shot(f'{tag}_07fin'); back(); time.sleep(1); go('Number bases'); shot(f'{tag}_08radix'); back(); time.sleep(1); go('Date'); shot(f'{tag}_09date')
+    if full: go('Start date'); shot(f'{tag}_10pickdate'); back(); time.sleep(1)
+    back(); time.sleep(1); p = find('Mass')
+    if full and p: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot(f'{tag}_11edit'); go('Done')
+    go('Calculate'); go('Settings'); shot(f'{tag}_12set'); W, H = size(); x = W * 3 // 4 if W > H else W // 2; sh(f'input swipe {x} {int(H*.8)} {x} {int(H*.3)} 600'); time.sleep(1.5); shot(f'{tag}_13set')
+    if full: go('Wallpaper'); shot(f'{tag}_14wall'); go('Ocean'); shot(f'{tag}_15preview'); go('Cancel'); back(); time.sleep(1); seek('About Miucalc'); go('About Miucalc'); shot(f'{tag}_16about'); back(); time.sleep(1)
+    back(); time.sleep(1); go('History'); shot(f'{tag}_17hist'); back(); time.sleep(1); go('Variables'); shot(f'{tag}_18vars'); back(); time.sleep(1); has(f'{tag} 回到计算页', 'Convert', 'Settings')
+def look(*names):
+    go('Settings')
+    for n in names: seek(n); go(n)
+    back(); time.sleep(1)
+def casio(tag): look('Classic style'); keys('AC 7 * 8 ='); time.sleep(1); shot(f'{tag}_20casio'); inside(f'{tag} 经典样式排得下'); look('Swipe up')
+def edit(tag): go('Settings'); seek('Rearrange keys'); go('Rearrange keys'); shot(f'{tag}_21edit'); go('Done')
+sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night yes'); start(); go('Settings'); go('Glass'); seek('Liquid glass'); go('Liquid glass'); back(); time.sleep(1)
+if part == 'phone':
+    shot('p_00'); shape(1080, 2400, 420, 1); tour('land'); casio('land'); edit('land'); sh('cmd uimode night no'); time.sleep(3); shot('land_22light'); go('Convert'); shot('land_23light'); go('Calculate')
+    shape(1080, 2400, 480, 1); tour('small', False); shape(1080, 2400, 420, 0); shot('p_99'); inside_portrait = find('7'); ok('转回直的', inside_portrait is not None)
+if part == 'tablet':
+    shape(1600, 2560, 320, 0); tour('tabp'); casio('tabp'); edit('tabp'); shape(1600, 2560, 320, 1); tour('tabl'); casio('tabl'); sh('cmd uimode night no'); time.sleep(3); shot('tabl_22light'); go('Convert'); shot('tabl_23light'); go('Calculate'); go('Settings'); shot('tabl_24light'); back()
+if part == 'fold':
+    shape(1768, 2208, 420, 0); tour('fold', False); casio('fold'); look('Flat'); shot('fold_25flat'); go('Convert'); shot('fold_26flat'); go('Calculate'); shape(1080, 2400, 420, 1); shot('land_27flat'); go('Settings'); shot('land_28flat'); back(); casio('flat')
+finish('宽屏 ' + part)

@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -155,8 +156,9 @@ private const val HOLD = 800L
 fun ConvertHome(b: Board) {
     val c = b.s.conv; val edit = c.editing; val l = b.s.look; val frame = c.frameNow; val scope = rememberCoroutineScope()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp)) {
-        val h = ((maxHeight - nav - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
+    val sh = shapeNow(); val n = if (sh.wide) 5 else 3
+    Box(Modifier.fillMaxSize().sides().statusBarsPadding().padding(top = if (sh.low) 54.dp else 56.dp), contentAlignment = Alignment.TopCenter) { BoxWithConstraints(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
+        val h = if (sh.wide) ((maxHeight - nav - 20.dp) / 3).coerceIn(80.dp, 132.dp) else ((maxHeight - nav - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / n; val rows = (c.order.size + n - 1) / n; val low = (c.hidden.size + n - 1) / n; val head = 52.dp
         // 图标占几行，整块的底和下面的选项就跟到哪里
         val sp: AnimationSpec<Dp> = if (l.anim) spring(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
         val grid by animateDpAsState(h * rows, sp, label = "grid"); var barH by remember { mutableStateOf(if (frame == 0) 104.dp else 178.dp) }; val bar by animateDpAsState(barH, sp, label = "bar"); val gap = 12.dp; val d = LocalDensity.current
@@ -169,7 +171,7 @@ fun ConvertHome(b: Board) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
             awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
-        }.padding(12.dp).padding(bottom = nav)) {
+        }.padding(horizontal = 12.dp, vertical = if (sh.low) 6.dp else 12.dp).padding(bottom = nav)) {
             Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
                 if (frame == 2) Spacer(Modifier.fillMaxWidth().layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
                 if (open) {
@@ -178,11 +180,11 @@ fun ConvertHome(b: Board) {
                 }
                 for (t in Tool.all) key(t.id) {
                     val i = c.order.indexOf(t.id); val gone = i < 0
-                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
+                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, n, w, h, w * (k % n), h * (k / n) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
                 }
             }
         }
-    }
+    } }
 }
 
 /** 图标外框的设定，放在图标下面，出现时才不会把图标推走 */
@@ -214,10 +216,10 @@ private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long
 }
 
 @Composable
-private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
+private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, n: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
     val glass = LocalPage.current != null
     val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current
-    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() })
+    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() }); val cols by rememberUpdatedState(n)
     val ax = remember { Animatable(tx) }; val ay = remember { Animatable(ty) }; var held by remember { mutableStateOf(false) }; var down by remember { mutableStateOf(false) }
     val sp: AnimationSpec<Float> = if (l.anim) spring<Float>(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
     LaunchedEffect(tx, ty, held) { if (!held) { launch { ax.animateTo(tx, sp) }; ay.animateTo(ty, sp) } }
@@ -241,7 +243,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: 
                             val e = awaitPointerEvent(); val p = e.changes.find { it.id == f.id } ?: break; p.consume(); if (!p.pressed) break
                             // 位置是相对图标自己的，图标一直在动，所以用这一次和上一次的差
                             val m = p.position - p.previousPosition; if (m == Offset.Zero) continue; pos += m; val to = pos; scope.launch { ax.snapTo(to.x) }; scope.launch { ay.snapTo(to.y) }
-                            val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
+                            val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, cols - 1); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * cols + col, c.order.size - 1)
                             if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
                         }
                     } finally { down = false; if (held) { held = false; busy(false); b.s.save() } }
@@ -274,18 +276,31 @@ private const val TILT = 7f
 @Composable
 fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> Unit) {
     val c = b.s.conv; val t = Tool.of(c.tool); val back = tr("返回", "Back")
-    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding().navigationBarsPadding()) {
+    val sh = shapeNow(); val keys = c.tool != "date" || c.modeOf() == 1; val hex = if (c.tool == "radix") 46.dp else 0.dp
+    val title: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
             Text(tr(t.zh, t.en), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
-            Column(Modifier.fillMaxSize()) {
-                Pull(b, Modifier.weight(1f).fillMaxWidth()) { val roll = rememberScrollState(); Column(Modifier.fillMaxSize().then(if (keys) Modifier.seam { roll.maxValue - roll.value } else Modifier).verticalScroll(roll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
-                    when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
-                } }
-                if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
+    }
+    val body: @Composable (Modifier) -> Unit = { m ->
+        Pull(b, m) { val roll = rememberScrollState(); Column(Modifier.fillMaxSize().then(if (keys || sh.side) Modifier.seam { roll.maxValue - roll.value } else Modifier).verticalScroll(roll).padding(horizontal = 12.dp).padding(bottom = if (sh.side) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
+            when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
+        } }
+    }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}.sides().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        // 横放：左边内容，右边键盘；直放：键盘在下面
+        if (sh.side) BoxWithConstraints(Modifier.widthIn(max = if (keys) 1080.dp else 760.dp).fillMaxSize()) {
+            val full = maxHeight; val kw = min((maxWidth * .46f).value, 440f).dp
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) { title(); body(Modifier.weight(1f).fillMaxWidth()) }
+                if (keys) Column(Modifier.width(kw)) { val top = if (sh.low) 12.dp else 56.dp; Spacer(Modifier.height(top)); Pad(b, pal, if (sh.low) full - top else (full - top).coerceAtMost(430.dp * b.s.look.size / 100f + hex)) }
+            }
+        } else Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+            title()
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val full = maxHeight; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, maxOf(full * .36f, if (sh.wide) 430.dp else 340.dp)) + hex
+                Column(Modifier.fillMaxSize()) { body(Modifier.weight(1f).fillMaxWidth()); if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) } }
             }
         }
     }

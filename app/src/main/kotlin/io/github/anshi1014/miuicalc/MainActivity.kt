@@ -170,7 +170,12 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
-    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    val shape = shapeNow()
+    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio && !shape.wide)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+
+    // 手机横放很矮，把状态栏收起来，从边缘滑一下会暂时出来
+    val window = (ctx as? android.app.Activity)?.window
+    LaunchedEffect(shape.low) { if (window != null) androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; if (shape.low) hide(androidx.core.view.WindowInsetsCompat.Type.statusBars()) else show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) } }
 
     // 自动检查更新：每天最多一次，查不到就算了
     val ver = remember { version(ctx) }
@@ -255,7 +260,7 @@ private fun Vars(b: Board, close: () -> Unit) {
     Panel(Modifier.fillMaxWidth()) {
         for (n in listOf("A", "B", "C", "D", "E", "F", "M")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(n, Modifier.width(30.dp), color = MiuixTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, b.W - 190) }
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, minOf(b.W, 640f) - 190) }
             TextButton(tr("存入", "Store"), { if (s.store(n)) s.toast("已存到 $n", "Stored in $n") else s.toast("先算出一个结果再存", "Work out a result first, then store it") }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
         }
     }

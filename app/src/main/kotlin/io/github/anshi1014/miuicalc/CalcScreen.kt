@@ -127,8 +127,8 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 @Composable
 fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
-    val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density
-    LaunchedEffect(px, it, ib) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib) }
+    val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density; val il = ins.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density; val ir = ins.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density
+    LaunchedEffect(px, it, ib, il, ir) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib, il, ir) }
     LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && !b.convOn) { b.blink = !b.blink; b.kick() } } }
 
     Box(Modifier.fillMaxSize().onSizeChanged { px = it }) {
@@ -164,7 +164,7 @@ fun CalcScreen(b: Board, pal: Palette) {
 @Composable
 fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, onReset: () -> Unit) {
     val s = b.s; val small = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp)) {
+    val sh = shapeNow(); BoxWithConstraints(Modifier.fillMaxWidth().sides().statusBarsPadding().padding(top = if (sh.low) 6.dp else 0.dp).height(if (sh.low) 48.dp else 56.dp).padding(horizontal = if (sh.wide && !sh.low) 20.dp else 12.dp)) {
         val room = maxWidth
         val conv = s.conv.editing
         if (s.editing || conv) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +218,7 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
 @Composable
 private fun Undo(b: Board, pal: Palette) {
     val s = b.s; val can = (s.canUndo || s.canRedo) && !s.editing; val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
-    Row(Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
+    Row(Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); if (b.wide && b.roomy) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + b.head / 2 - (if (b.head < 55) 12.5f else 15.5f)) * density).roundToInt()) else IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
         Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal) { b.undo() }
         if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal) { b.redo() }
     }
@@ -235,12 +235,12 @@ private fun DrawScope.egg(b: Board, paint: Paint) {
 }
 
 fun DrawScope.show(b: Board, pal: Palette) {
-    val g = drawContext.canvas.nativeCanvas; val pen = b.pen; g.save(); g.scale(density, density); val top = b.insTop + 56
-    if (b.lcd.v > .01f) { pen.rect(g, 12f, top, b.W - 24, max(0f, b.padTop - top - 4), 18f, 0xFFB3BEA8.toInt(), b.lcd.v); pen.rect(g, 13f, top + 2, b.W - 26, max(0f, b.padTop - top - 7), 17f, 0xFFC8D2BE.toInt(), b.lcd.v) }
-    if (!b.s.look.isCasio && !b.s.editing) pen.rect(g, b.W / 2 - 20, b.padTop + 11, 40f, 4f, 2f, pal.sub, 1 - b.lcd.v)
-    g.save(); val m = if (pal.casio) 16f else 0f; g.clipRect(m, top - 6, b.W - m, max(top, b.padTop)); g.translate(0f, b.padTop)
+    val g = drawContext.canvas.nativeCanvas; val pen = b.pen; g.save(); g.scale(density, density); val top = b.insTop + b.head; val lx = b.insL; val rx = b.W - b.insR
+    if (b.lcd.v > .01f) { pen.rect(g, lx + 12f, top, rx - lx - 24, max(0f, b.padTop - top - 4), 18f, 0xFFB3BEA8.toInt(), b.lcd.v); pen.rect(g, lx + 13f, top + 2, rx - lx - 26, max(0f, b.padTop - top - 7), 17f, 0xFFC8D2BE.toInt(), b.lcd.v) }
+    if (!b.s.look.isCasio && !b.s.editing && !b.wide) pen.rect(g, b.W / 2 - 20, b.padTop + 11, 40f, 4f, 2f, pal.sub, 1 - b.lcd.v)
+    g.save(); val m = if (pal.casio) 16f else 0f; g.clipRect(lx + m, top - 6, rx - m, max(top, b.padTop)); g.translate(0f, b.padTop)
     b.scene.draw(g, pen, pal.show, pal.showOp, b.exprA.v, b.resA.v, b.anchor(0), b.anchor(1))
-    if (b.errA.v > .01f) { val m2 = if (pal.casio) 28f else 24f; val al = b.s.look.rx; pen.label(g, b.errText, when (al) { "l" -> m2; "c" -> b.W / 2; else -> b.W - m2 }, b.errY + b.anchor(1), 16f, pal.err, b.errA.v, when (al) { "l" -> Paint.Align.LEFT; "c" -> Paint.Align.CENTER; else -> Paint.Align.RIGHT }) }
+    if (b.errA.v > .01f) { val m2 = if (pal.casio) 28f else 24f; val al = b.s.look.rx; pen.label(g, b.errText, when (al) { "l" -> lx + m2; "c" -> (lx + rx) / 2; else -> rx - m2 }, b.errY + b.anchor(1), 16f, pal.err, b.errA.v, when (al) { "l" -> Paint.Align.LEFT; "c" -> Paint.Align.CENTER; else -> Paint.Align.RIGHT }) }
     if (!b.s.done && !b.s.editing && b.blink) pen.rect(g, b.cx.v - 1.1f, b.cy.v + b.anchor(0), 2.2f, b.chh.v, 1.1f, pal.showOp)
     g.restore(); g.restore()
 }

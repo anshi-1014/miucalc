@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -75,7 +76,7 @@ class Draft(val id: String, val photo: Photo? = null, val pic: Pic? = null, val 
 @Composable
 fun WallScreen(b: Board, dark: Boolean, accent: Color, onAdd: () -> Unit, onOpen: (String) -> Unit, onDrop: (Photo) -> Unit) {
     val s = b.s; val plain = LocalPage.current == null; val now = s.wallId(); val back = tr("返回", "Back"); val base = MiuixTheme.colorScheme.surface; val ctx = LocalContext.current; val ratio = if (b.H > 0) (b.W / b.H).coerceIn(.5f, .8f) else .5f
-    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.sides().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showWall(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
             Text(tr("壁纸", "Wallpaper"), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -98,7 +99,8 @@ fun WallScreen(b: Board, dark: Boolean, accent: Color, onAdd: () -> Unit, onOpen
 
 @Composable
 private fun Grid(n: Int, tile: @Composable (Int, Modifier) -> Unit) = Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    for (row in (0 until n).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (i in row) tile(i, Modifier.weight(1f)); repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } }
+    val k = shapeNow().let { if (it.wide) (it.w / 165).toInt().coerceIn(4, 7) else 3 }
+    for (row in (0 until n).chunked(k)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (i in row) tile(i, Modifier.weight(1f)); repeat(k - row.size) { Spacer(Modifier.weight(1f)) } }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -141,7 +143,7 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
             if (d.pic != null) {
                 Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp).pane(Pane.PILL, pct = 100).drawBehind { if (!glass) drawRoundRect(if (dark) Color(0xE6242424) else Color(0xE6FFFFFF), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }) { Text(tr("拖动调整位置，双指缩放", "Drag to move, pinch to zoom"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, textAlign = TextAlign.Center) }
             }
-            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).navigationBarsPadding().padding(12.dp)) {
                 Panel(Modifier.fillMaxWidth()) {
                     ph?.let { p ->
                         Slide(tr("模糊", "Blur"), 0..40, 1, p.blur, { "$it" }) { ph = p.copy(blur = it) }

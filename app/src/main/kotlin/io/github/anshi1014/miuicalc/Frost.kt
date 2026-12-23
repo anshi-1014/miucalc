@@ -2,6 +2,7 @@ package io.github.anshi1014.miuicalc
 
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -53,6 +54,21 @@ object Frost {
         if (dark) shade(s[i], .102f, { c -> lum(calm(c), .36f, .8f * (1 - .5f * u)) }, { v -> keep(v, .36f, true) }) { d -> val a = d - .953f * d * (1 - d) * .6f; a + (.14f - a) * f }
         else shade(s[i], .02f, { it }, { v -> keep(v, .62f, false) }) { d -> val a = d + (sqrt(d) - d) * .6f; val b = a + (1 - a) * .6f * (1 - .55f * u); b + (.975f - b) * f }
     } }
+
+    /** 液态玻璃里面的颜色：不掺灰，保留壁纸原本的颜色，只在字会看不清的地方压暗或提亮。sheet 是弹窗，后面有字，压多一点 */
+    fun clean(s: IntArray, dark: Boolean, clear: Int = MID, sheet: Boolean = false): IntArray {
+        val m = haze(dark, clear, sheet); val lim = if (dark) (if (sheet) .24f else .36f) + .06f * thinner(clear) else (if (sheet) .72f else .58f) - .06f * thinner(clear)
+        return IntArray(s.size) { i ->
+            val c = s[i]; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; val y = .2126f * v[0] + .7152f * v[1] + .0722f * v[2]
+            for (q in 0..2) { v[q] = (y + (v[q] - y) * 1.3f).coerceIn(0f, 1f); v[q] = if (dark) v[q] * (1 - m) else v[q] + (1 - v[q]) * m }
+            val e = keep(v, lim, dark)
+            // 白字要有 4.5 倍的对比，纯红纯蓝这种颜色要照真正的亮度算
+            if (dark) { fun lin(x: Float): Double { return x.toDouble().pow(2.2) }; val l = 0.2126 * lin(e[0]) + 0.7152 * lin(e[1]) + 0.0722 * lin(e[2]); if (l > 0.175) { val k = (0.175 / l).pow(1 / 2.2).toFloat(); for (q in 0..2) e[q] *= k } }
+            pack(e[0], e[1], e[2])
+        }
+    }
+    /** 掺多少黑（深色）或白（浅色）；通透度越低越浓 */
+    fun haze(dark: Boolean, clear: Int, sheet: Boolean = false): Float { val a = if (dark) (if (sheet) .30f else .02f) else if (sheet) .42f else .16f; return a * (1 - .8f * thinner(clear)) + (.62f - a) * milk(clear) }
 
     /** 扁平样式的卡片：模糊之上盖一层卡片原本的颜色，不加反光 */
     fun card(s: IntArray, dark: Boolean, sheet: Boolean = false): IntArray = IntArray(s.size) { i ->

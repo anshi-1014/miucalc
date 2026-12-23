@@ -1,5 +1,7 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -206,16 +208,24 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
 @Composable
 private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListState, bar: @Composable () -> Unit, preview: @Composable () -> Unit, items: LazyListScope.() -> Unit) {
     val base = MiuixTheme.colorScheme.surface; val end = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        bar(); preview(); LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(bottom = end), content = items)
+    val sh = shapeNow(); val rim = ((sh.w - 720) / 2).coerceAtLeast(0f).dp
+    // 横放：标题和预览在左边，选项在右边
+    if (sh.side) return Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)).sides(), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.widthIn(max = 1080.dp).fillMaxSize()) {
+            Column(Modifier.weight(.43f)) { bar(); preview() }
+            LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, bottom = end), content = items)
+        }
+    }
+    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
+        bar(); Box(Modifier.padding(horizontal = rim)) { preview() }; LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(start = rim, end = rim, bottom = end), content = items)
     }
     val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
     val on = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(top = with(d) { top.toDp() }, bottom = end), content = items)
+        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(start = rim, end = rim, top = with(d) { top.toDp() }, bottom = end), content = items)
         Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
             Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
-            Column { bar(); preview() }
+            Column { bar(); Box(Modifier.padding(horizontal = rim)) { preview() } }
         }
     }
 }

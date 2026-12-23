@@ -107,7 +107,7 @@ half4 main(float2 q) {
 
 /** 液态玻璃的按键：从模糊好的壁纸取色，只算边缘怎么弯。bend 是设置里的折射强度，50 是折射 20、边缘 20 */
 @RequiresApi(33)
-class Wet(b: Bitmap, thin: Bitmap, thick: Bitmap, private val size: IntSize, private val dark: Boolean, val d: Float, bend: Int, clear: Int) {
+class Wet(b: Bitmap, thin: Bitmap, thick: Bitmap, private val size: IntSize, private val dark: Boolean, val d: Float, bend: Int, clear: Int, private val haze: Float) {
     private val cx = size.width / b.width.toFloat(); private val cy = size.height / b.height.toFloat()
     private val source = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
     private val shader = RuntimeShader(KEY_SHADER).apply { setInputShader("bg", source); setFloatUniform("cell", cx, cy); setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f) }
@@ -118,7 +118,7 @@ class Wet(b: Bitmap, thin: Bitmap, thick: Bitmap, private val size: IntSize, pri
     private inner class Slab(t: Bitmap) {
         private val s = RuntimeShader(SLAB_SHADER).apply {
             setInputShader("bg", source); setInputShader("body", BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }); setFloatUniform("cell", cx, cy); setFloatUniform("wide", size.width / t.width.toFloat(), size.height / t.height.toFloat())
-            setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f); val v = if (dark) .11f else 1f; setFloatUniform("fill", v, v, if (dark) .13f else 1f, max(base, .3f))
+            setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f); val v = if (dark) 0f else 1f; setFloatUniform("fill", v, v, v, haze)
         }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         fun draw(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, open: Boolean) {
