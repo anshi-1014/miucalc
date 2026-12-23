@@ -75,7 +75,7 @@ fun WetToggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: Strin
                     val f = awaitHorizontalTouchSlopOrCancellation(d.id) { c, _ -> c.consume() } ?: return@awaitEachGesture
                     var x = at.value; val x0 = x; val s = d.position.x
                     fun to(v: Float) { x = (x0 + (v - s) / run).coerceIn(-.1f, 1.1f); scope.launch { at.snapTo(x) } }
-                    to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }
+                    to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }; lastX(d.id)?.let { to(it) }
                     val want = x > .5f; if (want != now) go(want) else scope.launch { at.animateTo(if (now) 1f else 0f, spring(.8f, 420f)) }
                 } finally { held = false }
             }
@@ -102,7 +102,7 @@ fun WetSlide(title: String, range: IntRange, step: Int, value: Int, show: (Int) 
                     if (f == null) { val c = currentEvent.changes.find { it.id == d.id }; if (c != null && c.changedToUp() && c.position.y in 0f..size.height.toFloat()) { c.consume(); pick((c.position.x - w / 2) / run) }; return@awaitEachGesture }
                     held = true; pulling = true; val gap = if (on) at.value * run - d.position.x else -w / 2
                     fun to(x: Float) { val v = ((x + gap) / run).coerceIn(0f, 1f); scope.launch { at.snapTo(v) }; pick(v) }
-                    to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }
+                    to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }; lastX(d.id)?.let { to(it) }
                 } finally { held = false; pulling = false }
             }
         }.droplet({ p.value }, spot, { val h = 6.dp.toPx(); val t = (size.height - h) / 2; pill(off, 0f, t, size.width, h); val b = spot(this); pill(ink, 0f, t, b.center.x.coerceAtLeast(h), h) }, { left -> knob(spot(this), left) }, { page, x, y -> below(page, x, y) }, Color.White, 0f, .45f))

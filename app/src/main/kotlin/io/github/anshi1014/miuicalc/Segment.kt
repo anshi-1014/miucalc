@@ -68,6 +68,9 @@ class ThumbDrag(private val n: Int) {
     fun land(at: Float, v: Float) = (at + (v * .08f).coerceIn(-.6f, .6f)).roundToInt().coerceIn(0, n - 1)
 }
 
+/** 松手那一刻手指在哪里。拨得很快时，最后一段路只写在“松手”这个事件里，不看它就会停在半路 */
+fun AwaitPointerEventScope.lastX(id: androidx.compose.ui.input.pointer.PointerId): Float? = currentEvent.changes.find { it.id == id && !it.pressed }?.position?.x
+
 /** 点按选一格，横着拖就移动滑块；上下滑的手势留给外面的列表 */
 suspend fun PointerInputScope.segmentTouch(n: Int, pad: Float, at: () -> Float, start: () -> Unit, move: (Float) -> Unit, end: (Int, Float) -> Unit, hold: (Boolean) -> Unit = {}, tap: (Int) -> Unit) = awaitEachGesture {
     try { oneTouch(n, pad, at, start, move, end, hold, tap) } finally { hold(false) }
@@ -80,6 +83,7 @@ private suspend fun AwaitPointerEventScope.oneTouch(n: Int, pad: Float, at: () -
     val d = ThumbDrag(n); val speed = VelocityTracker(); var pos = at(); d.begin(pos, cell(down.position.x)); start()
     speed.addPosition(down.uptimeMillis, down.position); speed.addPosition(first.uptimeMillis, first.position); pos = d.move(cell(first.position.x)); move(pos)
     horizontalDrag(down.id) { speed.addPosition(it.uptimeMillis, it.position); pos = d.move(cell(it.position.x)); move(pos); it.consume() }
+    lastX(down.id)?.let { pos = d.move(cell(it)); move(pos) }
     val v = speed.calculateVelocity().x / slot; end(d.land(pos, v), v)
 }
 
