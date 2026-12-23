@@ -37,12 +37,15 @@ if part == 'b':
     sh(f'input swipe {K[0]} {K[1]} {(K[0]+C[0])//2} {C[1]} 1500 & sleep 1'); shot('02_drop'); time.sleep(1)
     for r in range(6):            # 用户说的：打开后点进设置就闪退
         go('Settings'); alive(f'进设置 {r}'); [swipe((w/2, h*.8), (w/2, h*.35), 180) for _ in range(5)]; [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; alive(f'设置来回滚 {r}'); back(); time.sleep(.6)
-    for r in range(3):
+if part in 'bh':
+    for r in range(3 if part == 'b' else 5):
         go('Settings'); shot(f'03_set{r}')
         for n in ('Dark', 'Classic style', 'Swipe up', 'Serif', 'System', 'Light'): scroll_to(n); go(n); alive(f'设置 {n} {r}')
-        [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(6)]; time.sleep(1); s = find('Blur'); shot(f'03b_{r}')
+        [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(6)]; time.sleep(1); print('Style 的位置', [(time.sleep(1.5), find('Style', quiet=True))[1] for _ in range(4)]); s = find('Blur'); shot(f'03b_{r}')
         if s: [swipe((w*a, s[1] + 34*dp), (w*b, s[1] + 34*dp), 700) for a, b in ((.2, .8), (.8, .3), (.3, .6))]
-        alive(f'拉模糊度 {r}'); shot(f'03c_{r}'); back(); time.sleep(1); shot(f'03d_{r}'); go('Convert'); go('Finance'); shot(f'04_fin{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 300) for _ in range(3)]; shot(f'05_fin{r}'); q = find('7'); burst([q or (w/2, h*.7)], 12); alive(f'理财 {r}'); back()
+        alive(f'拉模糊度 {r}'); shot(f'03c_{r}'); back(); time.sleep(1); shot(f'03d_{r}')
+        if not find('Convert', quiet=True): ok(f'返回关掉设置 {r}', False, str(re.findall(r'(?:text|content-desc)="([^"]+)"', tree())[:40])); [(back(), time.sleep(1)) for _ in range(2)]; continue
+        go('Convert'); go('Finance'); shot(f'04_fin{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 300) for _ in range(3)]; shot(f'05_fin{r}'); q = find('7'); burst([q or (w/2, h*.7)], 12); alive(f'理财 {r}'); back()
         go('Currency'); time.sleep(4); go('Choose currencies'); [go(n) for n in ('Japanese Yen', 'Euro') if find(n, quiet=True)]; back(); time.sleep(1); swipe((w/2, h*.42), (w/2, h*.32), 400); shot(f'06_cash{r}'); [swipe((w/2, h*.45), (w/2, h*.25), 200) for _ in range(3)]; [swipe((w/2, h*.25), (w/2, h*.45), 200) for _ in range(3)]; alive(f'汇率 {r}'); back(); go('Calculate')
         for n in ('History', 'Variables'): go(n); time.sleep(.5); back(); alive(f'{n} {r}')
 if part == 'd':               # 对照：同样的滚动，不开液态玻璃
