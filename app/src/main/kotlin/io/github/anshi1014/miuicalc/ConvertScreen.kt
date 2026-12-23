@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -151,8 +154,9 @@ private const val HOLD = 800L
 @Composable
 fun ConvertHome(b: Board) {
     val c = b.s.conv; val edit = c.editing; val l = b.s.look; val frame = c.frameNow; val scope = rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp)) {
-        val h = ((maxHeight - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp)) {
+        val h = ((maxHeight - nav - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
         // 图标占几行，整块的底和下面的选项就跟到哪里
         val sp: AnimationSpec<Dp> = if (l.anim) spring(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
         val grid by animateDpAsState(h * rows, sp, label = "grid"); var barH by remember { mutableStateOf(if (frame == 0) 104.dp else 178.dp) }; val bar by animateDpAsState(barH, sp, label = "bar"); val gap = 12.dp; val d = LocalDensity.current
@@ -161,7 +165,7 @@ fun ConvertHome(b: Board) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
             awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
-        }.padding(12.dp)) {
+        }.padding(12.dp).padding(bottom = nav)) {
             Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
                 if (frame == 2) Spacer(Modifier.fillMaxWidth().layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
                 if (open) {

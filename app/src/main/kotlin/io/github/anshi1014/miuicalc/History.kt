@@ -74,7 +74,7 @@ import kotlin.math.roundToInt
 @Composable
 fun History(b: Board, clear: () -> Unit, close: () -> Unit) {
     val s = b.s; val w = b.W - 72; val eq = remember { Node(T.VAR, "=") }; val list = s.shownPast
-    DisposableEffect(Unit) { onDispose { s.forget() } }; LaunchedEffect(s.gone) { if (s.gone > 0) { delay(6000); s.forget() } }
+    DisposableEffect(Unit) { onDispose { s.forget() } }; LaunchedEffect(s.gone) { if (s.gone > 0) { delay(8000); s.forget() } }
     if (list.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = (b.H * .5f).dp)) {
             items(list.size, { list[it].id }) { i ->

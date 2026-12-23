@@ -30,7 +30,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -114,12 +116,12 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
         /** 用截下来的画面做，给弹窗用。shot 的宽高是格数的两倍 */
         fun of(shot: Bitmap, dark: Boolean, size: IntSize, density: Float, clear: Int, flat: Boolean): GlassKit {
             val px = IntArray(shot.width * shot.height); shot.getPixels(px, 0, shot.width, 0, 0, shot.width, shot.height)
-            return cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, dark, size, density, clear, 0f, flat)
+            return cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, dark, size, density, clear, 0f, flat, sheet = true)
         }
         fun grid(size: IntSize, density: Float) = Pair((size.width / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2, (size.height / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2)
-        private fun cook(px: IntArray, w: Int, h: Int, dark: Boolean, size: IntSize, density: Float, clear: Int, own: Float, flat: Boolean): GlassKit {
+        private fun cook(px: IntArray, w: Int, h: Int, dark: Boolean, size: IntSize, density: Float, clear: Int, own: Float, flat: Boolean, sheet: Boolean = false): GlassKit {
             fun bmp(a: IntArray, w: Int, h: Int) = Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888)
-            if (flat) { val one = Frost.blur(px, w, h, sqrt(FLAT * FLAT + own * own) / GRID); return GlassKit(bmp(one, w, h), bmp(Frost.card(one, dark), w, h), size, dark, density, true) }
+            if (flat) { val one = Frost.blur(px, w, h, sqrt(FLAT * FLAT + own * own) / GRID); return GlassKit(bmp(one, w, h), bmp(Frost.card(one, dark, sheet), w, h), size, dark, density, true) }
             val k = Frost.soften(clear); val one = Frost.blur(px, w, h, sqrt(169f * k * k + own * own) / GRID); val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * k / GRID / 2)
             return GlassKit(bmp(Frost.thin(one, dark, clear), w, h), bmp(Frost.thick(two, dark, clear), w / 2, h / 2), size, dark, density)
         }
@@ -195,9 +197,14 @@ fun Modifier.haze(list: GraphicsLayer, base: Color, dark: Boolean, on: () -> Flo
     val small = rememberGraphicsLayer(); val page = LocalPage.current
     return this.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = on() }.drawBehind {
         if (on() <= 0f) return@drawBehind
-        val r = 24.dp.toPx() / SMALL; small.renderEffect = BlurEffect(r, r, TileMode.Clamp)
-        small.record(size = IntSize((size.width / SMALL).roundToInt().coerceAtLeast(1), (size.height / SMALL).roundToInt().coerceAtLeast(1))) { scale(1 / SMALL, Offset.Zero) { drawRect(base, size = this@drawBehind.size); page?.kit?.let { it.draw(drawContext.canvas.nativeCanvas, if (it.flat) Pane.KEY else Pane.CARD, 0f, 0f, this@drawBehind.size.width, this@drawBehind.size.height, 0f) }; drawLayer(list) } }
-        scale(size.width / small.size.width, size.height / small.size.height, Offset.Zero) { drawLayer(small) }
+        // 模糊会让边缘变透明，所以四周多画一圈，画上去时再裁掉
+        val r = 24.dp.toPx() / SMALL; val m = (r * 2.4f).roundToInt(); val o = m * SMALL; val all = Size(size.width + 2 * o, size.height + 2 * o); small.renderEffect = BlurEffect(r, r, TileMode.Clamp)
+        small.record(size = IntSize((all.width / SMALL).roundToInt(), (all.height / SMALL).roundToInt())) {
+            drawRect(base); scale(1 / SMALL, Offset.Zero) { translate(o, o) {
+                page?.kit?.let { k -> translate(-o, -o) { k.draw(drawContext.canvas.nativeCanvas, if (k.flat) Pane.KEY else Pane.CARD, -o, -o, all.width, all.height, 0f) } }; drawLayer(list)
+            } }
+        }
+        clipRect { translate(-o, -o) { scale(SMALL, Offset.Zero) { drawLayer(small) } } }
         drawRect(if (dark) Color(0x66000000) else Color(0x8CFFFFFF))
         val f = 18.dp.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - f, size.height), blendMode = BlendMode.DstIn)
     }

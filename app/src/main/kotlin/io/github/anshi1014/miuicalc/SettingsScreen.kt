@@ -277,7 +277,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
     val glass = LocalPage.current != null
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(if (l.isGlass) Pane.RIM else Pane.CARD, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(if (l.isGlass) Pane.RIM else Pane.KEY, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (glass && !l.isGlass) (if (pal.dark) Color(0x3D000000) else Color(0x14000000)) else clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
                 val g = drawContext.canvas.nativeCanvas; val w = size.width / density; val h = size.height / density; g.save(); g.scale(density, density)

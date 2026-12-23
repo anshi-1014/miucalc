@@ -53,8 +53,8 @@ object Frost {
     } }
 
     /** 扁平样式的卡片：模糊之上盖一层卡片原本的颜色，不加反光 */
-    fun card(s: IntArray, dark: Boolean): IntArray = IntArray(s.size) { i ->
-        val c = s[i]; val k = if (dark) .70f else .72f; val to = if (dark) .135f else 1f; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; for (q in 0..2) v[q] += (to - v[q]) * k
+    fun card(s: IntArray, dark: Boolean, sheet: Boolean = false): IntArray = IntArray(s.size) { i ->
+        val c = s[i]; val k = if (dark) .70f else .72f; val to = if (dark) (if (sheet) .11f else .135f) else if (sheet) .955f else 1f; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; for (q in 0..2) v[q] += (to - v[q]) * k
         val e = keep(v, if (dark) .26f else .72f, dark); pack(e[0], e[1], e[2])
     }
 
