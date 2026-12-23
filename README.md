@@ -17,13 +17,13 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Real fractions**: shown stacked, can be nested, and switch to decimals with one tap
 - **Exact results**: √8 gives 2√2, and 1/3 + 1/6 gives 1/2
 - **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
-- **15 converters**: currency, length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
+- **15 converters**: currency (several at once), length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
-- **Flat or glass**: switch styles at any time. The glass is blurred once and reused, so it stays smooth, and it works on older phones too
-- **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply
-- **Your own look**: move keys and converters around, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
+- **Flat or glass**: switch styles at any time. Both use blur, which is worked out once and reused, so it stays smooth and works on older phones too
+- **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply. The theme colour can follow your wallpaper
+- **Your own look**: move keys and converters around, pick a frame for the converter icons, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
 - **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce
-- **Undo, history and variables**: step back after a mistake, and pick up old calculations
+- **Undo, redo, history and variables**: step back after a mistake, pick up old calculations, and pin the ones you need
 - **Private**: your calculations, amounts and photos never leave your phone
 
 ## When it goes online
