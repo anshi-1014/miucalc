@@ -29,11 +29,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,22 +91,25 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     // 前后两个位置用不同的弹簧，滑块移动时会稍微拉长
     val head = remember { Animatable(index.toFloat()) }; val tail = remember { Animatable(index.toFloat()) }; var hover by remember { mutableIntStateOf(index) }
     val now by rememberUpdatedState(index); val go by rememberUpdatedState(pick)
-    var held by remember { mutableStateOf(false) }; val press = pressed(held)
+    val wet = kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember { androidx.compose.runtime.derivedStateOf { abs(head.value - hover) > .03f } }; val press = pressed(held || wet && gliding, wet)
+    val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size; val a = min(head.value, tail.value); val z = min(max(head.value, tail.value), a + .3f); androidx.compose.ui.geometry.Rect(p + a.coerceAtLeast(0f) * w, p, p + (z.coerceAtMost(names.size - 1f) + 1) * w, size.height - p) }
     fun settle(i: Int, v: Float = 0f) { hover = i; slide(scope, head, tail, i.toFloat(), v) }
     LaunchedEffect(index) { settle(index) }
     Box(modifier.height(45.dp).pointerInput(names.size) {
         segmentTouch(names.size, 5.dp.toPx(), { head.value }, { b.haptic() }, { x ->
             val i = x.roundToInt(); if (i != hover) { hover = i; b.haptic() }; scope.launch { head.snapTo(x) }; scope.launch { if (Motion.on) tail.animateTo(x, spring(1f, 900f)) else tail.snapTo(x) }
         }, { i, v -> settle(i, v); if (i != now) go(i) }, { held = it }) { i -> settle(i); if (i != now) { b.haptic(); go(i) } }
-    }.drawBehind {
-        val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size; val a = min(head.value, tail.value); val z = min(max(head.value, tail.value), a + .3f)
-        drawRoundRect(track, cornerRadius = CornerRadius(13.dp.toPx())); val l = p + a.coerceAtLeast(0f) * w; val r = p + (z.coerceAtMost(names.size - 1f) + 1) * w; val q = press.value; val h = size.height - 2 * p; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = h * Press.THUMB / 2 * q
-        drawRoundRect(thumb, Offset(l + sx, p + sy), Size(r - l - 2 * sx, h - 2 * sy), CornerRadius(8.dp.toPx()))
-    }) {
+    }.droplet({ press.value }, spot, { drawRoundRect(track, cornerRadius = CornerRadius(13.dp.toPx())) }, { left ->
+        val t = spot(this); val q = if (wet) 0f else press.value; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = t.height * Press.THUMB / 2 * q
+        drawRoundRect(thumb.copy(alpha = thumb.alpha * left), Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(8.dp.toPx()))
+    }, { page, x, y ->
+        // 水滴底下：工具页是玻璃条，设置页是卡片
+        val c = drawContext.canvas.nativeCanvas; val m = 14.dp.toPx(); if (wall) page.kit?.draw(c, Pane.PILL, x, y, size.width, size.height, 13.dp.toPx()) else { c.save(); c.translate(-m, -m); page.kit?.draw(c, Pane.CARD, x - m, y - m, size.width + 2 * m, size.height + 2 * m, 0f); c.restore() }
+    })) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
             names.forEachIndexed { i, t ->
                 val on = i == hover
-                Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; onClick { go(i); true } }.graphicsLayer { if (i == hover) { val z = 1 - .032f * press.value; scaleX = z; scaleY = z } }.padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; onClick { go(i); true } }.graphicsLayer { if (i == hover && !wet) { val z = 1 - .032f * press.value; scaleX = z; scaleY = z } }.padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                     Text(t, color = if (on) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                 }
             }
@@ -120,4 +123,4 @@ private fun slide(scope: CoroutineScope, head: Animatable<Float, *>, tail: Anima
 
 /** 按下去的程度，0 到 1。按下快，放手慢一点，都不弹 */
 @Composable
-fun pressed(on: Boolean): State<Float> { val k = Motion.speed * Motion.speed; return animateFloatAsState(if (on && Motion.on) 1f else 0f, if (Motion.on) spring(Press.DAMP, (if (on) Press.DOWN else Press.UP) * k) else snap(), label = "press") }
+fun pressed(on: Boolean, wet: Boolean = false): State<Float> { val k = Motion.speed * Motion.speed; return animateFloatAsState(if (on && Motion.on) 1f else 0f, if (!Motion.on) snap() else if (wet) spring(.55f, 320f * k) else spring(Press.DAMP, (if (on) Press.DOWN else Press.UP) * k), label = "press") }

@@ -28,12 +28,12 @@ jobs:
         env: { KEY: "${{ secrets.KEYSTORE_BASE64 }}" }
         run: if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/sign.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/sign.jks" >> "$GITHUB_ENV"; fi
       - name: Test and build
-        env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}" }
+        env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}", BETA: "${{ contains(github.event.head_commit.message, '[beta]') }}" }
         run: |
           mkdir -p out; set -o pipefail
           gradle :app:testDebugUnitTest :app:assembleRelease --console=plain 2>&1 | tee out/build.log
           # 开发分支另外出一个版本号很旧的，用来测“有新版本”
-          if [ "$GITHUB_REF" = refs/heads/miuix ]; then D=app/build/outputs/apk/release; mkdir -p old && cp $D/app-release.apk old/new.apk && gradle :app:assembleRelease -Pver=2.0.0 --console=plain >> out/build.log 2>&1 && cp $D/app-release.apk $D/outdated.apk && cp old/new.apk $D/app-release.apk; fi
+          if [ "$GITHUB_REF" = refs/heads/miuix ] && [ "$BETA" != true ]; then D=app/build/outputs/apk/release; mkdir -p old && cp $D/app-release.apk old/new.apk && gradle :app:assembleRelease -Pver=2.0.0 --console=plain >> out/build.log 2>&1 && cp $D/app-release.apk $D/outdated.apk && cp old/new.apk $D/app-release.apk; fi
       - uses: actions/upload-artifact@v4
         with: { name: Miucalc-apk, path: app/build/outputs/apk/release/*.apk }
 
@@ -44,9 +44,9 @@ jobs:
           cp app/build/outputs/apk/release/*.apk "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" out/ || true
           cd out && echo "$GITHUB_SHA" > commit.txt && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci apk" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
 
-  # 只在开发分支：几台模拟器同时像真人一样点一遍
+  # 只在开发分支：几台模拟器同时像真人一样点一遍；提交说明里写 [beta] 就不测，编译完直接出包
   emulator:
-    if: github.ref == 'refs/heads/miuix'
+    if: github.ref == 'refs/heads/miuix' && !contains(github.event.head_commit.message, '[beta]')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45

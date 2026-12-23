@@ -125,14 +125,13 @@ private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" ->
 fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
     val glass = LocalPage.current != null
     val track = if (glass) (if (dark) Color(0x0DFFFFFF) else Color(0x0F000000)) else if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (glass) (if (dark) Color(0x38FFFFFF) else Color(0xE6FFFFFF)) else if (dark) Color(0xFF3D3D40) else Color.White
-    var held by remember { mutableStateOf(false) }; val press = pressed(held)
+    val wet = LocalPage.current?.kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember(b) { androidx.compose.runtime.derivedStateOf { b.frame; kotlin.math.abs(b.conv.v - b.conv.t) > .03f } }; val press = pressed(held || wet && gliding, wet)
+    val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; androidx.compose.ui.geometry.Rect(x, p, x + w, size.height - p) }
     Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).pointerInput(b) {
         segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }, { held = it }) { b.haptic(); b.showConv(it == 1) }
-    }.drawBehind {
-        b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; val r = size.height / 2
-        drawRoundRect(track, cornerRadius = CornerRadius(r)); 
-        val q = press.value; val h = size.height - 2 * p; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = h * Press.THUMB / 2 * q; drawRoundRect(thumb, Offset(x + sx, p + sy), Size(w - 2 * sx, h - 2 * sy), CornerRadius(h / 2 - sy))
-    }) {
+    }.droplet({ press.value }, spot, { drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2)) }, { left ->
+        val t = spot(this); val q = if (wet) 0f else press.value; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = t.height * Press.THUMB / 2 * q; drawRoundRect(thumb.copy(alpha = thumb.alpha * left), Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(t.height / 2 - sy))
+    }, { page, x, y -> page.kit?.draw(drawContext.canvas.nativeCanvas, Pane.PILL, x, y, size.width, size.height, size.height / 2) })) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
             val on = b.convNear == (i == 1)
             Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = b.convOn == (i == 1); onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
@@ -282,7 +281,7 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
             Column(Modifier.fillMaxSize()) {
-                Pull(b, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
+                Pull(b, Modifier.weight(1f).fillMaxWidth()) { val roll = rememberScrollState(); Column(Modifier.fillMaxSize().then(if (keys) Modifier.seam { roll.maxValue - roll.value } else Modifier).verticalScroll(roll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
                     when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
                 } }
                 if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
@@ -474,20 +473,20 @@ private fun Pad(b: Board, pal: Palette, height: Dp) {
 private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: Boolean = true) {
     val glass = LocalPage.current != null
     val k = Keys.get(id); val name = if (b.zh) k.zh else k.en; val path = remember { Path() }; val scope = rememberCoroutineScope(); val look = b.s.look
-    var down by remember { mutableStateOf(false) }; val sink = pressed(down); val live by rememberUpdatedState(on)
+    val wet = LocalPage.current?.kit?.wet != null; var down by remember { mutableStateOf(false) }; val sink = pressed(down, wet); val live by rememberUpdatedState(on); val drop = remember(sink) { Live(sink) }; drop.tint = pal.wash(id); drop.ta = pal.dye(id)
     val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
     Spacer(
-        modifier.graphicsLayer { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value); alpha = if (on) 1f else .35f }
+        modifier.zIndex(if (wet && down) 1f else 0f).graphicsLayer { if (wet) { val z = swell(size.height / density, sink.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value) }; alpha = if (on) 1f else .35f }
             .semantics { contentDescription = name; role = Role.Button; if (on) onClick { tap(); true } else disabled() }
             .pointerInput(id) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false); if (!live) return@awaitEachGesture
+                    val first = awaitFirstDown(requireUnconsumed = false); if (!live) return@awaitEachGesture; drop.x = first.position.x; drop.y = first.position.y
                     down = true; b.haptic(); var held = false; val job: Job? = if (id == "del") scope.launch { delay(420); while (true) { held = true; act(); delay(70) } } else null
                     try { val up = waitForUpOrCancellation(); if (up != null) { up.consume(); if (!held) act() } } finally { down = false; job?.cancel() }
                 }
             }
-            .pane(Pane.KEY, pct = look.r)
-            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass) },
+            .pane(Pane.KEY, pct = look.r, live = drop)
+            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass, wet = wet) },
     )
 }
 

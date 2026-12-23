@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
+private data class Feel(val clear: Int, val blur: Int, val wet: Int, val bend: Int)
 private enum class Sheet { DROP, HISTORY, CLEAR, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE, ABOUT, UPDATE }
 
 @Composable
@@ -159,10 +161,10 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }; var dropping by remember { mutableStateOf<Photo?>(null) }
     val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val dens = androidx.compose.ui.platform.LocalDensity.current.density
     // 弹窗打开前把画面截一张，模糊一次当底；之后不用再算
-    val soft = l.isGlass || l.frost; val behind = remember { mutableStateOf<GlassKit?>(null) }; var opening by remember { mutableStateOf(false) }; LaunchedEffect(dark, l.skin, l.frost, win) { behind.value = null }
+    val soft = l.isGlass || l.frost; val behind = remember { mutableStateOf<GlassKit?>(null) }; var opening by remember { mutableStateOf(false) }; LaunchedEffect(dark, l.skin, l.frost, l.blur, win) { behind.value = null }
     fun open(x: Sheet) {
         if (sheetOn || !soft) { sheet = x; sheetOn = true; return }; if (opening) return; opening = true
-        scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, l.clear, !l.isGlass) }; sheet = x; sheetOn = true } finally { opening = false } }
+        scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, s.look) }; sheet = x; sheetOn = true } finally { opening = false } }
     }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
@@ -179,8 +181,11 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     // 玻璃的底图：每个有自己背景的画面都用同一张，弹窗里的卡片只盖一层白
     val base = if (dark) Color.Black else Color(0xFFF7F7F7)
     val art = remember(wallId, photo, pic, win, dens) { artOf(wallId, photo, pic, androidx.compose.ui.geometry.Offset(maxOf(1, win.width) / dens, maxOf(1, win.height) / dens)) }
-    val kit = remember(g, dark, win, dens, art, accent, l.clear, l.isGlass) { if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l.clear, flat = !l.isGlass) else null }
-    val kitNow = rememberUpdatedState(kit); val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
+    val feel = Feel(l.clear, l.blur, l.blurLiquid, l.bend); val want = rememberUpdatedState(l)
+    val made = remember(g, dark, win, dens, art, accent, l.isGlass, l.wet) { mutableStateOf(if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l) else null) to feel }
+    // 拉模糊度这些滑杆时在后台重算，只算最新的一次，手指不会被拖慢
+    LaunchedEffect(made) { var had = made.second; androidx.compose.runtime.snapshotFlow { want.value }.conflate().collect { x -> val f = Feel(x.clear, x.blur, x.blurLiquid, x.bend); if (f != had && made.first.value != null) { had = f; made.first.value = withContext(Dispatchers.Default) { GlassKit.bake(art, dark, ac, base, win, dens, x) } } } }
+    val kitNow = rememberUpdatedState(made.first.value); b.liquid = l.wet; val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {

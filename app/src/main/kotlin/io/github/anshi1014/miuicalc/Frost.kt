@@ -38,8 +38,10 @@ object Frost {
     const val MID = 40
     private fun thinner(clear: Int) = ((clear - MID) / (100f - MID)).coerceIn(0f, 1f)
     private fun milk(clear: Int) = ((MID - clear) / MID.toFloat()).coerceIn(0f, 1f) * .7f
-    /** 越通透，模糊也越轻 */
-    fun soften(clear: Int) = 1 - .55f * thinner(clear)
+    /** 3.1 以前越通透模糊也越轻，更新时用来换算 */
+    fun oldBlur(clear: Int) = kotlin.math.round(13 * (1 - .55f * thinner(clear))).toInt()
+    /** 模糊 s dp 的时候，小图一格要多大（dp）才够细 */
+    fun cell(s: Float) = (s / 2).coerceIn(1.5f, 5f)
 
     /** 按键用的薄玻璃 */
     fun thin(s: IntArray, dark: Boolean, clear: Int = MID): IntArray { val u = thinner(clear); val f = milk(clear); return IntArray(s.size) { i ->

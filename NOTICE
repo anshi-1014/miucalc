@@ -2,4 +2,5 @@ Miucalc
 Copyright 2026 anshi-1014
 
 This product uses miuix (https://github.com/compose-miuix-ui/miuix), Copyright compose-miuix-ui contributors, under the Apache License 2.0.
+The liquid glass refraction in Liquid.kt is adapted from AndroidLiquidGlass (https://github.com/Kyant0/AndroidLiquidGlass), Copyright 2025 Kyant, under the Apache License 2.0.
 See app/src/main/assets/licenses.txt for every library included in the app.

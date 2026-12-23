@@ -25,8 +25,10 @@ class Cell(val id: String) {
     var base: Rect6? = null
     val x = Spring(0f, 360f); val y = Spring(0f, 360f); val w = Spring(0f, 360f); val h = Spring(0f, 360f); val a = Spring(0f, 360f); val f = Spring(0f, 360f)
     val press = Spring(1f, 1100f); val glow = Spring(0f, 900f); val flip = Spring(1f, 900f); val sink = Spring(0f)
+    /** 液态玻璃：手指在按键的哪里，按住以后拖了多远 */
+    var tx = 0f; var ty = 0f; val ox = Spring(0f); val oy = Spring(0f)
     var face = id
-    fun step(dt: Float): Boolean { var m = false; for (s in arrayOf(x, y, w, h, a, f, press, glow, flip, sink)) m = s.step(dt) || m; return m }
+    fun step(dt: Float): Boolean { var m = false; for (s in arrayOf(x, y, w, h, a, f, press, glow, flip, sink, ox, oy)) m = s.step(dt) || m; return m }
     val px get() = (base?.x ?: 0f) + x.v
     val py get() = (base?.y ?: 0f) + y.v
     val pw get() = max(0f, (base?.w ?: 0f) + w.v)
@@ -61,6 +63,8 @@ class Board(val s: CalcState, val pen: Pen) {
     val wake = Channel<Unit>(Channel.CONFLATED)
     fun kick() { wake.trySend(Unit) }
     var haptic: () -> Unit = {}
+    /** 液态玻璃：按下去是鼓起来，会弹一下 */
+    var liquid = false
     var copy: (String) -> Unit = {}
     var pickKey: (String) -> Unit = {}
 
@@ -242,9 +246,9 @@ class Board(val s: CalcState, val pen: Pen) {
     private inner class KeyTouch(val c: Cell?, val x0: Float, val y0: Float, var lt: Long, scope: CoroutineScope) : Touch {
         var live = true; var did = false; var ly = 0f; var vel = 0f; var job: Job? = null; val drag = PadDrag()
         init {
-            if (c != null) { c.sink.to(if (Motion.on) 1f else 0f, Press.DOWN, Press.DAMP); c.glow.to(1f); haptic(); kick(); if (c.id == "del") job = scope.launch { delay(420); while (true) { did = true; press("del"); delay(70) } } }
+            if (c != null) { if (liquid) { c.tx = x0 - c.px; c.ty = y0 - c.py - lift; c.sink.to(if (Motion.on) 1f else 0f, 300f, .5f) } else c.sink.to(if (Motion.on) 1f else 0f, Press.DOWN, Press.DAMP); c.glow.to(1f); haptic(); kick(); if (c.id == "del") job = scope.launch { delay(420); while (true) { did = true; press("del"); delay(70) } } }
         }
-        private fun release() { live = false; job?.cancel(); c?.sink?.to(0f, Press.UP, Press.DAMP); c?.glow?.to(0f); kick() }
+        private fun release() { live = false; job?.cancel(); if (liquid) { c?.sink?.to(0f, 300f, .5f); c?.ox?.to(0f, 300f, .5f); c?.oy?.to(0f, 300f, .5f) } else c?.sink?.to(0f, Press.UP, Press.DAMP); c?.glow?.to(0f); kick() }
         override fun move(x: Float, y: Float, t: Long) {
             val dx = x - x0; val dy = y - y0
             if (swipe === this) {
@@ -252,6 +256,7 @@ class Board(val s: CalcState, val pen: Pen) {
                 drag.move(y); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
             } else if (live && swipe == null && !s.look.isCasio && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y, span); ly = y; vel = 0f; lt = t; release() }
             else if (live && abs(dx) > 60) release()
+            else if (live && liquid && c != null && Motion.on) { c.ox.snap(dx); c.oy.snap(dy); c.tx = x - c.px; c.ty = y - c.py - lift; kick() }
         }
         override fun up(cancel: Boolean) {
             val was = live; release()

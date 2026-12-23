@@ -119,9 +119,9 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
     val tint = remember(d) { (if (l.auto) toneOf(d.id, d.pic) else null) ?: l.accent }; val accent = Color(tint); val pal = remember(tint, was) { Palette(was.dark, was.casio, tint, inkOn(accent).toArgb()) }; val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
     var ph by remember(d) { mutableStateOf(d.photo) }; BackHandler(onBack = onCancel)
     val art = remember(d, ph?.blur) { artOf(d.id, ph, d.pic, dp) }
-    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l.clear, flat = !l.isGlass) else null) }
+    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l) else null) }
     // 拖照片时玻璃在后台重算，只算最新的一次，手指不会被拖慢
-    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l.clear, p, !l.isGlass) } } }
+    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l, p) } } }
     val page = remember(d) { Page(kit, tick = { b.frame }) }; val look = if (!l.isGlass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
     Box(Modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().then(page.base).pointerInput(Unit) {}.drawBehind { paintWall(art, dark, accent, base, photo = ph) })
@@ -160,6 +160,6 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.keypad(b: Board, look: Look, pal: Palette, kit: GlassKit?) {
     val path = Path()
     for (c in b.cells) { if (c.pa < .05f || c.ph < 4) continue; val x = c.px * density; val y = c.py * density; val w = c.pw * density; val h = c.ph * density
-        inset(x, y, size.width - x - w, size.height - y - h) { kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null) }
+        inset(x, y, size.width - x - w, size.height - y - h) { kit?.key(drawContext.canvas.nativeCanvas, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f, pal.wash(c.id), pal.dye(c.id)); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null, wet = kit?.wet != null) }
     }
 }

@@ -88,6 +88,10 @@ class Palette(val dark: Boolean, val casio: Boolean, val accent: Int, val on: In
     val err = if (casio) 0xFF8E1B0E.toInt() else if (dark) 0xFFFF7A66.toInt() else 0xFFD92E1A.toInt()
     val legend = if (dark) accent else shade(accent, .72f)
     val sub = if (dark) 0x80FFFFFF.toInt() else 0x70000000
+    /** 液态玻璃的按键底色和它有多浓；0 是只用玻璃自己的颜色 */
+    fun wash(id: String, active: Boolean = false): Int { val k = Keys.get(id).kind; return if (solid(k, active)) accent else if (k == Kind.FN) fn else 0 }
+    fun dye(id: String, active: Boolean = false): Float { val k = Keys.get(id).kind; return if (solid(k, active)) .78f else if (k == Kind.FN) (if (casio) .6f else .42f) else 0f }
+    private fun solid(k: Kind, active: Boolean) = k == Kind.EQ || active || (casio && k == Kind.AC)
     companion object { fun shade(c: Int, k: Float) = (0xFF shl 24) or (((c shr 16 and 255) * k).toInt() shl 16) or (((c shr 8 and 255) * k).toInt() shl 8) or ((c and 255) * k).toInt() }
 }
 
@@ -100,7 +104,7 @@ private fun faceBox(pen: Pen, look: Look, id: String, deg: Boolean): Box {
 }
 
 /** 画一个键帽，主界面、设置预览和选键面板共用 */
-fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false, round: Boolean = glassy) {
+fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false, round: Boolean = glassy, wet: Boolean = false) {
     val k = Keys.get(id); val w = size.width; val h = size.height; if (w < 1 || h < 1) return
     val r = min(w, h) / 2 * look.r / 100f; if (!round) { path.rewind(); path.addSquircleRect(w, h, r) }
     // 玻璃样式用普通圆角：拖动时按键大小一直在变，普通圆角显卡直接画得出来
@@ -108,9 +112,9 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
     // 玻璃底已经画好了，这里只盖一层颜色
-    val cover = if (!glassy) (if (solid) .4f + .6f * look.kop / 100f else look.kop / 100f) else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
+    val cover = if (wet) 0f else if (!glassy) (if (solid) .4f + .6f * look.kop / 100f else look.kop / 100f) else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
     if (cover > 0) fill(Color(bg), cover)
-    if (glow > .01f) fill(if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, .14f * glow.coerceIn(0f, 1f))
+    if (glow > .01f && !wet) fill(if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, .14f * glow.coerceIn(0f, 1f))
     if (dashed) { val s = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))); if (round) drawRoundRect(Color(pal.accent), cornerRadius = CornerRadius(r), alpha = .55f, style = s) else drawPath(path, Color(pal.accent), alpha = .55f, style = s) }
     val col = if (solid) pal.on else when (k.kind) { Kind.FN -> pal.fnk; Kind.OP -> if (pal.casio) pal.ink else pal.accent; Kind.AC -> pal.accent; else -> pal.ink }
     val g = drawContext.canvas.nativeCanvas; val a = flip.coerceIn(0f, 1f); val z = .6f + .4f * flip
@@ -192,7 +196,9 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     Box(
         Modifier.layout { m, _ ->
             b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
-            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v); compositingStrategy = CompositingStrategy.ModulateAlpha } }
+            layout(w, h) { b.frame; val q = c.press.v; val wet = b.liquid && !s.editing; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else if (wet && c.sink.v > .01f) .5f else 0f) { alpha = c.pa
+                if (wet) { val z = q * swell(c.ph, c.sink.v); val u = min(c.pw, c.ph); scaleX = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.ox.v) / 200f; scaleY = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.oy.v) / 200f; if (u > 1) { translationX = tug(c.ox.v, u) * density; translationY = tug(c.oy.v, u) * density } }
+                else { scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v) }; compositingStrategy = CompositingStrategy.ModulateAlpha } }
         }
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
@@ -202,8 +208,8 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
             }
             .drawBehind {
                 b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
-                page?.kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, c.px * density - b.conv.v * b.W * density, (c.py + b.lift) * density, size.width, size.height, min(size.width, size.height) / 2 * s.look.r / 100f)
-                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null && s.look.isGlass, page != null)
+                val lit = c.id == "shift" && s.shift; page?.kit?.key(drawContext.canvas.nativeCanvas, c.px * density - b.conv.v * b.W * density, (c.py + b.lift) * density, size.width, size.height, min(size.width, size.height) / 2 * s.look.r / 100f, pal.wash(f, lit), pal.dye(f, lit), c.sink.v, c.tx * density, c.ty * density)
+                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null && s.look.isGlass, page != null, page?.kit?.wet != null)
             },
     )
 }
