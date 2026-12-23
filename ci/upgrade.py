@@ -7,7 +7,7 @@ def display(): return next((t for t in texts() if ' = ' in t), None)
 sh(f'pm uninstall {PKG}'); print('装旧版', install(old)); a = info(); print(a); start()
 keys('AC 2 5 6 *  4 ='); tap('Variables'); time.sleep(1); tap('Store'); time.sleep(1); back()
 keys('AC 1 F 2 > + R 8 > * 3 2^ ='); d0 = display(); shot('1_old')
-tap('Settings'); time.sleep(1); tap('Blue'); time.sleep(1); check('旧版版本号', 'Blue'); back(); shot('2_old_blue')
+tap('Settings'); time.sleep(1.5); scroll_to('Blue'); time.sleep(1); tap('Blue'); time.sleep(1); check('旧版选了蓝色', 'Blue'); back(); shot('2_old_blue')
 # 旧版存一张照片当壁纸，隐藏一个换算
 adb('push', 'ci/bg.jpg', '/sdcard/Pictures/bg.jpg'); sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/bg.jpg'); time.sleep(3); tap('Settings'); time.sleep(1.5); tap('Wallpaper'); time.sleep(1.5); tap('Add photo'); time.sleep(6); x = tree()
 m = [n for n in re.findall(r'<node [^>]*>', x) if re.search(r'content-desc="(Photo|Image|Media)[^"]*20', n)]; ok('旧版选到照片', bool(m))
