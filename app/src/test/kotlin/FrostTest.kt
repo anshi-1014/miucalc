@@ -26,6 +26,8 @@ class FrostTest {
         for (clear in 0..100 step 20) {
         val worst = listOf(Frost.thick(all, false, clear), Frost.thin(all, false, clear)).map { a -> a.minOf { (lum(it) + .05) / .05 } } + listOf(Frost.thick(all, true, clear), Frost.thin(all, true, clear)).map { a -> a.minOf { 1.05 / (lum(it) + .05) } }
         println("最差对比度 $worst"); // 卡片上有小字，要 4.5；按键上都是大字，3 就够（WCAG AA）
+        val clean = listOf(false, true).flatMap { sheet -> listOf(Frost.clean(all, false, clear, sheet).minOf { (lum(it) + .05) / .05 }, Frost.clean(all, true, clear, sheet).minOf { 1.05 / (lum(it) + .05) }) }
+        println("液态玻璃 $clear $clean"); assertTrue("$clean", clean.all { it >= 4.5 })
         assertTrue("$worst", worst[0] >= 4.5 && worst[2] >= 4.5 && worst[1] >= 3 && worst[3] >= 3)
         }
     }

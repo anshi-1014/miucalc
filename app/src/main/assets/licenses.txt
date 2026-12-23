@@ -10,6 +10,11 @@ Copyright compose-miuix-ui contributors
 Apache License 2.0
 https://github.com/compose-miuix-ui/miuix
 
+AndroidLiquidGlass (refraction shader)
+Copyright 2025 Kyant
+Apache License 2.0
+https://github.com/Kyant0/AndroidLiquidGlass
+
 AndroidX and Jetpack Compose
 Copyright The Android Open Source Project
 Apache License 2.0

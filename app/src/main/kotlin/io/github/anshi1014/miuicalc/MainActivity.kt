@@ -1,5 +1,8 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -75,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
+private data class Feel(val clear: Int, val blur: Int, val wet: Int, val bend: Int)
 private enum class Sheet { DROP, HISTORY, CLEAR, VARS, PICK, COLOR, SAVE, LICENSE, UNIT, DATE, ABOUT, UPDATE }
 
 @Composable
@@ -159,16 +164,21 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }; var dropping by remember { mutableStateOf<Photo?>(null) }
     val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val dens = androidx.compose.ui.platform.LocalDensity.current.density
     // 弹窗打开前把画面截一张，模糊一次当底；之后不用再算
-    val soft = l.isGlass || l.frost; val behind = remember { mutableStateOf<GlassKit?>(null) }; var opening by remember { mutableStateOf(false) }; LaunchedEffect(dark, l.skin, l.frost, win) { behind.value = null }
+    val soft = l.isGlass || l.frost; val behind = remember { mutableStateOf<GlassKit?>(null) }; var opening by remember { mutableStateOf(false) }; LaunchedEffect(dark, l.skin, l.frost, l.blur, win) { behind.value = null }
     fun open(x: Sheet) {
         if (sheetOn || !soft) { sheet = x; sheetOn = true; return }; if (opening) return; opening = true
-        scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, l.clear, !l.isGlass) }; sheet = x; sheetOn = true } finally { opening = false } }
+        scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, s.look) }; sheet = x; sheetOn = true } finally { opening = false } }
     }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
     val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
-    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    val shape = shapeNow()
+    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio && !shape.wide)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+
+    // 手机横放很矮，把状态栏收起来，从边缘滑一下会暂时出来
+    val window = (ctx as? android.app.Activity)?.window
+    LaunchedEffect(shape.low) { if (window != null) androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run { systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; if (shape.low) hide(androidx.core.view.WindowInsetsCompat.Type.statusBars()) else show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) } }
 
     // 自动检查更新：每天最多一次，查不到就算了
     val ver = remember { version(ctx) }
@@ -179,13 +189,17 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     // 玻璃的底图：每个有自己背景的画面都用同一张，弹窗里的卡片只盖一层白
     val base = if (dark) Color.Black else Color(0xFFF7F7F7)
     val art = remember(wallId, photo, pic, win, dens) { artOf(wallId, photo, pic, androidx.compose.ui.geometry.Offset(maxOf(1, win.width) / dens, maxOf(1, win.height) / dens)) }
-    val kit = remember(g, dark, win, dens, art, accent, l.clear, l.isGlass) { if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l.clear, flat = !l.isGlass) else null }
-    val kitNow = rememberUpdatedState(kit); val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
+    val feel = Feel(l.clear, l.blur, l.blurLiquid, l.bend); val want = rememberUpdatedState(l)
+    val made = remember(g, dark, win, dens, art, accent, l.isGlass, l.wet) { mutableStateOf(if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l) else null) to feel }
+    // 拉模糊度这些滑杆时在后台重算，只算最新的一次，手指不会被拖慢
+    LaunchedEffect(made) { var had = made.second; androidx.compose.runtime.snapshotFlow { want.value }.conflate().collect { x -> val f = Feel(x.clear, x.blur, x.blurLiquid, x.bend); if (f != had && made.first.value != null) { had = f; made.first.value = withContext(Dispatchers.Default) { GlassKit.bake(art, dark, ac, base, win, dens, x) } } } }
+    val kitNow = rememberUpdatedState(made.first.value); b.liquid = l.wet; val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(LocalZh provides zh) {
         MiuixTheme(theme) {
-            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+            // 手机横放时状态栏收起来了，弹窗打开时它会暂时出现，画面不要跟着往下跳
+            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
                     Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
@@ -213,10 +227,10 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 val title = when (sheet) { Sheet.DROP -> tr("删除这张照片？", "Delete this photo?"); Sheet.HISTORY -> tr("历史记录", "History"); Sheet.CLEAR -> tr("清空历史记录？", "Clear history?"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> if (s.conv.tool == "money") tr("选择货币", "Choose currencies") else tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 CompositionLocalProvider(LocalPage provides sheetPage.takeIf { gs }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
-                    CompositionLocalProvider(LocalPage provides inSheet.takeIf { gs }) { Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
+                    CompositionLocalProvider(LocalPage provides inSheet.takeIf { gs }) { Column(Modifier.fillMaxWidth().then(if (shape.low) Modifier.heightIn(max = (shape.h - 96).dp).verticalScroll(androidx.compose.runtime.key(sheet) { androidx.compose.foundation.rememberScrollState() }) else Modifier).padding(bottom = if (navBar > 0.dp) navBar + 8.dp else 16.dp)) {     // 横放时很矮，放不下就滚动
                         when (sheet) { Sheet.DROP -> Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             TextButton(tr("取消", "Cancel"), close, Modifier.weight(1f)); TextButton(tr("删除", "Delete"), { dropping?.let { p -> s.photos.removeAll { it.id == p.id }; Walls.drop(ctx, p.id); if (s.look.wall == p.wall) s.applyLook(s.look.copy(wall = "", kop = if (!l.isGlass && l.kop == 70) 100 else l.kop)) else s.save() }; close() }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                        }; Sheet.HISTORY -> History(b, { open(Sheet.CLEAR) }, close); Sheet.CLEAR -> ClearHistory(s) { open(Sheet.HISTORY) }; Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(accent) { set(s.look.copy(accent = it, auto = false), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
+                        }; Sheet.HISTORY -> History(b, { open(Sheet.CLEAR) }, close); Sheet.CLEAR -> ClearHistory(s) { open(Sheet.HISTORY) }; Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(accent) { set(s.look.copy(accent = it, auto = false), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * if (shape.low) .5f else .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * if (shape.low) .28f else .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * if (shape.low) .32f else .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     } }
                 } }
             }
@@ -249,8 +263,8 @@ private fun Vars(b: Board, close: () -> Unit) {
     val s = b.s
     Panel(Modifier.fillMaxWidth()) {
         for (n in listOf("A", "B", "C", "D", "E", "F", "M")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(n, Modifier.width(30.dp), color = MiuixTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, b.W - 190) }
+            Text(n, Modifier.width(30.dp), color = vivid(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, minOf(b.W, 640f) - 190) }
             TextButton(tr("存入", "Store"), { if (s.store(n)) s.toast("已存到 $n", "Stored in $n") else s.toast("先算出一个结果再存", "Work out a result first, then store it") }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
         }
     }

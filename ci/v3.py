@@ -26,7 +26,7 @@ if part == 'a':
     else: drag(v, c); ok('拖回计算', find('Equals', quiet=True) is not None)
     tap('Convert'); time.sleep(slow); ok('点按还是可以', find('Length', quiet=True) is not None); tap('Calculate'); time.sleep(slow); ok('点回计算', find('Equals', quiet=True) is not None)
     print('== 设置里的分段按钮'); go('Settings'); f, g = find('Flat'), find('Glass'); drag(f, g, '03_seg'); ok('拖到玻璃', glass()); drag(g, f); ok('拖回扁平', not glass()); tap('Glass'); time.sleep(slow); ok('点按玻璃', glass()); shot('04_settings')
-    y0 = find('Layout')[1]; p = find('Swipe up'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]-int(150*dp)} 500'); time.sleep(slow); q = node('Layout'); ok('按着它上下滑，页面会滚动', q is None or q[1] < y0 - 20, f'{y0} {q}'); back(); ok('没有误触成经典样式', find('Second function', quiet=True) is None); go('Settings')
+    scroll_to('Swipe up'); time.sleep(1); y0 = find('Layout')[1]; p = find('Swipe up'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]-int(150*dp)} 500'); time.sleep(slow); q = node('Layout'); ok('按着它上下滑，页面会滚动', q is None or q[1] < y0 - 20, f'{y0} {q}'); back(); ok('没有误触成经典样式', find('Second function', quiet=True) is None); go('Settings')
     print('== 通透度'); scroll_to('Glass clarity'); n = node('Glass clarity'); y = n[3] + int(34 * dp)
     for k, x in (('05_clear', w - int(40 * dp)), ('06_milky', int(40 * dp))): sh(f'input swipe {w//2} {y} {x} {y} 500'); time.sleep(slow); shot(k + '_set'); back(); time.sleep(1); shot(k); go('Settings')
     back(); time.sleep(1)

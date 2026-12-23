@@ -1,5 +1,7 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,10 +99,13 @@ private fun Pick(b: Board, title: String?, options: List<Pair<String, String>>, 
 }
 
 @Composable
-fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = SliderPreference(
+fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) = if (LocalPage.current?.kit?.wet != null) WetSlide(title, range, step, value, show, set) else SliderPreference(
     value = value.toFloat(), onValueChange = { val n = ((it - range.first) / step).roundToInt() * step + range.first; if (n != value) set(n) },
     title = title, valueText = show(value), valueRange = range.first.toFloat()..range.last.toFloat(),
 )
+
+@Composable
+fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) = if (LocalPage.current?.kit?.wet != null) WetToggle(on, set, title, summary) else SwitchPreference(on, set, title, summary = summary)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,8 +118,14 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 item {
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
-                        if (!glass) SwitchPreference(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
-                        if (glass) Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
+                        if (!glass) Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
+                        if (!glass && l.frost) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) }
+                        if (glass) {
+                            if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
+                            Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
+                            if (canLiquid) Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app"))
+                            if (l.wet) Slide(tr("折射强度", "Refraction"), 0..100, 5, l.bend, pct) { set(l.copy(bend = it), false) }
+                        }
                         val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
                         ArrowPreference(tr("壁纸", "Wallpaper"), summary = named, onClick = { b.showWall(true) })
                     }
@@ -129,7 +140,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 item {
                     Group(tr("颜色", "Colour")) {
                         Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
-                        if (tone != null) SwitchPreference(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
+                        if (tone != null) Toggle(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val auto = l.auto && tone != null
@@ -164,10 +175,10 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 }
                 item {
                     Group(tr("动画和手感", "Motion and touch")) {
-                        SwitchPreference(l.anim, { set(l.copy(anim = it), false) }, tr("动画", "Animations"), summary = tr("动画途中可以随时打断", "You can interrupt them at any point"))
+                        Toggle(l.anim, { set(l.copy(anim = it), false) }, tr("动画", "Animations"), summary = tr("动画途中可以随时打断", "You can interrupt them at any point"))
                         Slide(tr("速度", "Speed"), 50..200, 5, l.speed, pct) { set(l.copy(speed = it), false) }
                         Slide(tr("弹性", "Bounce"), 0..60, 2, l.bounce, pct) { set(l.copy(bounce = it), false) }
-                        SwitchPreference(l.haptic, { set(l.copy(haptic = it), false) }, tr("按键振动", "Vibrate on key press"))
+                        Toggle(l.haptic, { set(l.copy(haptic = it), false) }, tr("按键振动", "Vibrate on key press"))
                     }
                 }
                 item {
@@ -175,14 +186,14 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                     Group(tr("计算", "Calculation")) {
                         Pick(b, tr("结果先显示", "Show results as"), listOf("auto" to tr("自动", "Auto"), "exact" to tr("分数", "Fraction"), "dec" to tr("小数", "Decimal")), r.first) { s.applyRules(r.copy(first = it)) }
                         Slide(tr("小数位数", "Decimal places"), -1..9, 1, r.fix, { if (it < 0) (if (b.zh) "自动" else "Auto") else "$it" }) { s.applyRules(r.copy(fix = it)) }
-                        SwitchPreference(r.sep, { s.applyRules(r.copy(sep = it)) }, tr("千位分隔符", "Thousands separator"), summary = tr("1234567 显示成 1,234,567", "Show 1234567 as 1,234,567"))
-                        SwitchPreference(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
+                        Toggle(r.sep, { s.applyRules(r.copy(sep = it)) }, tr("千位分隔符", "Thousands separator"), summary = tr("1234567 显示成 1,234,567", "Show 1234567 as 1,234,567"))
+                        Toggle(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
                     }
                 }
                 item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }
@@ -197,16 +208,24 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
 @Composable
 private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListState, bar: @Composable () -> Unit, preview: @Composable () -> Unit, items: LazyListScope.() -> Unit) {
     val base = MiuixTheme.colorScheme.surface; val end = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        bar(); preview(); LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(bottom = end), content = items)
+    val sh = shapeNow(); val rim = ((sh.w - 720) / 2).coerceAtLeast(0f).dp
+    // 横放：标题和预览在左边，选项在右边
+    if (sh.side) return Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)).sides(), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.widthIn(max = 1080.dp).fillMaxSize()) {
+            Column(Modifier.weight(.43f)) { bar(); preview() }
+            LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = (if (sh.low) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()) + 8.dp, bottom = end), content = items)
+        }
+    }
+    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
+        bar(); Box(Modifier.padding(horizontal = rim)) { preview() }; LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(start = rim, end = rim, bottom = end), content = items)
     }
     val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
     val on = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; layer.record { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(top = with(d) { top.toDp() }, bottom = end), content = items)
+        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(start = rim, end = rim, top = with(d) { top.toDp() }, bottom = end), content = items)
         Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
             Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
-            Column { bar(); preview() }
+            Column { bar(); Box(Modifier.padding(horizontal = rim)) { preview() } }
         }
     }
 }
@@ -232,7 +251,7 @@ fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
     val no = tr("跳过这个版本", "Skip this version")
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh)).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = vivid(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             Box(Modifier.size(38.dp).clickable(role = Role.Button, onClick = skip).semantics { contentDescription = no }, contentAlignment = Alignment.Center) { Text("×", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 18.sp) }
         }
     }
@@ -241,7 +260,7 @@ fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
 @Composable
 fun UpdateNotes(s: CalcState, maxH: androidx.compose.ui.unit.Dp, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current; val r = remember { s.found } ?: return
-    Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = vivid(), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     if (r.notes.isNotEmpty()) Panel(Modifier.fillMaxWidth()) { Text(r.notes, Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()).padding(16.dp), fontSize = 14.sp) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(tr("跳过这个版本", "Skip this version"), { s.skip = r.version; s.found = null; s.save(); close() }, Modifier.weight(1f))
@@ -265,7 +284,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
     }
     Panel(Modifier.fillMaxWidth()) {
         ArrowPreference(tr("检查更新", "Check for updates"), summary = when (state) { "busy" -> tr("正在检查…", "Checking…"); "ok" -> tr("已经是最新版本", "You have the latest version"); "fail" -> tr("查不到。检查网络后再试一次", "Couldn't check. Check your connection and try again"); else -> tr("点一下马上检查", "Tap to check now") }, onClick = { check() })
-        SwitchPreference(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
+        Toggle(s.auto, { s.auto = it; s.save() }, tr("自动检查更新", "Check automatically"), summary = tr("每天最多一次，有新版本才提示", "At most once a day. You'll only see a message when there's an update"))
         ArrowPreference(tr("源码", "Source code"), summary = REPO.removePrefix("https://"), onClick = { go(REPO) })
         ArrowPreference(tr("反馈问题", "Report a problem"), summary = "GitHub Issues", onClick = { go("$REPO/issues") })
         ArrowPreference(tr("开源授权", "Open-source licences"), onClick = onLicense)
@@ -276,7 +295,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 @Composable
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
-    val glass = LocalPage.current != null
+    val glass = LocalPage.current != null; val wet = LocalPage.current?.kit?.wet != null
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(if (l.isGlass) Pane.RIM else Pane.KEY, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (glass && !l.isGlass) (if (pal.dark) Color(0x3D000000) else Color(0x14000000)) else clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
@@ -286,7 +305,7 @@ private fun Preview(b: Board, pal: Palette) {
                 val eh = x.a + x.d; val rh = r.a + r.d; val room = max(0f, h - 10 - eh - rh - 6); val sh = if (l.vy == "mid") room / 2 else 0f; val ry = h - 5 - sh
                 b.pen.draw(g, r, at(l.rx, r.w), ry - r.d, pal.show, pal.showOp); b.pen.draw(g, x, at(l.ex, x.w), if (l.vy == "split") 5 + x.a else ry - rh - 6 - x.d, pal.show, pal.showOp, .55f); g.restore()
             })
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).pane(Pane.KEY, pct = l.r).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path, glassy = glass && l.isGlass, round = glass) }) }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) { val live = remember(id) { Live(androidx.compose.runtime.mutableFloatStateOf(0f)) }; live.tint = pal.wash(id); live.ta = pal.dye(id); Spacer(Modifier.weight(1f).height(40.dp).pane(Pane.KEY, pct = l.r, live = live).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path, glassy = glass && l.isGlass, round = glass, wet = wet) }) } }
         }
     }
 }

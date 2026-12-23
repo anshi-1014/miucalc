@@ -8,6 +8,8 @@ A HyperOS-style scientific calculator and unit converter for Android, built with
 
 ![Miucalc screenshots](docs/preview.jpg)
 
+![Liquid glass and the landscape layout](docs/liquid.jpg)
+
 ## Download
 
 Get the latest `.apk` from [Releases](https://github.com/anshi-1014/miucalc/releases/latest). It needs Android 7.0 or later.
@@ -21,7 +23,9 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Scientific functions**: powers, roots, trigonometry, logarithms, factorials, permutations and combinations
 - **15 converters**: currency (several at once), length, mass, area, time, data, volume, speed, temperature, number bases, discount, tax, BMI, dates and finance
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
-- **Flat or glass**: switch styles at any time. Both use blur, which is worked out once and reused, so it stays smooth and works on older phones too
+- **Landscape and tablets**: turn your phone sideways and the scientific keys open out to the left of the numbers
+- **Flat or glass**: switch styles at any time. Both use blur, which is worked out once and reused, so it stays smooth and works on older phones too. You can set how strong it is
+- **Liquid glass**: optional and off by default. Edges bend the wallpaper behind them, and buttons and sliders swell when you press. Needs Android 13 or later
 - **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply. The theme colour can follow your wallpaper
 - **Your own look**: move keys and converters around, pick a frame for the converter icons, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
 - **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce

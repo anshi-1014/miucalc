@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -125,14 +127,13 @@ private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" ->
 fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
     val glass = LocalPage.current != null
     val track = if (glass) (if (dark) Color(0x0DFFFFFF) else Color(0x0F000000)) else if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (glass) (if (dark) Color(0x38FFFFFF) else Color(0xE6FFFFFF)) else if (dark) Color(0xFF3D3D40) else Color.White
-    var held by remember { mutableStateOf(false) }; val press = pressed(held)
+    val wet = LocalPage.current?.kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember(b) { androidx.compose.runtime.derivedStateOf { b.frame; kotlin.math.abs(b.conv.v - b.conv.t) > .03f } }; val press = pressed(held || wet && gliding, wet)
+    val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; androidx.compose.ui.geometry.Rect(x, p, x + w, size.height - p) }
     Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).pointerInput(b) {
         segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }, { held = it }) { b.haptic(); b.showConv(it == 1) }
-    }.drawBehind {
-        b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; val r = size.height / 2
-        drawRoundRect(track, cornerRadius = CornerRadius(r)); 
-        val q = press.value; val h = size.height - 2 * p; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = h * Press.THUMB / 2 * q; drawRoundRect(thumb, Offset(x + sx, p + sy), Size(w - 2 * sx, h - 2 * sy), CornerRadius(h / 2 - sy))
-    }) {
+    }.droplet({ press.value }, spot, { drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2)) }, { left ->
+        val t = spot(this); val q = if (wet) 0f else press.value; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = t.height * Press.THUMB / 2 * q; drawRoundRect(thumb.copy(alpha = thumb.alpha * left), Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(t.height / 2 - sy))
+    }, { page, x, y -> page.kit?.draw(drawContext.canvas.nativeCanvas, Pane.PILL, x, y, size.width, size.height, size.height / 2) }, thumb, .2f)) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
             val on = b.convNear == (i == 1)
             Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = b.convOn == (i == 1); onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
@@ -155,8 +156,9 @@ private const val HOLD = 800L
 fun ConvertHome(b: Board) {
     val c = b.s.conv; val edit = c.editing; val l = b.s.look; val frame = c.frameNow; val scope = rememberCoroutineScope()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp)) {
-        val h = ((maxHeight - nav - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
+    val sh = shapeNow(); val n = if (sh.wide) 5 else 3
+    Box(Modifier.fillMaxSize().sides().statusBarsPadding().padding(top = if (sh.low) 54.dp else 56.dp), contentAlignment = Alignment.TopCenter) { BoxWithConstraints(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
+        val h = if (sh.wide) ((maxHeight - nav - 20.dp) / 3).coerceIn(80.dp, 132.dp) else ((maxHeight - nav - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / n; val rows = (c.order.size + n - 1) / n; val low = (c.hidden.size + n - 1) / n; val head = 52.dp
         // 图标占几行，整块的底和下面的选项就跟到哪里
         val sp: AnimationSpec<Dp> = if (l.anim) spring(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
         val grid by animateDpAsState(h * rows, sp, label = "grid"); var barH by remember { mutableStateOf(if (frame == 0) 104.dp else 178.dp) }; val bar by animateDpAsState(barH, sp, label = "bar"); val gap = 12.dp; val d = LocalDensity.current
@@ -169,7 +171,7 @@ fun ConvertHome(b: Board) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
             awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
-        }.padding(12.dp).padding(bottom = nav)) {
+        }.padding(horizontal = 12.dp, vertical = if (sh.low) 6.dp else 12.dp).padding(bottom = nav)) {
             Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
                 if (frame == 2) Spacer(Modifier.fillMaxWidth().layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
                 if (open) {
@@ -178,11 +180,11 @@ fun ConvertHome(b: Board) {
                 }
                 for (t in Tool.all) key(t.id) {
                     val i = c.order.indexOf(t.id); val gone = i < 0
-                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
+                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, n, w, h, w * (k % n), h * (k / n) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
                 }
             }
         }
-    }
+    } }
 }
 
 /** 图标外框的设定，放在图标下面，出现时才不会把图标推走 */
@@ -214,10 +216,10 @@ private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long
 }
 
 @Composable
-private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
+private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, n: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
     val glass = LocalPage.current != null
     val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current
-    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() })
+    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() }); val cols by rememberUpdatedState(n)
     val ax = remember { Animatable(tx) }; val ay = remember { Animatable(ty) }; var held by remember { mutableStateOf(false) }; var down by remember { mutableStateOf(false) }
     val sp: AnimationSpec<Float> = if (l.anim) spring<Float>(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
     LaunchedEffect(tx, ty, held) { if (!held) { launch { ax.animateTo(tx, sp) }; ay.animateTo(ty, sp) } }
@@ -241,7 +243,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: 
                             val e = awaitPointerEvent(); val p = e.changes.find { it.id == f.id } ?: break; p.consume(); if (!p.pressed) break
                             // 位置是相对图标自己的，图标一直在动，所以用这一次和上一次的差
                             val m = p.position - p.previousPosition; if (m == Offset.Zero) continue; pos += m; val to = pos; scope.launch { ax.snapTo(to.x) }; scope.launch { ay.snapTo(to.y) }
-                            val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
+                            val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, cols - 1); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * cols + col, c.order.size - 1)
                             if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
                         }
                     } finally { down = false; if (held) { held = false; busy(false); b.s.save() } }
@@ -274,18 +276,31 @@ private const val TILT = 7f
 @Composable
 fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> Unit) {
     val c = b.s.conv; val t = Tool.of(c.tool); val back = tr("返回", "Back")
-    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding().navigationBarsPadding()) {
+    val sh = shapeNow(); val keys = c.tool != "date" || c.modeOf() == 1; val hex = if (c.tool == "radix") 46.dp else 0.dp
+    val title: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
             Text(tr(t.zh, t.en), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
-            Column(Modifier.fillMaxSize()) {
-                Pull(b, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
-                    when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
-                } }
-                if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
+    }
+    val body: @Composable (Modifier) -> Unit = { m ->
+        Pull(b, m) { val roll = rememberScrollState(); Column(Modifier.fillMaxSize().then(if (keys || sh.side) Modifier.seam { roll.maxValue - roll.value } else Modifier).verticalScroll(roll).padding(horizontal = 12.dp).padding(bottom = if (sh.side) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
+            when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
+        } }
+    }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}.sides().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        // 横放：左边内容，右边键盘；直放：键盘在下面
+        if (sh.side) BoxWithConstraints(Modifier.widthIn(max = if (keys) 1080.dp else 760.dp).fillMaxSize()) {
+            val full = maxHeight; val kw = min((maxWidth * .46f).value, 440f).dp
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) { title(); body(Modifier.weight(1f).fillMaxWidth()) }
+                if (keys) Column(Modifier.width(kw)) { val top = if (sh.low) 12.dp else 56.dp; Spacer(Modifier.height(top)); Pad(b, pal, if (sh.low) full - top else (full - top).coerceAtMost(430.dp * b.s.look.size / 100f + hex)) }
+            }
+        } else Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+            title()
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val full = maxHeight; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, maxOf(full * .36f, if (sh.wide) 430.dp else 340.dp)) + hex
+                Column(Modifier.fillMaxSize()) { body(Modifier.weight(1f).fillMaxWidth()); if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) } }
             }
         }
     }
@@ -304,7 +319,7 @@ private fun Num(b: Board, t: String, on: Boolean, big: Float, modifier: Modifier
     val l = b.s.look; val copy = tr("复制", "Copy")
     val touch = if (pick != null) Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = pick) else Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = {})
     Box(modifier.then(touch).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
-        Text(t, color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(10.sp, big.sp, 1.sp), fontFamily = l.family(), fontWeight = FontWeight(l.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        Text(t, color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(10.sp, big.sp, 1.sp), fontFamily = l.family(), fontWeight = FontWeight(l.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
 }
 
@@ -341,7 +356,7 @@ private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
     val m = r.m; val list = c.cashNow(m); val at = c.act(m.id).coerceIn(list.indices); val main = m.unit(list[at])!!
     Panel(Modifier.fillMaxWidth()) {
         list.forEachIndexed { i, code -> key(code) {
-            val u = m.unit(code)!!; val on = i == at; val ink = MiuixTheme.colorScheme.primary
+            val u = m.unit(code)!!; val on = i == at; val ink = vivid()
             Row(Modifier.fillMaxWidth().height(if (b.short) 52.dp else 62.dp).clickable(role = Role.RadioButton) { b.haptic(); c.choose(m, i) }.semantics { selected = on }.padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.46f)) {
                     Text(tr(u.zh, u.en), color = if (on) ink else MiuixTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -352,7 +367,7 @@ private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         } }
         Row(Modifier.fillMaxWidth().height(46.dp).clickable(role = Role.Button) { onUnit(at) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Plus, null, Modifier.size(18.dp), MiuixTheme.colorScheme.primary); Text(tr("选择货币", "Choose currencies"), Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Icon(Icons.Plus, null, Modifier.size(18.dp), vivid()); Text(tr("选择货币", "Choose currencies"), Modifier.padding(start = 10.dp), color = vivid(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
     }
     val day = list.mapNotNull { r.date[it] }.minOrNull() ?: ""
@@ -379,7 +394,7 @@ private fun RadixBody(b: Board) {
             val on = i == c.act(); val t = Radix.show(Radix.text(c.radix, r), r, b.s.rules.sep)
             Row(Modifier.fillMaxWidth().heightIn(min = if (b.short) 54.dp else 62.dp).clickable(role = Role.RadioButton) { c.pick(i) }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = if (b.short) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(92.dp)) { Text(names[i].first, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text(names[i].second, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 12.sp) }
-                Text(t, Modifier.weight(1f), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
+                Text(t, Modifier.weight(1f), color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
             }
             if (i < 3) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -392,7 +407,7 @@ private fun InRow(b: Board, name: String, value: String, unit: String, on: Boole
         Text(name, Modifier.weight(.45f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         Box(Modifier.weight(.55f), contentAlignment = Alignment.CenterEnd) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, Modifier.weight(1f, false), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(11.sp, 22.sp, 1.sp), fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text(value, Modifier.weight(1f, false), color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(11.sp, 22.sp, 1.sp), fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (unit.isNotEmpty()) Text(unit, Modifier.padding(start = 6.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
             }
         }
@@ -474,20 +489,20 @@ private fun Pad(b: Board, pal: Palette, height: Dp) {
 private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: Boolean = true) {
     val glass = LocalPage.current != null
     val k = Keys.get(id); val name = if (b.zh) k.zh else k.en; val path = remember { Path() }; val scope = rememberCoroutineScope(); val look = b.s.look
-    var down by remember { mutableStateOf(false) }; val sink = pressed(down); val live by rememberUpdatedState(on)
+    val wet = LocalPage.current?.kit?.wet != null; var down by remember { mutableStateOf(false) }; val sink = pressed(down, wet); val live by rememberUpdatedState(on); val drop = remember(sink) { Live(sink) }; drop.tint = pal.wash(id); drop.ta = pal.dye(id)
     val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
     Spacer(
-        modifier.graphicsLayer { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value); alpha = if (on) 1f else .35f }
+        modifier.zIndex(if (wet && down) 1f else 0f).graphicsLayer { if (wet) { val z = swell(size.height / density, sink.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value) }; alpha = if (on) 1f else .35f }
             .semantics { contentDescription = name; role = Role.Button; if (on) onClick { tap(); true } else disabled() }
             .pointerInput(id) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false); if (!live) return@awaitEachGesture
+                    val first = awaitFirstDown(requireUnconsumed = false); if (!live) return@awaitEachGesture; drop.x = first.position.x; drop.y = first.position.y
                     down = true; b.haptic(); var held = false; val job: Job? = if (id == "del") scope.launch { delay(420); while (true) { held = true; act(); delay(70) } } else null
                     try { val up = waitForUpOrCancellation(); if (up != null) { up.consume(); if (!held) act() } } finally { down = false; job?.cancel() }
                 }
             }
-            .pane(Pane.KEY, pct = look.r)
-            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass) },
+            .pane(Pane.KEY, pct = look.r, live = drop)
+            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass, wet = wet) },
     )
 }
 
@@ -519,7 +534,7 @@ fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
     Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = maxH), rememberLazyListState(maxOf(0, m.units.indexOfFirst { it.id == cur } - 3))) {
             items(list.size) { i ->
-                val u = list[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+                val u = list[i]; val on = u.id == cur; val ink = if (on) vivid() else MiuixTheme.colorScheme.onSurface
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.RadioButton) { c.setUnit(m, side, u.id); close() }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(u.zh, u.en), Modifier.weight(1f), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     val v = c.text(m, u)
@@ -535,13 +550,13 @@ fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
 fun PickDate(b: Board, close: () -> Unit) {
     val c = b.s.conv; val zh = LocalZh.current; val start = if (c.picking == 0) c.from else c.to
     var y by remember { mutableIntStateOf(start.y) }; var m by remember { mutableIntStateOf(start.m) }; var d by remember { mutableIntStateOf(start.d) }
-    val day = Day.safe(y, m, d); val style = MiuixTheme.textStyles.title3
-    Text("${day.text(zh)}  ${day.weekText(zh)}", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    val day = Day.safe(y, m, d); val style = MiuixTheme.textStyles.title3; val seen = if (shapeNow().low) 3 else 5
+    Text("${day.text(zh)}  ${day.weekText(zh)}", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = vivid(), fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Panel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 8.dp)) {
-            val year = @Composable { w: Modifier -> NumberPicker(day.y, { y = it }, w, range = Day.MIN..Day.MAX, label = { if (zh) "$it 年" else "$it" }, textStyle = style) }
-            val month = @Composable { w: Modifier -> NumberPicker(day.m, { m = it }, w, range = 1..12, label = { if (zh) "$it 月" else monthEn[it - 1] }, wrapAround = true, textStyle = style) }
-            val date = @Composable { w: Modifier -> NumberPicker(day.d, { d = it }, w, range = 1..Day.len(day.y, day.m), label = { if (zh) "$it 日" else "$it" }, wrapAround = true, textStyle = style) }
+            val year = @Composable { w: Modifier -> NumberPicker(day.y, { y = it }, w, range = Day.MIN..Day.MAX, label = { if (zh) "$it 年" else "$it" }, textStyle = style, visibleItemCount = seen) }
+            val month = @Composable { w: Modifier -> NumberPicker(day.m, { m = it }, w, range = 1..12, label = { if (zh) "$it 月" else monthEn[it - 1] }, wrapAround = true, textStyle = style, visibleItemCount = seen) }
+            val date = @Composable { w: Modifier -> NumberPicker(day.d, { d = it }, w, range = 1..Day.len(day.y, day.m), label = { if (zh) "$it 日" else "$it" }, wrapAround = true, textStyle = style, visibleItemCount = seen) }
             if (zh) { year(Modifier.weight(1f)); month(Modifier.weight(1f)); date(Modifier.weight(1f)) } else { date(Modifier.weight(1f)); month(Modifier.weight(1f)); year(Modifier.weight(1f)) }
         }
     }

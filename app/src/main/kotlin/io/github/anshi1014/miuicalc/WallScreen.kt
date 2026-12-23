@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -75,7 +76,7 @@ class Draft(val id: String, val photo: Photo? = null, val pic: Pic? = null, val 
 @Composable
 fun WallScreen(b: Board, dark: Boolean, accent: Color, onAdd: () -> Unit, onOpen: (String) -> Unit, onDrop: (Photo) -> Unit) {
     val s = b.s; val plain = LocalPage.current == null; val now = s.wallId(); val back = tr("返回", "Back"); val base = MiuixTheme.colorScheme.surface; val ctx = LocalContext.current; val ratio = if (b.H > 0) (b.W / b.H).coerceIn(.5f, .8f) else .5f
-    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().pointerInput(Unit) {}.sides().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showWall(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
             Text(tr("壁纸", "Wallpaper"), Modifier.align(Alignment.Center), fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -98,7 +99,8 @@ fun WallScreen(b: Board, dark: Boolean, accent: Color, onAdd: () -> Unit, onOpen
 
 @Composable
 private fun Grid(n: Int, tile: @Composable (Int, Modifier) -> Unit) = Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    for (row in (0 until n).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (i in row) tile(i, Modifier.weight(1f)); repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } }
+    val k = shapeNow().let { if (it.wide) (it.w / 165).toInt().coerceIn(4, 7) else 3 }
+    for (row in (0 until n).chunked(k)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (i in row) tile(i, Modifier.weight(1f)); repeat(k - row.size) { Spacer(Modifier.weight(1f)) } }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -119,9 +121,9 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
     val tint = remember(d) { (if (l.auto) toneOf(d.id, d.pic) else null) ?: l.accent }; val accent = Color(tint); val pal = remember(tint, was) { Palette(was.dark, was.casio, tint, inkOn(accent).toArgb()) }; val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
     var ph by remember(d) { mutableStateOf(d.photo) }; BackHandler(onBack = onCancel)
     val art = remember(d, ph?.blur) { artOf(d.id, ph, d.pic, dp) }
-    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l.clear, flat = !l.isGlass) else null) }
+    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l) else null) }
     // 拖照片时玻璃在后台重算，只算最新的一次，手指不会被拖慢
-    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l.clear, p, !l.isGlass) } } }
+    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l, p) } } }
     val page = remember(d) { Page(kit, tick = { b.frame }) }; val look = if (!l.isGlass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
     Box(Modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().then(page.base).pointerInput(Unit) {}.drawBehind { paintWall(art, dark, accent, base, photo = ph) })
@@ -141,7 +143,7 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
             if (d.pic != null) {
                 Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 62.dp).pane(Pane.PILL, pct = 100).drawBehind { if (!glass) drawRoundRect(if (dark) Color(0xE6242424) else Color(0xE6FFFFFF), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }) { Text(tr("拖动调整位置，双指缩放", "Drag to move, pinch to zoom"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, textAlign = TextAlign.Center) }
             }
-            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).navigationBarsPadding().padding(12.dp)) {
                 Panel(Modifier.fillMaxWidth()) {
                     ph?.let { p ->
                         Slide(tr("模糊", "Blur"), 0..40, 1, p.blur, { "$it" }) { ph = p.copy(blur = it) }
@@ -160,6 +162,6 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.keypad(b: Board, look: Look, pal: Palette, kit: GlassKit?) {
     val path = Path()
     for (c in b.cells) { if (c.pa < .05f || c.ph < 4) continue; val x = c.px * density; val y = c.py * density; val w = c.pw * density; val h = c.ph * density
-        inset(x, y, size.width - x - w, size.height - y - h) { kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null) }
+        inset(x, y, size.width - x - w, size.height - y - h) { kit?.key(drawContext.canvas.nativeCanvas, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f, pal.wash(c.id), pal.dye(c.id)); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null, wet = kit?.wet != null) }
     }
 }

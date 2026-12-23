@@ -61,8 +61,14 @@ data class Look(
     val frost: Boolean = true,
     /** 主题色跟着壁纸 */
     val auto: Boolean = true,
+    /** 模糊度，单位 dp，三种样式各记各的 */
+    val blurFlat: Int = 22, val blurGlass: Int = 13, val blurLiquid: Int = 5,
+    /** iOS 那种液态玻璃，和它的折射强度 */
+    val liquid: Boolean = false, val bend: Int = 50,
 ) {
     val isGlass get() = skin != "flat"
+    /** 卡片、弹窗和一般按键用的模糊 */
+    val blur get() = if (isGlass) blurGlass else blurFlat
     val isCasio get() = layout == "casio"
     val keys get() = if (isCasio) casio else flow
     fun withKeys(k: List<String>) = if (isCasio) copy(casio = k) else copy(flow = k)
