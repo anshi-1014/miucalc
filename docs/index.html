@@ -43,8 +43,8 @@ header b{flex:1;display:flex;align-items:center;gap:10px;font-size:18px}header s
 .tip{display:none}@media (hover:hover) and (pointer:fine){.tip{display:block}}
 /* 宽屏：左边介绍，右边计算器 */
 @media (min-width:1000px) and (min-aspect-ratio:21/20){
- #hero .in{display:grid;grid-template-columns:minmax(320px,.62fr) minmax(0,1.38fr);gap:clamp(28px,4vw,84px);max-width:1760px;margin:auto;align-items:center;height:calc(100svh - 56px);min-height:600px;max-height:1100px}
- #calc{order:2;height:calc(100% - 28px);min-height:0;max-width:none;width:100%;align-self:start}.say{order:1;padding-block:0 28px;margin:0}.more{display:none}#style{order:0;background:var(--glass)}}
+ #hero .in{display:grid;grid-template-columns:minmax(320px,.62fr) minmax(0,1.38fr);gap:clamp(28px,4vw,84px);max-width:1760px;margin:auto;align-items:center;--hh:clamp(480px,calc(100svh - 56px),1100px);min-height:var(--hh)}
+ #calc{order:2;height:calc(var(--hh) - 28px);min-height:0;max-width:none;width:100%;align-self:start;margin:0}.say{order:1;padding-block:0 28px;margin:0;gap:clamp(10px,2.2vh,18px)}h1{font-size:clamp(26px,min(3.4vw,5.6vh),54px)}.say>p{font-size:clamp(15px,2.2vh,17px);line-height:1.5}#style{padding:clamp(10px,1.8vh,14px);gap:clamp(8px,1.6vh,12px)}#walls button{max-width:64px}.more{display:none}#style{order:0;background:var(--glass)}}
 @media (max-height:520px) and (orientation:landscape){#calc{min-height:300px;height:calc(100svh - 52px);max-width:none}.more{display:none}}
 /* App 里还有 */
 section.band{padding-block:clamp(44px,6vw,96px)}.in2{max-width:1360px;margin:auto;display:grid;gap:clamp(24px,3vw,44px)}h2{font-size:clamp(26px,2.8vw,42px);line-height:1.15}
