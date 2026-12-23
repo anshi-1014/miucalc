@@ -24,9 +24,9 @@ class Cell(val id: String) {
     var slot = -1; var dead = false; var fresh = true; var held = false
     var base: Rect6? = null
     val x = Spring(0f, 360f); val y = Spring(0f, 360f); val w = Spring(0f, 360f); val h = Spring(0f, 360f); val a = Spring(0f, 360f); val f = Spring(0f, 360f)
-    val press = Spring(1f, 1100f); val glow = Spring(0f, 900f); val flip = Spring(1f, 900f)
+    val press = Spring(1f, 1100f); val glow = Spring(0f, 900f); val flip = Spring(1f, 900f); val sink = Spring(0f)
     var face = id
-    fun step(dt: Float): Boolean { var m = false; for (s in arrayOf(x, y, w, h, a, f, press, glow, flip)) m = s.step(dt) || m; return m }
+    fun step(dt: Float): Boolean { var m = false; for (s in arrayOf(x, y, w, h, a, f, press, glow, flip, sink)) m = s.step(dt) || m; return m }
     val px get() = (base?.x ?: 0f) + x.v
     val py get() = (base?.y ?: 0f) + y.v
     val pw get() = max(0f, (base?.w ?: 0f) + w.v)
@@ -163,6 +163,9 @@ class Board(val s: CalcState, val pen: Pen) {
     var wallShown by mutableStateOf(false); private set
     fun showWall(on: Boolean) { wallOn = on; if (on) wallShown = true; wall.to(if (on) 0f else 1f); kick() }
     fun undo() { haptic(); s.undo(); refaces() }
+    fun redo() { haptic(); s.redo(); refaces() }
+    /** 长按用的比较重的一下振动 */
+    var thud: () -> Unit = {}
     fun showTool(on: Boolean) { toolOn = on; if (on) toolShown = true; tool.to(if (on) 0f else 1f); kick() }
 
     /* ---------- 每一帧 ---------- */
@@ -239,9 +242,9 @@ class Board(val s: CalcState, val pen: Pen) {
     private inner class KeyTouch(val c: Cell?, val x0: Float, val y0: Float, var lt: Long, scope: CoroutineScope) : Touch {
         var live = true; var did = false; var ly = 0f; var vel = 0f; var job: Job? = null; val drag = PadDrag()
         init {
-            if (c != null) { c.press.to(if (Motion.on) .9f else 1f); c.glow.to(1f); haptic(); kick(); if (c.id == "del") job = scope.launch { delay(420); while (true) { did = true; press("del"); delay(70) } } }
+            if (c != null) { c.sink.to(if (Motion.on) 1f else 0f, Press.DOWN, Press.DAMP); c.glow.to(1f); haptic(); kick(); if (c.id == "del") job = scope.launch { delay(420); while (true) { did = true; press("del"); delay(70) } } }
         }
-        private fun release() { live = false; job?.cancel(); c?.press?.to(1f); c?.glow?.to(0f); kick() }
+        private fun release() { live = false; job?.cancel(); c?.sink?.to(0f, Press.UP, Press.DAMP); c?.glow?.to(0f); kick() }
         override fun move(x: Float, y: Float, t: Long) {
             val dx = x - x0; val dy = y - y0
             if (swipe === this) {

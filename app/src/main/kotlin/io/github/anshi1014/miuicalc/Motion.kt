@@ -14,16 +14,19 @@ object Motion {
 }
 
 /** 弹簧：随时可以改目标，位置和速度都接着走，所以动画能随时打断。 */
-class Spring(var v: Float = 0f, private val k: Float = 420f) {
+class Spring(var v: Float = 0f, private var k: Float = 420f) {
     var t = v
     var d = 0f
+    /** 固定的阻尼；负数是跟设置里的弹性 */
+    private var z = -1f
     fun to(x: Float) = apply { t = x }
+    fun to(x: Float, stiff: Float, damp: Float) = apply { t = x; k = stiff; z = damp }
     fun snap(x: Float) = apply { v = x; t = x; d = 0f }
     val still get() = v == t && d == 0f
     fun step(dt: Float): Boolean {
         if (still) return false
         if (!Motion.on) { snap(t); return true }
-        val kk = k * Motion.speed * Motion.speed; val c = 2 * (1 - Motion.bounce) * sqrt(kk)
+        val kk = k * Motion.speed * Motion.speed; val c = 2 * (if (z >= 0) z else 1 - Motion.bounce) * sqrt(kk)
         val n = max(1, ceil(dt / .004f).toInt()); val h = dt / n
         repeat(n) { d += (kk * (t - v) - c * d) * h; v += d * h }
         val e = max(1e-3f, abs(t) * 1e-5f)
@@ -66,4 +69,17 @@ class PadDrag {
         fun rub(x: Float): Float { val a = abs(x); val r = L * (1 - 1 / (a * .55f / L + 1)); return if (x < 0) -r else r }
         fun unrub(x: Float): Float { val a = min(abs(x), L * .95f); val r = L / .55f * (1 / (1 - a / L) - 1); return if (x < 0) -r else r }
     }
+}
+
+/** 按下去的手感，数值照 miuix 的分段按钮（按下快、放手慢、都不弹），深度取九成 */
+object Press {
+    const val DOWN = 1754f
+    const val UP = 438f
+    const val DAMP = .99f
+    /** 滑块变矮多少，按键变矮多少，左右一共收进多少 dp */
+    const val THUMB = .09f
+    const val KEY = .072f
+    const val SIDE = 3.15f
+    fun wide(w: Float, p: Float) = if (w > SIDE * 4) 1 - SIDE * p / w else 1f
+    fun tall(p: Float) = 1 - KEY * p
 }

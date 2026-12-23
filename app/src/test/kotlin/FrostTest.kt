@@ -30,3 +30,8 @@ class FrostTest {
         }
     }
 }
+
+class CardTest {
+    /** 扁平的模糊卡片：浅色够浅、深色够深，字才看得清 */
+    @org.junit.Test fun legible() { fun l(c: Int): Float { return (.2126f * (c shr 16 and 255) + .7152f * (c shr 8 and 255) + .0722f * (c and 255)) / 255 }; for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) { val c = intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b); org.junit.Assert.assertTrue(l(Frost.card(c, false)[0]) >= .715f); org.junit.Assert.assertTrue(l(Frost.card(c, true)[0]) <= .265f) } }
+}

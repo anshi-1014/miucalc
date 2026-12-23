@@ -16,7 +16,7 @@ class StateTest {
 }
 
 class UndoTest {
-    private fun run(keys: String) = CalcState().also { s -> keys.split(" ").forEach { if (it == "undo") s.undo() else s.press(it) } }
+    private fun run(keys: String) = CalcState().also { s -> keys.split(" ").forEach { when (it) { "undo" -> s.undo(); "redo" -> s.redo(); else -> s.press(it) } } }
     private fun text(keys: String) = toText(run(keys).ed.root.c)
     @Test fun undo() {
         assertEquals("1+2", text("1 add 2 3 undo")); assertEquals("1+", text("1 add 2 3 undo undo")); assertEquals("", text("1 undo")); assertEquals("", text("1 undo undo undo"))
@@ -29,4 +29,42 @@ class UndoTest {
     }
     /** 还原的是同一批项，画面才不会整行重来 */
     @Test fun sameNodes() { val s = run("1 add 2"); val ids = s.ed.root.c.map { it.id }; s.press("ac"); s.undo(); assertEquals(ids, s.ed.root.c.map { it.id }) }
+}
+
+class RedoTest {
+    private fun run(keys: String) = CalcState().also { s -> keys.split(" ").forEach { when (it) { "undo" -> s.undo(); "redo" -> s.redo(); else -> s.press(it) } } }
+    private fun text(keys: String) = toText(run(keys).ed.root.c)
+    @Test fun redo() {
+        assertEquals("1+23", text("1 add 2 3 undo undo redo redo")); assertEquals("1+2", text("1 add 2 3 undo undo redo")); assertEquals("1+23", text("1 add 2 3 undo redo redo redo")); assertEquals("", text("redo"))
+        assertEquals("", text("1 add 2 ac undo redo")); assertEquals("1/23", text("1 frac 2 3 undo undo undo undo redo redo redo redo")); assertEquals("1+4", text("1 add 2 undo 4 redo")); assertEquals("1+2", text("1 add 2 undo undo redo undo redo redo"))
+    }
+    @Test fun only() { assertEquals(false, run("1").canRedo); assertEquals(true, run("1 undo").canRedo); assertEquals(false, run("1 undo 2").canRedo); assertEquals(false, run("1 undo redo").canRedo); assertEquals(true, run("1 undo redo").canUndo); assertEquals(true, run("1 undo left").canRedo) }
+}
+
+class HistoryTest {
+    private fun run(vararg sums: String) = CalcState().also { s -> for (x in sums) { x.split(" ").forEach { s.press(it) }; s.press("eq") } }
+    private fun CalcState.list() = shownPast.map { toText(it.c) }
+    @Test fun pinsFirst() { val s = run("1 add 1", "2 add 2", "3 add 3"); assertEquals(listOf("3+3", "2+2", "1+1"), s.list()); s.pin(s.past[2].id); assertEquals(listOf("1+1", "3+3", "2+2"), s.list()); s.pin(s.past[2].id); assertEquals(listOf("3+3", "2+2", "1+1"), s.list()) }
+    @Test fun deletesAndRestores() {
+        val s = run("1 add 1", "2 add 2", "3 add 3"); s.remove(s.past[1].id); assertEquals(listOf("3+3", "1+1"), s.list()); assertEquals(1, s.gone); s.remove(s.past[0].id); assertEquals(2, s.gone); s.restore(); assertEquals(listOf("3+3", "2+2", "1+1"), s.list()); assertEquals(0, s.gone)
+        s.remove(s.past[0].id); s.forget(); s.restore(); assertEquals(listOf("2+2", "1+1"), s.list())
+    }
+    @Test fun clearKeepsPinned() { val s = run("1 add 1", "2 add 2", "3 add 3"); s.pin(s.past[1].id); s.clearPast(); assertEquals(listOf("2+2"), s.list()); assertEquals(2, s.gone); s.restore(); assertEquals(listOf("2+2", "3+3", "1+1"), s.list()) }
+    /** 删掉刚算的那条以后再切换分数和小数，不能改到别条 */
+    @Test fun switchingFormAfterDelete() { val s = run("1 add 1", "1 div 4"); val old = toText(s.past[1].r); s.remove(s.past[0].id); s.press("sd"); assertEquals(old, toText(s.past[0].r)); assertEquals(1, s.past.size) }
+    @Test fun switchingKeepsPin() { val s = run("1 div 4"); s.pin(s.past[0].id); val a = toText(s.past[0].r); s.press("sd"); assertEquals(true, s.past[0].pin); assertEquals(false, a == toText(s.past[0].r)) }
+    @Test fun limit() { val s = run("1 add 1"); s.pin(s.past[0].id); repeat(120) { s.press("1"); s.press("add"); s.press("2"); s.press("eq") }; assertEquals(100, s.past.size); assertEquals("1+1", s.list()[0]) }
+}
+
+class CashTest {
+    private fun state() = CalcState().conv.apply { tool = "money"; rates = Rates.of(5, listOf("MYR" to "4", "SGD" to "1.25", "CNY" to "8", "EUR" to "0.8", "JPY" to "160").map { Triple(it.first, it.second, "2026-12-22") }) { it to it } }
+    private fun ConvState.all() = measure()!!.let { m -> cashNow(m).indices.joinToString(" ") { units(m, it).id + "=" + shown(m, it) } }
+    @Test fun showsAll() { val c = state(); "100".forEach { c.press("$it") }; assertEquals("MYR=100 SGD=31.25 USD=25.00 CNY=200.00", c.all()) }
+    @Test fun nextUsesNextRow() { val c = state(); "100".forEach { c.press("$it") }; c.press("next"); assertEquals(1, c.act()); "10".forEach { c.press("$it") }; assertEquals("MYR=32.00 SGD=10 USD=8.00 CNY=64.00", c.all()); repeat(3) { c.press("next") }; assertEquals(0, c.act()) }
+    @Test fun ticking() {
+        val c = state(); val m = c.measure()!!; "100".forEach { c.press("$it") }; c.toggleCash(m, "EUR"); assertEquals("MYR=100 SGD=31.25 USD=25.00 CNY=200.00 EUR=20.00", c.all())
+        c.toggleCash(m, "MYR"); assertEquals("SGD=31.25 USD=25.00 CNY=200.00 EUR=20.00", c.all()); assertEquals(0, c.act()); c.choose(m, 2); c.toggleCash(m, "SGD"); assertEquals(1, c.act()); assertEquals("USD=25.00 CNY=200.00 EUR=20.00", c.all())
+        c.toggleCash(m, "EUR"); c.toggleCash(m, "USD"); assertEquals("USD=25.00 CNY=200.00", c.all())
+    }
+    @Test fun missingCurrency() { val c = state(); c.cash.clear(); c.cash.addAll(listOf("THB", "SGD")); assertEquals(listOf("SGD", "MYR"), c.cashNow(c.measure()!!)) }
 }

@@ -52,6 +52,12 @@ object Frost {
         else shade(s[i], .02f, { it }, { v -> keep(v, .62f, false) }) { d -> val a = d + (sqrt(d) - d) * .6f; val b = a + (1 - a) * .6f * (1 - .55f * u); b + (.975f - b) * f }
     } }
 
+    /** 扁平样式的卡片：模糊之上盖一层卡片原本的颜色，不加反光 */
+    fun card(s: IntArray, dark: Boolean): IntArray = IntArray(s.size) { i ->
+        val c = s[i]; val k = if (dark) .70f else .72f; val to = if (dark) .135f else 1f; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; for (q in 0..2) v[q] += (to - v[q]) * k
+        val e = keep(v, if (dark) .26f else .72f, dark); pack(e[0], e[1], e[2])
+    }
+
     private inline fun shade(c: Int, darker: Float, whole: (FloatArray) -> FloatArray, last: (FloatArray) -> FloatArray, each: (Float) -> Float): Int {
         val v = floatArrayOf((c shr 16 and 255) / 255f - darker, (c shr 8 and 255) / 255f - darker, (c and 255) / 255f - darker); for (i in 0..2) v[i] = v[i].coerceIn(0f, 1f)
         val o = whole(v); val e = last(floatArrayOf(each(o[0]), each(o[1]), each(o[2]))); return pack(e[0], e[1], e[2])

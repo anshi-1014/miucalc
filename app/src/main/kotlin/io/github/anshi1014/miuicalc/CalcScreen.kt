@@ -100,18 +100,18 @@ private fun faceBox(pen: Pen, look: Look, id: String, deg: Boolean): Box {
 }
 
 /** 画一个键帽，主界面、设置预览和选键面板共用 */
-fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false) {
+fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolean, fontDp: Float, path: Path, active: Boolean = false, glow: Float = 0f, flip: Float = 1f, dashed: Boolean = false, glassy: Boolean = false, round: Boolean = glassy) {
     val k = Keys.get(id); val w = size.width; val h = size.height; if (w < 1 || h < 1) return
-    val r = min(w, h) / 2 * look.r / 100f; if (!glassy) { path.rewind(); path.addSquircleRect(w, h, r) }
+    val r = min(w, h) / 2 * look.r / 100f; if (!round) { path.rewind(); path.addSquircleRect(w, h, r) }
     // 玻璃样式用普通圆角：拖动时按键大小一直在变，普通圆角显卡直接画得出来
-    fun fill(c: Color, a: Float) = if (glassy) drawRoundRect(c, cornerRadius = CornerRadius(r), alpha = a) else drawPath(path, c, alpha = a)
+    fun fill(c: Color, a: Float) = if (round) drawRoundRect(c, cornerRadius = CornerRadius(r), alpha = a) else drawPath(path, c, alpha = a)
     val solid = k.kind == Kind.EQ || active || (pal.casio && k.kind == Kind.AC)
     val bg = if (solid) pal.accent else if (k.kind == Kind.FN) pal.fn else pal.num
     // 玻璃底已经画好了，这里只盖一层颜色
     val cover = if (!glassy) (if (solid) .4f + .6f * look.kop / 100f else look.kop / 100f) else if (solid) .8f else if (k.kind == Kind.FN) (if (pal.casio) .6f else if (pal.dark) .35f else .3f) else 0f
     if (cover > 0) fill(Color(bg), cover)
     if (glow > .01f) fill(if (pal.dark || (pal.casio && k.kind == Kind.FN)) Color.White else Color.Black, .14f * glow.coerceIn(0f, 1f))
-    if (dashed) { val s = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))); if (glassy) drawRoundRect(Color(pal.accent), cornerRadius = CornerRadius(r), alpha = .55f, style = s) else drawPath(path, Color(pal.accent), alpha = .55f, style = s) }
+    if (dashed) { val s = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))); if (round) drawRoundRect(Color(pal.accent), cornerRadius = CornerRadius(r), alpha = .55f, style = s) else drawPath(path, Color(pal.accent), alpha = .55f, style = s) }
     val col = if (solid) pal.on else when (k.kind) { Kind.FN -> pal.fnk; Kind.OP -> if (pal.casio) pal.ink else pal.accent; Kind.AC -> pal.accent; else -> pal.ink }
     val g = drawContext.canvas.nativeCanvas; val a = flip.coerceIn(0f, 1f); val z = .6f + .4f * flip
     g.save(); g.translate(w / 2, h / 2)
@@ -192,7 +192,7 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     Box(
         Modifier.layout { m, _ ->
             b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
-            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q; scaleY = q; compositingStrategy = CompositingStrategy.ModulateAlpha } }
+            layout(w, h) { b.frame; val q = c.press.v; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else 0f) { alpha = c.pa; scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v); compositingStrategy = CompositingStrategy.ModulateAlpha } }
         }
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
@@ -203,20 +203,24 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
             .drawBehind {
                 b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
                 page?.kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, c.px * density - b.conv.v * b.W * density, (c.py + b.lift) * density, size.width, size.height, min(size.width, size.height) / 2 * s.look.r / 100f)
-                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null)
+                keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null && s.look.isGlass, page != null)
             },
     )
 }
 
-/** 小横条左边的撤销，有东西可以撤销才出现；经典样式放在屏幕左上角 */
+/** 小横条左边的撤销和重做，有东西可以撤销或重做才出现；经典样式放在屏幕左上角 */
 @Composable
 private fun Undo(b: Board, pal: Palette) {
-    val on = b.s.canUndo && !b.s.editing; val a by animateFloatAsState(if (on) 1f else 0f, label = "undo"); if (!on && a < .01f) return; val name = tr("撤销", "Undo")
-    Box(
-        Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }
-            .size(52.dp, 31.dp).graphicsLayer { alpha = a }.clip(CircleShape).clickable(enabled = on, role = Role.Button) { b.undo() }.semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Undo, null, Modifier.size(20.dp), Color(if (pal.casio) pal.show else pal.ink).copy(alpha = .62f)) }
+    val s = b.s; val can = (s.canUndo || s.canRedo) && !s.editing; val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
+    Row(Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
+        Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal) { b.undo() }
+        if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal) { b.redo() }
+    }
+}
+@Composable
+private fun Mark(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, on: Boolean, a: Float, pal: Palette, click: () -> Unit) {
+    val dim by animateFloatAsState(if (on) .62f else .22f, label = "dim")
+    Box(Modifier.size(48.dp, 31.dp).graphicsLayer { alpha = a }.clip(CircleShape).clickable(enabled = on, role = Role.Button, onClick = click).then(if (on) Modifier.semantics { contentDescription = name } else Modifier), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), Color(if (pal.casio) pal.show else pal.ink).copy(alpha = dim)) }
 }
 
 private fun DrawScope.egg(b: Board, paint: Paint) {

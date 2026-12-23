@@ -36,6 +36,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -62,7 +71,6 @@ import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
@@ -96,17 +104,16 @@ fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
-    val glass = LocalPage.current != null
-    Scaffold(containerColor = clearIfGlass(MiuixTheme.colorScheme.surface), topBar = { SmallTopAppBar(tr("设置", "Settings"), color = clearIfGlass(MiuixTheme.colorScheme.surface), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }) { pad ->
-        Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
-            Preview(b, pal)
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (glass) Modifier.fadeTop() else Modifier), contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+    val glass = l.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || l.frost) && android.os.Build.VERSION.SDK_INT >= 31
+    val bar: @Composable () -> Unit = { SmallTopAppBar(tr("设置", "Settings"), color = if (live) Color.Transparent else clearIfGlass(MiuixTheme.colorScheme.surface), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }
+    Pinned(live, mat, pal.dark, list, bar, { Preview(b, pal) }) {
                 item {
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
+                        if (!glass) SwitchPreference(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
                         if (glass) Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
                         val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
                         ArrowPreference(tr("壁纸", "Wallpaper"), summary = named, onClick = { b.showWall(true) })
@@ -122,10 +129,12 @@ fun SettingsScreen(b: Board, pal: Palette, set: (Look, Boolean) -> Unit, onColor
                 item {
                     Group(tr("颜色", "Colour")) {
                         Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
+                        if (tone != null) SwitchPreference(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, l.accent == c.c) { set(l.copy(accent = c.c), false) }
-                            val own = swatches.none { it.c == l.accent }
+                            val auto = l.auto && tone != null
+                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, !auto && l.accent == c.c) { set(l.copy(accent = c.c, auto = false), false) }
+                            val own = !auto && swatches.none { it.c == l.accent }
                             Dot(if (own) Brush.linearGradient(listOf(Color(l.accent), Color(l.accent))) else Brush.sweepGradient(listOf(0xFFFF4433, 0xFFFFBB00, 0xFF33BB55, 0xFF00AADD, 0xFF6633FF, 0xFFEE44AA, 0xFFFF4433).map { Color(it) }), Color(l.accent), tr("自定义颜色", "Custom colour"), own, onColor)
                         }
                     }
@@ -173,7 +182,7 @@ fun SettingsScreen(b: Board, pal: Palette, set: (Look, Boolean) -> Unit, onColor
                 item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }
@@ -181,7 +190,23 @@ fun SettingsScreen(b: Board, pal: Palette, set: (Look, Boolean) -> Unit, onColor
                     }
                 }
                 item { Group(tr("关于", "About")) { ArrowPreference(tr("关于 Miucalc", "About Miucalc"), summary = tr("版本 ", "Version ") + ver, onClick = onAbout) } }
-            }
+    }
+}
+
+/** 标题和预览固定在上面。新系统里列表会从底下滚过去，那一条实时模糊；旧系统的列表停在预览下面 */
+@Composable
+private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListState, bar: @Composable () -> Unit, preview: @Composable () -> Unit, items: LazyListScope.() -> Unit) {
+    val base = MiuixTheme.colorScheme.surface; val end = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
+        bar(); preview(); LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(bottom = end), content = items)
+    }
+    val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
+    val on = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
+        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; layer.record { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(top = with(d) { top.toDp() }, bottom = end), content = items)
+        Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
+            Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
+            Column { bar(); preview() }
         }
     }
 }
@@ -252,7 +277,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
     val glass = LocalPage.current != null
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(Pane.RIM, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(if (l.isGlass) Pane.RIM else Pane.CARD, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
                 val g = drawContext.canvas.nativeCanvas; val w = size.width / density; val h = size.height / density; g.save(); g.scale(density, density)
@@ -261,7 +286,7 @@ private fun Preview(b: Board, pal: Palette) {
                 val eh = x.a + x.d; val rh = r.a + r.d; val room = max(0f, h - 10 - eh - rh - 6); val sh = if (l.vy == "mid") room / 2 else 0f; val ry = h - 5 - sh
                 b.pen.draw(g, r, at(l.rx, r.w), ry - r.d, pal.show, pal.showOp); b.pen.draw(g, x, at(l.ex, x.w), if (l.vy == "split") 5 + x.a else ry - rh - 6 - x.d, pal.show, pal.showOp, .55f); g.restore()
             })
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).pane(Pane.KEY, pct = l.r).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path, glassy = glass) }) }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(l.gap.dp)) { for (id in ids) Spacer(Modifier.weight(1f).height(40.dp).pane(Pane.KEY, pct = l.r).drawBehind { keyCap(b.pen, l, pal, id, true, 18f, path, glassy = glass && l.isGlass, round = glass) }) }
         }
     }
 }

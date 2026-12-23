@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.nativeCanvas
@@ -72,8 +73,8 @@ class Draft(val id: String, val photo: Photo? = null, val pic: Pic? = null, val 
 
 /** 壁纸页：照片和预设，点一下先预览 */
 @Composable
-fun WallScreen(b: Board, dark: Boolean, onAdd: () -> Unit, onOpen: (String) -> Unit, onDrop: (Photo) -> Unit) {
-    val s = b.s; val now = s.wallId(); val back = tr("返回", "Back"); val accent = Color(s.look.accent); val base = MiuixTheme.colorScheme.surface; val ctx = LocalContext.current; val ratio = if (b.H > 0) (b.W / b.H).coerceIn(.5f, .8f) else .5f
+fun WallScreen(b: Board, dark: Boolean, accent: Color, onAdd: () -> Unit, onOpen: (String) -> Unit, onDrop: (Photo) -> Unit) {
+    val s = b.s; val plain = LocalPage.current == null; val now = s.wallId(); val back = tr("返回", "Back"); val base = MiuixTheme.colorScheme.surface; val ctx = LocalContext.current; val ratio = if (b.H > 0) (b.W / b.H).coerceIn(.5f, .8f) else .5f
     Column(Modifier.fillMaxSize().pointerInput(Unit) {}.statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showWall(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
@@ -83,7 +84,7 @@ fun WallScreen(b: Board, dark: Boolean, onAdd: () -> Unit, onOpen: (String) -> U
             SmallTitle(tr("我的照片", "My photos") + "  ${s.photos.size}/${Walls.MAX}")
             Grid(s.photos.size + 1) { i, m ->
                 val p = s.photos.getOrNull(i)
-                if (p == null) WallTile(m, ratio, tr("添加照片", "Add photo"), false, onAdd, paint = Modifier.pane(Pane.KEY, 16.dp).drawBehind { if (s.look.isGlass.not()) drawRect(if (dark) Color(0xFF242424) else Color.White) }) { Icon(Icons.Plus, null, Modifier.size(30.dp), MiuixTheme.colorScheme.primary) }
+                if (p == null) WallTile(m, ratio, tr("添加照片", "Add photo"), false, onAdd, paint = Modifier.pane(if (s.look.isGlass) Pane.KEY else Pane.CARD, 16.dp).drawBehind { if (plain) drawRect(if (dark) Color(0xFF242424) else Color.White) }) { Icon(Icons.Plus, null, Modifier.size(30.dp), MiuixTheme.colorScheme.primary) }
                 else { val t by produceState<Bitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { Walls.thumb(ctx, p.id) } }
                     WallTile(m, ratio, tr("照片", "Photo") + " ${i + 1}", now == p.wall, { onOpen(p.wall) }, { b.haptic(); onDrop(p) }, Modifier.drawBehind { val x = t; if (x != null) paintWall(Art(p.wall, p, x, x), dark, accent, base) else drawRect(base) }) }
             }
@@ -113,14 +114,15 @@ private fun WallTile(modifier: Modifier, ratio: Float, name: String, on: Boolean
 
 /** 全屏预览：照着现在的计算器画一次，按确认才套用 */
 @Composable
-fun WallPreview(b: Board, pal: Palette, dark: Boolean, d: Draft, win: IntSize, dens: Float, onCancel: () -> Unit, onOk: (Photo?) -> Unit) {
-    val l = b.s.look; val glass = l.isGlass; val accent = Color(l.accent); val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
+fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, dens: Float, onCancel: () -> Unit, onOk: (Photo?) -> Unit) {
+    val l = b.s.look; val glass = l.isGlass || (l.frost && d.id.isNotEmpty())
+    val tint = remember(d) { (if (l.auto) toneOf(d.id, d.pic) else null) ?: l.accent }; val accent = Color(tint); val pal = remember(tint, was) { Palette(was.dark, was.casio, tint, inkOn(accent).toArgb()) }; val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
     var ph by remember(d) { mutableStateOf(d.photo) }; BackHandler(onBack = onCancel)
     val art = remember(d, ph?.blur) { artOf(d.id, ph, d.pic, dp) }
-    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l.clear) else null) }
+    val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l.clear, flat = !l.isGlass) else null) }
     // 拖照片时玻璃在后台重算，只算最新的一次，手指不会被拖慢
-    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l.clear, p) } } }
-    val page = remember(d) { Page(kit, tick = { b.frame }) }; val look = if (!glass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
+    if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l.clear, p, !l.isGlass) } } }
+    val page = remember(d) { Page(kit, tick = { b.frame }) }; val look = if (!l.isGlass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
     Box(Modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().then(page.base).pointerInput(Unit) {}.drawBehind { paintWall(art, dark, accent, base, photo = ph) })
         CompositionLocalProvider(LocalPage provides page.takeIf { glass }) {
@@ -158,6 +160,6 @@ fun WallPreview(b: Board, pal: Palette, dark: Boolean, d: Draft, win: IntSize, d
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.keypad(b: Board, look: Look, pal: Palette, kit: GlassKit?) {
     val path = Path()
     for (c in b.cells) { if (c.pa < .05f || c.ph < 4) continue; val x = c.px * density; val y = c.py * density; val w = c.pw * density; val h = c.ph * density
-        inset(x, y, size.width - x - w, size.height - y - h) { kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null) }
+        inset(x, y, size.width - x - w, size.height - y - h) { kit?.draw(drawContext.canvas.nativeCanvas, Pane.KEY, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null) }
     }
 }

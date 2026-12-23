@@ -1,7 +1,13 @@
 package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -63,11 +69,14 @@ class ThumbDrag(private val n: Int) {
 }
 
 /** 点按选一格，横着拖就移动滑块；上下滑的手势留给外面的列表 */
-suspend fun PointerInputScope.segmentTouch(n: Int, pad: Float, at: () -> Float, start: () -> Unit, move: (Float) -> Unit, end: (Int, Float) -> Unit, tap: (Int) -> Unit) = awaitEachGesture {
-    val down = awaitFirstDown(requireUnconsumed = false); val slot = (size.width - 2 * pad) / n; if (slot <= 0) return@awaitEachGesture
+suspend fun PointerInputScope.segmentTouch(n: Int, pad: Float, at: () -> Float, start: () -> Unit, move: (Float) -> Unit, end: (Int, Float) -> Unit, hold: (Boolean) -> Unit = {}, tap: (Int) -> Unit) = awaitEachGesture {
+    try { oneTouch(n, pad, at, start, move, end, hold, tap) } finally { hold(false) }
+}
+private suspend fun AwaitPointerEventScope.oneTouch(n: Int, pad: Float, at: () -> Float, start: () -> Unit, move: (Float) -> Unit, end: (Int, Float) -> Unit, hold: (Boolean) -> Unit, tap: (Int) -> Unit) {
+    val down = awaitFirstDown(requireUnconsumed = false); val slot = (size.width - 2 * pad) / n; if (slot <= 0) return; hold(true)
     fun cell(x: Float) = (x - pad) / slot
     val first = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
-    if (first == null) { val c = currentEvent.changes.find { it.id == down.id }; if (c != null && c.changedToUp() && c.position.y in 0f..size.height.toFloat()) { c.consume(); tap(cell(c.position.x).toInt().coerceIn(0, n - 1)) }; return@awaitEachGesture }
+    if (first == null) { val c = currentEvent.changes.find { it.id == down.id }; if (c != null && c.changedToUp() && c.position.y in 0f..size.height.toFloat()) { c.consume(); tap(cell(c.position.x).toInt().coerceIn(0, n - 1)) }; return }
     val d = ThumbDrag(n); val speed = VelocityTracker(); var pos = at(); d.begin(pos, cell(down.position.x)); start()
     speed.addPosition(down.uptimeMillis, down.position); speed.addPosition(first.uptimeMillis, first.position); pos = d.move(cell(first.position.x)); move(pos)
     horizontalDrag(down.id) { speed.addPosition(it.uptimeMillis, it.position); pos = d.move(cell(it.position.x)); move(pos); it.consume() }
@@ -82,20 +91,22 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     // 前后两个位置用不同的弹簧，滑块移动时会稍微拉长
     val head = remember { Animatable(index.toFloat()) }; val tail = remember { Animatable(index.toFloat()) }; var hover by remember { mutableIntStateOf(index) }
     val now by rememberUpdatedState(index); val go by rememberUpdatedState(pick)
+    var held by remember { mutableStateOf(false) }; val press = pressed(held)
     fun settle(i: Int, v: Float = 0f) { hover = i; slide(scope, head, tail, i.toFloat(), v) }
     LaunchedEffect(index) { settle(index) }
     Box(modifier.height(45.dp).pointerInput(names.size) {
         segmentTouch(names.size, 5.dp.toPx(), { head.value }, { b.haptic() }, { x ->
             val i = x.roundToInt(); if (i != hover) { hover = i; b.haptic() }; scope.launch { head.snapTo(x) }; scope.launch { if (Motion.on) tail.animateTo(x, spring(1f, 900f)) else tail.snapTo(x) }
-        }, { i, v -> settle(i, v); if (i != now) go(i) }) { i -> settle(i); if (i != now) { b.haptic(); go(i) } }
+        }, { i, v -> settle(i, v); if (i != now) go(i) }, { held = it }) { i -> settle(i); if (i != now) { b.haptic(); go(i) } }
     }.drawBehind {
         val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size; val a = min(head.value, tail.value); val z = min(max(head.value, tail.value), a + .3f)
-        drawRoundRect(track, cornerRadius = CornerRadius(13.dp.toPx())); val l = p + a.coerceAtLeast(0f) * w; val r = p + (z.coerceAtMost(names.size - 1f) + 1) * w; drawRoundRect(thumb, Offset(l, p), Size(r - l, size.height - 2 * p), CornerRadius(8.dp.toPx()))
+        drawRoundRect(track, cornerRadius = CornerRadius(13.dp.toPx())); val l = p + a.coerceAtLeast(0f) * w; val r = p + (z.coerceAtMost(names.size - 1f) + 1) * w; val q = press.value; val h = size.height - 2 * p; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = h * Press.THUMB / 2 * q
+        drawRoundRect(thumb, Offset(l + sx, p + sy), Size(r - l - 2 * sx, h - 2 * sy), CornerRadius(8.dp.toPx()))
     }) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
             names.forEachIndexed { i, t ->
                 val on = i == hover
-                Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; onClick { go(i); true } }.padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; onClick { go(i); true } }.graphicsLayer { if (i == hover) { val z = 1 - .032f * press.value; scaleX = z; scaleY = z } }.padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                     Text(t, color = if (on) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                 }
             }
@@ -106,3 +117,7 @@ private fun slide(scope: CoroutineScope, head: Animatable<Float, *>, tail: Anima
     if (!Motion.on) { scope.launch { head.snapTo(to) }; scope.launch { tail.snapTo(to) }; return }
     val k = Motion.speed * Motion.speed; scope.launch { head.animateTo(to, spring(.82f, 700f * k), v) }; scope.launch { tail.animateTo(to, spring(1f, 420f * k)) }
 }
+
+/** 按下去的程度，0 到 1。按下快，放手慢一点，都不弹 */
+@Composable
+fun pressed(on: Boolean): State<Float> { val k = Motion.speed * Motion.speed; return animateFloatAsState(if (on && Motion.on) 1f else 0f, if (Motion.on) spring(Press.DAMP, (if (on) Press.DOWN else Press.UP) * k) else snap(), label = "press") }

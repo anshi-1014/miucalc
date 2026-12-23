@@ -2,20 +2,17 @@ package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -61,8 +59,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -73,9 +76,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,14 +92,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -114,11 +122,13 @@ private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" ->
 fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
     val glass = LocalPage.current != null
     val track = if (glass) (if (dark) Color(0x0DFFFFFF) else Color(0x0F000000)) else if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (glass) (if (dark) Color(0x38FFFFFF) else Color(0xE6FFFFFF)) else if (dark) Color(0xFF3D3D40) else Color.White
+    var held by remember { mutableStateOf(false) }; val press = pressed(held)
     Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).pointerInput(b) {
-        segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }) { b.haptic(); b.showConv(it == 1) }
+        segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }, { held = it }) { b.haptic(); b.showConv(it == 1) }
     }.drawBehind {
         b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; val r = size.height / 2
-        drawRoundRect(track, cornerRadius = CornerRadius(r)); drawRoundRect(thumb, Offset(x, p), Size(w, size.height - 2 * p), CornerRadius(r - p))
+        drawRoundRect(track, cornerRadius = CornerRadius(r)); 
+        val q = press.value; val h = size.height - 2 * p; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = h * Press.THUMB / 2 * q; drawRoundRect(thumb, Offset(x + sx, p + sy), Size(w - 2 * sx, h - 2 * sy), CornerRadius(h / 2 - sy))
     }) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
             val on = b.convNear == (i == 1)
@@ -134,50 +144,110 @@ private fun pressScale(on: Boolean, low: Float, look: Look): Float {
     val v by animateFloatAsState(if (on && look.anim) low else 1f, if (look.anim) spring(1 - look.bounce / 100f, 1100f * look.speed / 100f * look.speed / 100f) else snap(), label = "press"); return v
 }
 
+/** 长按多久进入自定义 */
+private const val HOLD = 800L
+
 /** 换算首页。每个图标自己算位置，换位和隐藏时用弹簧滑过去 */
 @Composable
 fun ConvertHome(b: Board) {
-    val c = b.s.conv; val edit = c.editing
+    val c = b.s.conv; val edit = c.editing; val l = b.s.look; val frame = c.frameNow; val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp)) {
         val h = ((maxHeight - 24.dp) / 5).coerceIn(92.dp, 118.dp); val w = (maxWidth - 24.dp) / 3; val rows = (c.order.size + 2) / 3; val low = (c.hidden.size + 2) / 3; val head = 52.dp
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            Box(Modifier.fillMaxWidth().height(h * rows + if (edit) head + h * maxOf(1, low) else 0.dp)) {
-                if (edit) Column(Modifier.offset(y = h * rows).fillMaxWidth().padding(horizontal = 12.dp)) {
-                    HorizontalDivider(); Text(if (c.hidden.isEmpty()) tr("点上面的图标，就会收到这里", "Tap an icon above to hide it here") else tr("已隐藏，点一下放回去", "Hidden. Tap to put back"), Modifier.padding(top = 14.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
+        // 图标占几行，整块的底和下面的选项就跟到哪里
+        val sp: AnimationSpec<Dp> = if (l.anim) spring(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
+        val grid by animateDpAsState(h * rows, sp, label = "grid"); var barH by remember { mutableStateOf(if (frame == 0) 104.dp else 178.dp) }; val bar by animateDpAsState(barH, sp, label = "bar"); val gap = 12.dp; val d = LocalDensity.current
+        val fade by animateFloatAsState(if (edit) 1f else 0f, if (l.anim) spring(1f, 500f) else snap(), label = "edit"); val open = edit || fade > .01f
+        val scroll = rememberScrollState(); LaunchedEffect(edit) { if (!edit) scroll.animateScrollTo(0) }
+        Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
+            // 按住图标之间的空白处也可以进入自定义
+            awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
+        }.padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
+                if (frame == 2) Spacer(Modifier.fillMaxWidth().layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
+                if (open) {
+                    Box(Modifier.offset { IntOffset(0, (grid + gap).roundToPx()) }.fillMaxWidth().onSizeChanged { barH = with(d) { it.height.toDp() } }.graphicsLayer { alpha = fade }) { Frames(b, Modifier.fillMaxWidth()) }
+                    Text(if (c.hidden.isEmpty()) tr("点上面的图标，就会收到这里", "Tap an icon above to hide it here") else tr("已隐藏，点一下放回去", "Hidden. Tap to put back"), Modifier.offset { IntOffset(0, (grid + gap + bar).roundToPx()) }.graphicsLayer { alpha = fade }.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
                 }
                 for (t in Tool.all) key(t.id) {
                     val i = c.order.indexOf(t.id); val gone = i < 0
-                    if (!gone || edit) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + head else 0.dp) }
+                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, w, h, w * (k % 3), h * (k / 3) + if (gone) h * rows + gap + barH + head else 0.dp, scope) { fade } }
                 }
             }
         }
     }
 }
 
+/** 图标外框的设定，放在图标下面，出现时才不会把图标推走 */
 @Composable
-private fun Tile(b: Board, t: Tool, gone: Boolean, w: Dp, h: Dp, x: Dp, y: Dp) {
+private fun Frames(b: Board, modifier: Modifier) {
+    val c = b.s.conv; val f = c.frameNow
+    Panel(modifier) {
+        Text(tr("图标外框", "Icon frame"), Modifier.padding(start = 16.dp, top = 14.dp), fontWeight = FontWeight.Medium)
+        Segment(b, listOf(tr("无框", "None"), tr("有框", "Framed"), tr("整块", "One panel")), f, Modifier.fillMaxWidth().padding(12.dp)) { c.frame = it; b.s.save() }
+        if (f > 0) Slide(tr("圆角", "Corner radius"), 0..100, 2, c.corner(f), { "$it%" }) { c.round[f] = it; b.s.save() }
+    }
+}
+
+/** 一块底：有壁纸时是模糊或玻璃，没有壁纸就是卡片的颜色 */
+@Composable
+private fun Modifier.card(r: Dp, tile: Boolean = false): Modifier {
+    val p = LocalPage.current; val flat = p?.kit?.flat == true; val c = MiuixTheme.colorScheme.surfaceContainer
+    return if (p == null) drawBehind { drawRoundRect(c, cornerRadius = CornerRadius(min(r.toPx(), size.minDimension / 2))) } else pane(if (tile && !flat) Pane.KEY else Pane.CARD, r)
+}
+
+/** 按住不动 ms 毫秒就返回 null；中途放手返回 true，手指移开或被别的手势拿走返回 false */
+private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long): Boolean? {
+    val slop = viewConfiguration.touchSlop
+    return withTimeoutOrNull(ms) {
+        var r: Boolean? = null
+        while (r == null) { val c = awaitPointerEvent().changes.find { it.id == d.id }; r = if (c == null || c.isConsumed || (c.position - d.position).getDistance() > slop) false else if (!c.pressed) true else null }
+        r
+    }
+}
+
+@Composable
+private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float) {
     val glass = LocalPage.current != null
-    val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current; val scope = rememberCoroutineScope()
-    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp = with(d) { w.toPx() }; val hp = with(d) { h.toPx() }
-    val ax = remember { Animatable(tx) }; val ay = remember { Animatable(ty) }; var held by remember { mutableStateOf(false) }
+    val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current
+    val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() })
+    val ax = remember { Animatable(tx) }; val ay = remember { Animatable(ty) }; var held by remember { mutableStateOf(false) }; var down by remember { mutableStateOf(false) }
     val sp: AnimationSpec<Float> = if (l.anim) spring<Float>(1 - l.bounce / 100f, 360f * l.speed / 100f * l.speed / 100f) else snap()
     LaunchedEffect(tx, ty, held) { if (!held) { launch { ax.animateTo(tx, sp) }; ay.animateTo(ty, sp) } }
-    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val k = pressScale(down && !held, .92f, l); val grow = pressScale(held, 1.12f, l)
-    val name = tr(t.zh, t.en); val act = if (!edit) null else if (gone) tr("放回去", "put back") else tr("隐藏", "hide"); val fwd = tr("往前移", "Move earlier"); val bwd = tr("往后移", "Move later")
+    // 有框才倾斜，朝手指按的角；其他是普通的下沉
+    val tilts = frame == 1; val on = down && !held; var corner by remember { mutableStateOf(Offset.Zero) }; val k = pressScale(on && !tilts, .92f, l); val grow = pressScale(held, 1.12f, l)
+    val soft: AnimationSpec<Float> = if (l.anim) spring(.6f, 400f * l.speed / 100f * l.speed / 100f) else snap(); val lean = on && tilts && l.anim
+    val rx by animateFloatAsState(if (lean) -corner.y * TILT else 0f, soft, label = "rx"); val ry by animateFloatAsState(if (lean) corner.x * TILT else 0f, soft, label = "ry")
+    val name = tr(t.zh, t.en); val act = if (!edit) null else if (gone) tr("放回去", "put back") else tr("隐藏", "hide"); val fwd = tr("往前移", "Move earlier"); val bwd = tr("往后移", "Move later"); val hold = tr("自定义排布", "Customise layout")
+    val click by rememberUpdatedState({ b.haptic(); if (edit) c.toggle(t.id) else { c.open(t.id); b.showTool(true) } }); val away by rememberUpdatedState(gone)
+    val r = min((w - 8.dp).value, (h - 8.dp).value).dp / 2 * (c.corner(1) / 100f)
     Box(
-        Modifier.zIndex(if (held) 1f else 0f).offset { IntOffset(ax.value.roundToInt(), ay.value.roundToInt()) }.size(w, h).padding(4.dp)
-            .graphicsLayer { val z = k * grow; scaleX = z; scaleY = z; alpha = if (gone) .55f else 1f }.pane(Pane.KEY, 22.dp).clip(RoundedCornerShape(22.dp))
-            .then(if (held && !glass) Modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh) else Modifier)
-            .clickable(src, LocalIndication.current, onClickLabel = act, role = Role.Button) { b.haptic(); if (edit) c.toggle(t.id) else { c.open(t.id); b.showTool(true) } }
-            .semantics { if (edit && !gone) customActions = listOf(CustomAccessibilityAction(fwd) { c.move(t.id, c.order.indexOf(t.id) - 1); true }, CustomAccessibilityAction(bwd) { c.move(t.id, c.order.indexOf(t.id) + 1); true }) }
-            .then(if (edit && !gone) Modifier.pointerInput(t.id, wp, hp) {
-                var pos = Offset.Zero
-                detectDragGesturesAfterLongPress(onDragStart = { pos = Offset(ax.value, ay.value); held = true; b.haptic() }, onDragEnd = { held = false; b.s.save() }, onDragCancel = { held = false; b.s.save() }) { e, m ->
-                    e.consume(); pos += m; scope.launch { ax.snapTo(pos.x) }; scope.launch { ay.snapTo(pos.y) }
-                    val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
-                    if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
+        Modifier.zIndex(if (held) 1f else 0f).offset { IntOffset(ax.value.roundToInt(), ay.value.roundToInt()) }.size(w, h)
+            .pointerInput(t.id) {
+                awaitEachGesture {
+                    val f = awaitFirstDown(); f.consume(); corner = Offset(if (f.position.x < size.width / 2f) -1f else 1f, if (f.position.y < size.height / 2f) -1f else 1f); down = true
+                    try {
+                        val up = holds(f, if (c.editing) 300L else HOLD); if (up == true) { currentEvent.changes.forEach { it.consume() }; click() }; if (up != null || away) return@awaitEachGesture
+                        // 长按 0.8 秒进入自定义；手指不用放开，直接拖这个图标
+                        b.thud(); if (!c.editing) c.edit(true); var pos = Offset(ax.value, ay.value); held = true
+                        while (true) {
+                            val e = awaitPointerEvent(); val p = e.changes.find { it.id == f.id } ?: break; p.consume(); if (!p.pressed) break
+                            // 位置是相对图标自己的，图标一直在动，所以用这一次和上一次的差
+                            val m = p.position - p.previousPosition; if (m == Offset.Zero) continue; pos += m; val to = pos; scope.launch { ax.snapTo(to.x) }; scope.launch { ay.snapTo(to.y) }
+                            val col = ((pos.x + wp / 2) / wp).toInt().coerceIn(0, 2); val row = ((pos.y + hp / 2) / hp).toInt().coerceAtLeast(0); val j = min(row * 3 + col, c.order.size - 1)
+                            if (j != c.order.indexOf(t.id)) { c.move(t.id, j); b.haptic() }
+                        }
+                    } finally { down = false; if (held) { held = false; b.s.save() } }
                 }
-            } else Modifier),
+            }.padding(4.dp)
+            .graphicsLayer {
+                val z = k * grow; scaleX = z; scaleY = z; alpha = if (gone) .55f * fade() else 1f; val ratio = maxOf(1f, maxOf(size.width, size.height) / 160.dp.toPx()); val s = 2 / (1 + ratio)
+                rotationX = rx * s; rotationY = ry * s; cameraDistance = 12 * density * ratio; val o = if (tilts) .5f * (1 - ((grow - 1) / .12f).coerceIn(0f, 1f)) else 0f; transformOrigin = TransformOrigin(.5f - corner.x * o, .5f - corner.y * o)
+            }
+            .then(if (frame == 1) Modifier.card(r, tile = true) else if (held && !glass) Modifier.clip(RoundedCornerShape(22.dp)).background(MiuixTheme.colorScheme.surfaceContainerHigh) else Modifier)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button; onClick(act) { click(); true }; if (!edit) onLongClick(hold) { c.edit(true); true }
+                if (edit && !gone) customActions = listOf(CustomAccessibilityAction(fwd) { c.move(t.id, c.order.indexOf(t.id) - 1); true }, CustomAccessibilityAction(bwd) { c.move(t.id, c.order.indexOf(t.id) + 1); true })
+            },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -190,6 +260,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, w: Dp, h: Dp, x: Dp, y: Dp) {
             }) }
     }
 }
+private const val TILT = 7f
 
 /** 一个换算工具：标题、内容、键盘 */
 @Composable
@@ -203,9 +274,9 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val full = maxHeight; val keys = c.tool != "date" || c.modeOf() == 1; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, 340.dp) + if (c.tool == "radix") 46.dp else 0.dp
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
+                Pull(b, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) {
                     when (c.tool) { "radix" -> RadixBody(b); "date" -> DateBody(b, onDate); in Tools.all -> FormBody(b); "money" -> MoneyBody(b, onUnit); else -> Units.of(c.tool)?.let { UnitBody(b, it, onUnit) } }
-                }
+                } }
                 if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) }
             }
         }
@@ -247,11 +318,10 @@ private fun UnitBody(b: Board, m: Measurement, onUnit: (Int) -> Unit) {
     }
     val a = c.units(m, 0); val z = c.units(m, 1)
     if (bad) Hint(tr("不能低于绝对零度（−273.15 °C）", "Can't go below absolute zero (−273.15 °C)"), MiuixTheme.colorScheme.error)
-    else if (m.id == "money") Hint("1 ${a.sym} = ${Fmt.sig(Units.convert(Q.of(1), a, z), 6, b.s.rules.sep)} ${z.sym}")
     else if (!m.neg) Hint("1 ${tr(a.zh, a.sym)} = ${Fmt.num(Units.convert(Q.of(1), a, z), b.s.rules.sep)} ${tr(z.zh, z.sym)}")
 }
 
-/** 汇率：进来就更新；没网就用上次的，并说明是哪一天的 */
+/** 汇率：进来就更新；没网就用上次的，并说明是哪一天的。勾选的货币同时显示，点哪一行就用哪一种来输入 */
 @Composable
 private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
     val c = b.s.conv; val r = c.rates; val ver = version(LocalContext.current); val scope = rememberCoroutineScope(); LaunchedEffect(Unit) { c.refresh(ver) }
@@ -260,12 +330,37 @@ private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
         Text(if (c.busy || !c.offline) tr("正在拿最新汇率…", "Getting the latest rates…") else tr("还没有汇率。连上网络后再试一次。", "No rates yet. Connect to the internet and try again."), Modifier.fillMaxWidth(), fontSize = 15.sp, textAlign = TextAlign.Center)
         if (c.offline && !c.busy) TextButton(tr("再试一次", "Try again"), again, Modifier.fillMaxWidth().padding(top = 14.dp), colors = ButtonDefaults.textButtonColorsPrimary())
     }
-    UnitBody(b, r.m, onUnit)
-    val day = r.day(c.units(r.m, 0).id, c.units(r.m, 1).id)
+    val m = r.m; val list = c.cashNow(m); val at = c.act(m.id).coerceIn(list.indices); val main = m.unit(list[at])!!
+    Panel(Modifier.fillMaxWidth()) {
+        list.forEachIndexed { i, code -> key(code) {
+            val u = m.unit(code)!!; val on = i == at; val ink = MiuixTheme.colorScheme.primary
+            Row(Modifier.fillMaxWidth().height(if (b.short) 52.dp else 62.dp).clickable(role = Role.RadioButton) { b.haptic(); c.choose(m, i) }.semantics { selected = on }.padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(.46f)) {
+                    Text(tr(u.zh, u.en), color = if (on) ink else MiuixTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (on) u.sym else "1 ${u.sym} = ${Fmt.sig(Units.convert(Q.of(1), u, main), 5, b.s.rules.sep)} ${main.sym}", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Num(b, c.shown(m, i), on, 27f, Modifier.weight(.54f).fillMaxHeight()) { b.haptic(); c.choose(m, i) }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        } }
+        Row(Modifier.fillMaxWidth().height(46.dp).clickable(role = Role.Button) { onUnit(at) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Plus, null, Modifier.size(18.dp), MiuixTheme.colorScheme.primary); Text(tr("选择货币", "Choose currencies"), Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+    val day = list.mapNotNull { r.date[it] }.minOrNull() ?: ""
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("更新汇率", "Update rates"), role = Role.Button, onClick = again).padding(vertical = 4.dp)) {
-        Hint(if (c.busy) tr("正在更新…", "Updating…") else if (c.offline) tr("没连上网，用的是 $day 的汇率。点这里再试", "Offline. Using rates from $day. Tap to try again") else tr("$day 的汇率，点这里更新", "Rates from $day. Tap to update"))
+        Hint(if (c.busy) tr("正在更新…", "Updating…") else if (c.offline) tr("没连上网，用的是 $day 的汇率。下拉再试", "Offline. Using rates from $day. Pull down to try again") else tr("$day 的汇率，下拉可以更新", "Rates from $day. Pull down to update"))
     }
     Hint(tr("这是参考汇率，银行和换钱店的价钱会不一样。", "These are reference rates. Banks and money changers will differ."))
+}
+
+/** 汇率页可以下拉更新，其他工具照旧 */
+@Composable
+private fun Pull(b: Board, modifier: Modifier, content: @Composable () -> Unit) {
+    val c = b.s.conv; if (c.tool != "money" || c.rates == null) return Box(modifier) { content() }
+    val ver = version(LocalContext.current); val scope = rememberCoroutineScope(); var busy by remember { mutableStateOf(false) }
+    PullToRefresh(busy, { if (!busy) { busy = true; scope.launch { launch { delay(700) }; c.refresh(ver, true); b.haptic() }.invokeOnCompletion { busy = false } } }, modifier,
+        refreshTexts = listOf(tr("下拉更新汇率", "Pull down to update"), tr("放手更新", "Release to update"), tr("正在更新…", "Updating…"), if (c.offline) tr("没连上网", "Offline") else tr("更新好了", "Updated")), color = MiuixTheme.colorScheme.primary) { content() }
 }
 
 @Composable
@@ -348,7 +443,7 @@ private fun DateBody(b: Board, onDate: (Int) -> Unit) {
 @Composable
 private fun Pad(b: Board, pal: Palette, height: Dp) {
     val c = b.s.conv; val hex = c.tool == "radix"; val r = if (hex) c.radixOf() else 10; val n = b.s.look.gap.dp; val single = c.tool == "date"
-    val left = if (single || Units.of(c.tool)?.neg == true) "neg" else "00"; val unit = c.tool == "money" || Units.of(c.tool) != null
+    val left = if (single || Units.of(c.tool)?.neg == true) "neg" else "00"; val unit = Units.of(c.tool) != null
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
         val w = (maxWidth - n * 3) / 4; val slim = if (hex) 38.dp else 0.dp; val h = (maxHeight - n * 3 - if (hex) slim + n else 0.dp) / 4
         Column(verticalArrangement = Arrangement.spacedBy(n)) {
@@ -371,10 +466,10 @@ private fun Pad(b: Board, pal: Palette, height: Dp) {
 private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: Boolean = true) {
     val glass = LocalPage.current != null
     val k = Keys.get(id); val name = if (b.zh) k.zh else k.en; val path = remember { Path() }; val scope = rememberCoroutineScope(); val look = b.s.look
-    var down by remember { mutableStateOf(false) }; val scale = pressScale(down, .9f, look); val live by rememberUpdatedState(on)
+    var down by remember { mutableStateOf(false) }; val sink = pressed(down); val live by rememberUpdatedState(on)
     val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
     Spacer(
-        modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (on) 1f else .35f }
+        modifier.graphicsLayer { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value); alpha = if (on) 1f else .35f }
             .semantics { contentDescription = name; role = Role.Button; if (on) onClick { tap(); true } else disabled() }
             .pointerInput(id) {
                 awaitEachGesture {
@@ -384,18 +479,35 @@ private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: B
                 }
             }
             .pane(Pane.KEY, pct = look.r)
-            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass) },
+            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass) },
     )
 }
 
 /* ---------- 弹出面板 ---------- */
+/** 勾选要同时显示的货币；已经选的排在最前面 */
+@Composable
+fun PickCash(b: Board, maxH: Dp, close: () -> Unit) {
+    val c = b.s.conv; val m = c.measure("money") ?: return; var find by remember { mutableStateOf("") }; val now = c.cashNow(m); val first = remember { now }
+    val list = remember(m, find) { val f = find.trim(); if (f.isEmpty()) m.units.sortedBy { u -> first.indexOf(u.id).let { if (it < 0) 99 else it } } else m.units.filter { it.sym.contains(f, true) || it.zh.contains(f, true) || it.en.contains(f, true) } }
+    TextField(find, { find = it.take(20) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), label = tr("搜索货币", "Search currencies"), singleLine = true)
+    if (list.isEmpty()) Hint(tr("找不到这个货币", "No currency matches")) else Panel(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.heightIn(max = maxH)) {
+            items(list.size, { list[it].id }) { i ->
+                val u = list[i]; val on = u.id in now; val name = tr(u.zh, u.en)
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(on, role = Role.Checkbox) { b.haptic(); c.toggleCash(m, u.id) }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium); if (u.sym != name) Text(u.sym, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp) }
+                    Checkbox(if (on) ToggleableState.On else ToggleableState.Off, null)
+                }
+            }
+        }
+    }
+    TextButton(tr("完成", "Done"), close, Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+}
+
 /** 选单位，同时列出现在的数换成每个单位是多少 */
 @Composable
 fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
-    val c = b.s.conv; val m = c.measure() ?: return; val cur = c.units(m, side).id; val money = m.id == "money"; var find by remember { mutableStateOf("") }
-    val list = remember(m, find) { val f = find.trim(); if (f.isEmpty()) m.units else m.units.filter { it.sym.contains(f, true) || it.zh.contains(f, true) || it.en.contains(f, true) } }
-    if (money) TextField(find, { find = it.take(20) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), label = tr("搜索货币", "Search currencies"), singleLine = true)
-    if (list.isEmpty()) return Hint(tr("找不到这个货币", "No currency matches"))
+    val c = b.s.conv; if (c.tool == "money") return PickCash(b, maxH * .8f, close); val m = c.measure() ?: return; val cur = c.units(m, side).id; val list = m.units
     Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = maxH), rememberLazyListState(maxOf(0, m.units.indexOfFirst { it.id == cur } - 3))) {
             items(list.size) { i ->

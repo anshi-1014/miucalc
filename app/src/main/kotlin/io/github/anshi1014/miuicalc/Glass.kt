@@ -26,6 +26,15 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -54,7 +63,8 @@ import kotlin.math.sqrt
 enum class Pane { KEY, PILL, CARD, SHEET, RIM }
 
 /** 一套模糊好的背景，以及画玻璃要用的画笔。只在界面线程用 */
-class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, private val d: Float) {
+/** flat 是扁平样式的高级材质：只有高斯模糊，没有边线、反光和阴影 */
+class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, private val d: Float, val flat: Boolean = false) {
     private class Cut(b: Bitmap, val sx: Float, val sy: Float) { val shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).also { it.shader = shader } }
     private val thinCut = Cut(thin, size.width / thin.width.toFloat(), size.height / thin.height.toFloat()); private val thickCut = Cut(thick, size.width / thick.width.toFloat(), size.height / thick.height.toFloat())
     private val m = Matrix(); private val box = RectF()
@@ -72,6 +82,10 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
     fun draw(c: android.graphics.Canvas, kind: Pane, x: Float, y: Float, w: Float, h: Float, r: Float, inset: Boolean = false) {
         if (w < 1 || h < 1) return
         val low = if (kind == Pane.SHEET) h + 2 * r else h; val q = min(r, min(w, low) / 2)
+        if (flat) {
+            if (inset) { if (kind != Pane.RIM && kind != Pane.PILL) c.drawRoundRect(0f, 0f, w, low, q, q, inner) } else { val cut = if (kind == Pane.KEY) thinCut else thickCut; m.setScale(cut.sx, cut.sy); m.postTranslate(-x, -y); cut.shader.setLocalMatrix(m); c.drawRoundRect(0f, 0f, w, low, q, q, cut.paint) }
+            return
+        }
         if (inset) { if (kind != Pane.RIM) c.drawRoundRect(0f, 0f, w, low, q, q, inner) }
         else if (kind != Pane.RIM) {
             if (kind == Pane.KEY) { val s = min(SPREAD * d, h * .32f); box.set(-s, -s + 2 * d, w + s, h + s + 2 * d); c.drawBitmap(shade, null, box, shadePaint) }
@@ -92,15 +106,24 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
         }
 
         /** 缩小、模糊、调色。换背景、主题色或深浅色时才算一次 */
-        fun bake(art: Art, dark: Boolean, accent: Color, base: Color, size: IntSize, density: Float, clear: Int, photo: Photo? = art.photo): GlassKit {
-            val w = (size.width / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2; val h = (size.height / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val own = (photo?.blur ?: 0) * .6f; val k = Frost.soften(clear)
+        fun bake(art: Art, dark: Boolean, accent: Color, base: Color, size: IntSize, density: Float, clear: Int, photo: Photo? = art.photo, flat: Boolean = false): GlassKit {
+            val (w, h) = grid(size, density); val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b.asImageBitmap()), Size(w.toFloat(), h.toFloat())) { paintWall(art, dark, accent, base, coarse = true, photo = photo) }
-            val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
-            val one = Frost.blur(px, w, h, sqrt(169f * k * k + own * own) / GRID); val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * k / GRID / 2)
+            val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); return cook(px, w, h, dark, size, density, clear, (photo?.blur ?: 0) * .6f, flat)
+        }
+        /** 用截下来的画面做，给弹窗用。shot 的宽高是格数的两倍 */
+        fun of(shot: Bitmap, dark: Boolean, size: IntSize, density: Float, clear: Int, flat: Boolean): GlassKit {
+            val px = IntArray(shot.width * shot.height); shot.getPixels(px, 0, shot.width, 0, 0, shot.width, shot.height)
+            return cook(Frost.half(px, shot.width, shot.height), shot.width / 2, shot.height / 2, dark, size, density, clear, 0f, flat)
+        }
+        fun grid(size: IntSize, density: Float) = Pair((size.width / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2, (size.height / density / GRID).roundToInt().coerceIn(16, 240) / 2 * 2)
+        private fun cook(px: IntArray, w: Int, h: Int, dark: Boolean, size: IntSize, density: Float, clear: Int, own: Float, flat: Boolean): GlassKit {
             fun bmp(a: IntArray, w: Int, h: Int) = Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888)
+            if (flat) { val one = Frost.blur(px, w, h, sqrt(FLAT * FLAT + own * own) / GRID); return GlassKit(bmp(one, w, h), bmp(Frost.card(one, dark), w, h), size, dark, density, true) }
+            val k = Frost.soften(clear); val one = Frost.blur(px, w, h, sqrt(169f * k * k + own * own) / GRID); val two = Frost.blur(Frost.half(one, w, h), w / 2, h / 2, 24f * k / GRID / 2)
             return GlassKit(bmp(Frost.thin(one, dark, clear), w, h), bmp(Frost.thick(two, dark, clear), w / 2, h / 2), size, dark, density)
         }
+        private const val FLAT = 22f
         private const val GRID = 5f
     }
 }
@@ -160,4 +183,33 @@ fun DrawScope.glassBackground(dark: Boolean, accent: Color) {
     blob(.86f, .52f, .33f, if (dark) accent.toward(Color.Black, .32f) else accent.toward(Color.White, .42f))
     blob(.14f, .66f, .30f, if (dark) Color(0xFF1A756E) else Color(0xFF9BE3D4))
     blob(.80f, .90f, .27f, if (dark) Color(0xFF5B3A9C) else Color(0xFFC2B2FF))
+}
+
+/**
+ * 盖在列表上面的标题栏：把底下滚过去的内容实时模糊（Android 12 以上）。
+ * 先缩成四分之一再模糊，只有这一小条，所以不会拖慢滚动。on 是 0 到 1，列表在最上面时是 0，完全看不到。
+ */
+@androidx.annotation.RequiresApi(31)
+@Composable
+fun Modifier.haze(list: GraphicsLayer, base: Color, dark: Boolean, on: () -> Float): Modifier {
+    val small = rememberGraphicsLayer(); val page = LocalPage.current
+    return this.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = on() }.drawBehind {
+        if (on() <= 0f) return@drawBehind
+        val r = 24.dp.toPx() / SMALL; small.renderEffect = BlurEffect(r, r, TileMode.Clamp)
+        small.record(size = IntSize((size.width / SMALL).roundToInt().coerceAtLeast(1), (size.height / SMALL).roundToInt().coerceAtLeast(1))) { scale(1 / SMALL, Offset.Zero) { drawRect(base, size = this@drawBehind.size); page?.kit?.let { it.draw(drawContext.canvas.nativeCanvas, if (it.flat) Pane.KEY else Pane.CARD, 0f, 0f, this@drawBehind.size.width, this@drawBehind.size.height, 0f) }; drawLayer(list) } }
+        scale(size.width / small.size.width, size.height / small.size.height, Offset.Zero) { drawLayer(small) }
+        drawRect(if (dark) Color(0x66000000) else Color(0x8CFFFFFF))
+        val f = 18.dp.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - f, size.height), blendMode = BlendMode.DstIn)
+    }
+}
+private const val SMALL = 4f
+
+/** 把整个画面缩小截一张，给弹窗当底。旧系统截不到就返回 null */
+suspend fun shoot(a: android.app.Activity, size: IntSize, density: Float): Bitmap? {
+    if (android.os.Build.VERSION.SDK_INT < 26 || size.width < 1 || size.height < 1) return null
+    val (w, h) = GlassKit.grid(size, density); val b = Bitmap.createBitmap(w * 2, h * 2, Bitmap.Config.ARGB_8888)
+    return kotlinx.coroutines.withTimeoutOrNull(150) { kotlinx.coroutines.suspendCancellableCoroutine { c ->
+        try { android.view.PixelCopy.request(a.window, b, { r -> if (c.isActive) c.resumeWith(Result.success(b.takeIf { r == android.view.PixelCopy.SUCCESS })) }, android.os.Handler(android.os.Looper.getMainLooper())) }
+        catch (_: IllegalArgumentException) { if (c.isActive) c.resumeWith(Result.success(null)) }
+    } }
 }

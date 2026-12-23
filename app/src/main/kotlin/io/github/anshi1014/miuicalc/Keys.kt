@@ -57,6 +57,10 @@ data class Look(
     val wall: String = "",
     /** 玻璃通透度 */
     val clear: Int = Frost.MID,
+    /** 高级材质：扁平样式也用高斯模糊 */
+    val frost: Boolean = true,
+    /** 主题色跟着壁纸 */
+    val auto: Boolean = true,
 ) {
     val isGlass get() = skin != "flat"
     val isCasio get() = layout == "casio"
@@ -65,4 +69,5 @@ data class Look(
 }
 data class Rules(val deg: Boolean = true, val first: String = "auto", val fix: Int = -1, val sep: Boolean = false, val pct: Boolean = false)
 class Preset(val name: String, val look: Look)
-class Past(val c: List<Node>, var r: List<Node>)
+/** 一条历史记录 */
+class Past(val c: List<Node>, val r: List<Node>, val pin: Boolean = false, val id: Long = ++last) { companion object { private var last = 0L } }

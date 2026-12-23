@@ -47,13 +47,22 @@ class CalcState {
     /* 撤销：算式每变一次记一步 */
     private class Step(val m: Mem, val row: Row, val i: Int)
     private val steps = ArrayDeque<Step>()
+    /** 撤销掉的，重做时拿回来；一有新的输入就清空 */
+    private val ahead = ArrayDeque<Step>()
     var canUndo by mutableStateOf(false); private set
+    var canRedo by mutableStateOf(false); private set
     private inline fun track(f: () -> Unit) {
         val b = Step(memOf(ed.root), ed.row, ed.i); f()
         if (b.m.same(ed.root) || (ed.empty && b.m.empty)) return
-        steps.addLast(b); if (steps.size > 80) steps.removeFirst(); canUndo = true
+        steps.addLast(b); if (steps.size > 80) steps.removeFirst(); ahead.clear(); marks()
     }
-    fun undo() { val b = steps.removeLastOrNull() ?: return; canUndo = steps.isNotEmpty(); taps = 0; egg(false); done = false; kept = null; err = null; ed.restore(b.m, b.row, b.i); update() }
+    private fun marks() { canUndo = steps.isNotEmpty(); canRedo = ahead.isNotEmpty() }
+    fun undo() = step(steps, ahead)
+    fun redo() = step(ahead, steps)
+    private fun step(from: ArrayDeque<Step>, to: ArrayDeque<Step>) {
+        val b = from.removeLastOrNull() ?: return; to.addLast(Step(memOf(ed.root), ed.row, ed.i)); marks()
+        taps = 0; egg(false); done = false; kept = null; err = null; ed.restore(b.m, b.row, b.i); update()
+    }
 
     private fun ctx() = Engine.Ctx(rules.deg, ans, vars, rules.pct)
     private fun changed() { rev++; save() }
@@ -107,7 +116,7 @@ class CalcState {
     }
     private fun equals() {
         if (done || ed.empty) return
-        try { val v = Engine.evaluate(ed.root, ctx()); show(v); done = true; ans = v; past.add(0, Past(ed.root.c.map { it.copy() }, form!!.c)); while (past.size > 100) past.removeAt(past.size - 1) }
+        try { val v = Engine.evaluate(ed.root, ctx()); show(v); done = true; ans = v; val h = Past(ed.root.c.map { it.copy() }, form!!.c); now = h.id; past.add(0, h); while (past.size > 100) past.removeAt(past.indexOfLast { !it.pin }.takeIf { it > 0 } ?: break) }
         catch (e: CalcError) { err = e.e; forms = emptyList(); form = null }
         changed()
     }
@@ -115,13 +124,28 @@ class CalcState {
         if (forms.isEmpty()) return
         if (forms.size < 2) return toast("这个结果只有一种写法", "This result has only one form")
         val f = if (kind != null) forms.find { it.kind == kind } ?: form!! else forms[(forms.indexOf(form) + 1) % forms.size]
-        form = f; kept = f.kind; if (done && past.isNotEmpty()) past[0] = Past(past[0].c, f.c); changed()
+        form = f; kept = f.kind; if (done) swap(now) { Past(it.c, f.c, it.pin, it.id) }; changed()
     }
     fun update() {
         forms = emptyList(); form = null
         if (!ed.empty && !ed.root.c.all { it.isCh("0123456789.") }) try { show(Engine.evaluate(ed.root, ctx())) } catch (_: CalcError) {}
         changed()
     }
+    /* 历史记录。past 按时间排，置顶的只是显示在前面 */
+    private var now = 0L
+    private var before: List<Past>? = null
+    /** 刚删掉几条，还可以撤销；0 就是没有 */
+    var gone by mutableIntStateOf(0); private set
+    val shownPast get() = past.filter { it.pin } + past.filter { !it.pin }
+    private fun swap(id: Long, f: (Past) -> Past) { val i = past.indexOfFirst { it.id == id }; if (i >= 0) past[i] = f(past[i]) }
+    private fun cut(f: (Past) -> Boolean) { val old = past.toList(); if (!past.removeAll(f)) return; if (before == null) before = old; gone = before!!.size - past.size; save() }
+    fun remove(id: Long) = cut { it.id == id }
+    /** 置顶的留着 */
+    fun clearPast() = cut { !it.pin }
+    fun pin(id: Long) { forget(); swap(id) { Past(it.c, it.r, !it.pin, it.id) }; save() }
+    fun restore() { val b = before ?: return; past.clear(); past.addAll(b); forget(); save() }
+    fun forget() { before = null; gone = 0 }
+
     fun applyRules(r: Rules) { rules = r; kept = null; if (done) { show(result!!); changed() } else update() }
     fun load(c: List<Node>) = track { done = false; kept = null; err = null; ed.reset(c); update() }
     fun insert(c: List<Node>) = track { begin(); err = null; ed.nodes(c); update() }

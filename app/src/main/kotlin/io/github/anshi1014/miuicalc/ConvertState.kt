@@ -65,7 +65,13 @@ class ConvState(private val s: CalcState) {
         if (id in hidden) { hidden.remove(id); order.add(id) } else if (order.size == 1) return s.toast("至少要留一个", "Keep at least one") else { order.remove(id); hidden.add(id) }
         s.save()
     }
-    fun reset() { place(emptyList(), emptyList()); s.save() }
+    fun reset() { place(emptyList(), emptyList()); frame = 1; round.clear(); s.save() }
+    /** 图标外框：0 无框，1 有框，2 整块；-1 是以前的用户还没选过，照旧 */
+    var frame by mutableIntStateOf(1)
+    val frameNow get() = if (frame >= 0) frame else if (s.look.isGlass) 1 else 0
+    /** 有框和整块的圆角各记各的，百分比 */
+    val round = mutableStateMapOf<Int, Int>()
+    fun corner(f: Int) = round[f] ?: if (f == 2) 30 else 46
     fun edit(on: Boolean) { editing = on; if (!on) s.save() }
 
     /* 汇率：打开汇率页才更新，一小时内不重复拿 */
@@ -83,6 +89,16 @@ class ConvState(private val s: CalcState) {
             if (r != null) { rates = r; saveRates(r) }; offline = r == null
         } catch (_: java.io.IOException) { offline = true } catch (_: org.json.JSONException) { offline = true } finally { busy = false }
     }
+    /** 同时显示的几种货币，按勾选的先后排 */
+    val cash = mutableStateListOf<String>().apply { addAll(CASH) }
+    fun cashNow(m: Measurement) = cash.filter { m.unit(it) != null }.let { l -> if (l.size >= 2) l else (l + CASH).distinct().filter { m.unit(it) != null }.take(2) }
+    fun toggleCash(m: Measurement, code: String) {
+        val l = cashNow(m); val i = l.indexOf(code); val on = act("money").coerceIn(l.indices)
+        if (i < 0) { cash.clear(); cash.addAll(l + code); return s.save() }
+        if (l.size <= 2) return s.toast("至少要留两种货币", "Keep at least two currencies")
+        if (i == on) choose(m, if (i == 0) 1 else 0)
+        val keep = l[act("money").coerceIn(l.indices)]; cash.clear(); cash.addAll(l - code); active["money"] = cash.indexOf(keep); s.save()
+    }
     fun measure(id: String = tool): Measurement? = if (id == "money") rates?.m else Units.of(id)
     private fun show(m: Measurement, x: Q, sep: Boolean = false) = if (m.id == "money") Fmt.cash(x, sep) else Fmt.num(x, sep)
 
@@ -93,7 +109,7 @@ class ConvState(private val s: CalcState) {
     private fun tooBig(max: Long) { val n = Fmt.group("$max", true); s.toast("最大是 $n", "The maximum is $n") }
 
     /* 单位 */
-    fun units(m: Measurement, side: Int): U { val d = if (side == 0) m.a else m.b; return m.unit(unit["${m.id}.$side"] ?: d) ?: m.unit(d) ?: m.units[side] }
+    fun units(m: Measurement, side: Int): U { if (m.id == "money") { val l = cashNow(m); return m.unit(l[side.coerceIn(l.indices)])!! }; val d = if (side == 0) m.a else m.b; return m.unit(unit["${m.id}.$side"] ?: d) ?: m.unit(d) ?: m.units[side] }
     fun setUnit(m: Measurement, side: Int, id: String) { if (units(m, 1 - side).id == id) unit["${m.id}.${1 - side}"] = units(m, side).id; unit["${m.id}.$side"] = id; s.save() }
     fun swap(m: Measurement) { val a = units(m, 0).id; val b = units(m, 1).id; unit["${m.id}.0"] = b; unit["${m.id}.1"] = a; s.save() }
     fun input(m: Measurement): Q = exact[m.id] ?: Typing.value(text[m.id] ?: "1")
@@ -138,12 +154,12 @@ class ConvState(private val s: CalcState) {
                 val n = Typing.number(raw(x), key, was, x.max, x.places) ?: return tooBig(x.max); text["$tool.${x.id}"] = n; if (x.keep) s.save()
             }
             else -> {
-                val m = measure() ?: return; if (key == "next") return swap(m)
+                val m = measure() ?: return; if (key == "next") return if (m.id == "money") choose(m, (act() + 1) % cashNow(m).size) else swap(m)
                 val n = Typing.number(text[m.id] ?: "1", key, was, neg = m.neg) ?: return tooBig(999_999_999_999_999); exact.remove(m.id); text[m.id] = n
             }
         }
     }
     /** 要存下来的文字，例如税率 */
     val kept get() = Tools.all.flatMap { (t, f) -> f.flatMap { it.fields }.filter { it.keep }.map { "$t.${it.id}" } }.toSet()
-    companion object { fun today() = GregorianCalendar().let { Day(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH)) } }
+    companion object { val CASH = listOf("MYR", "SGD", "USD", "CNY"); fun today() = GregorianCalendar().let { Day(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH)) } }
 }
