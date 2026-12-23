@@ -61,4 +61,15 @@ if part == 'tablet':
     shape(1600, 2560, 320, 0); tour('tabp'); casio('tabp'); edit('tabp'); shape(1600, 2560, 320, 1); tour('tabl'); casio('tabl'); sh('cmd uimode night no'); time.sleep(3); shot('tabl_22light'); go('Convert'); shot('tabl_23light'); go('Calculate'); go('Settings'); shot('tabl_24light'); back()
 if part == 'fold':
     shape(1768, 2208, 420, 0); tour('fold', False); casio('fold'); look('Flat'); shot('fold_25flat'); go('Convert'); shot('fold_26flat'); go('Calculate'); shape(1080, 2400, 420, 1); shot('land_27flat'); go('Settings'); shot('land_28flat'); back(); casio('flat')
+if part == 'flat':            # 没有液态玻璃时：扁平、普通玻璃，横屏和平板
+    look('Flat'); shape(1080, 2400, 420, 1); tour('flatl', False); casio('flatl'); sh('cmd uimode night no'); time.sleep(3); shot('flatl_22light'); go('Convert'); shot('flatl_23light'); go('Calculate')
+    look('Glass'); go('Settings'); seek('Liquid glass'); go('Liquid glass'); back(); time.sleep(1); shot('glassl_01'); go('Convert'); shot('glassl_02'); go('Currency'); time.sleep(2); shot('glassl_03'); back(); time.sleep(1); go('Calculate')
+    shape(1600, 2560, 320, 1); shot('glasst_01'); go('Settings'); shot('glasst_02'); back(); time.sleep(1); shape(1600, 2560, 320, 0); shot('glasst_03'); go('Convert'); shot('glasst_04'); go('Calculate')
+if part == 'nav':             # 三键导航时，弹窗最下面的按钮不能被挡住
+    sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton'); time.sleep(4); start(); W, H = size()
+    bar = int(48 * int(re.search(r'(\d+)', sh('wm density')).group(1)) / 160)
+    def low(tag, name):
+        x = tree(); q = [list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))) for n in re.findall(r'<node [^>]*>', x) if f'text="{name}"' in n]; H2 = 2400; shot(f'nav_{tag}'); ok(f'{tag} 没被导航栏挡住', bool(q) and q[-1][3] <= H2 - bar, f'{q[-1:]} 导航栏从 {H2 - bar} 开始')
+    go('Convert'); go('Date'); go('Start date'); low('日期', 'OK'); back(); time.sleep(1); back(); time.sleep(1); go('Currency'); time.sleep(2); go('Choose currencies'); low('货币', 'Done'); back(); time.sleep(1); back(); time.sleep(1); go('Calculate')
+    keys('AC 1 + 2 ='); go('History'); low('历史', 'Clear history'); back(); time.sleep(1); go('Settings'); seek('About Miucalc'); go('About Miucalc'); low('关于', 'Open-source licences')
 finish('宽屏 ' + part)
