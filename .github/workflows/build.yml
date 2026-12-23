@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [main, miuix]
+    # 只改网页和说明时，不用重新编译 App
+    paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
 
 permissions:
