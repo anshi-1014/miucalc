@@ -105,7 +105,7 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     }, { page, x, y ->
         // 水滴底下：工具页是玻璃条，设置页是卡片
         val c = drawContext.canvas.nativeCanvas; val m = 14.dp.toPx(); if (wall) page.kit?.draw(c, Pane.PILL, x, y, size.width, size.height, 13.dp.toPx()) else { c.save(); c.translate(-m, -m); page.kit?.floor(c, x - m, y - m, size.width + 2 * m, size.height + 2 * m, page.inset); c.restore() }
-    })) {
+    }, thumb, .2f)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
             names.forEachIndexed { i, t ->
                 val on = i == hover

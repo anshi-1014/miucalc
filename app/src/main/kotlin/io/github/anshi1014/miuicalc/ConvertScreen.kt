@@ -132,7 +132,7 @@ fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
         segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }, { held = it }) { b.haptic(); b.showConv(it == 1) }
     }.droplet({ press.value }, spot, { drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2)) }, { left ->
         val t = spot(this); val q = if (wet) 0f else press.value; val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = t.height * Press.THUMB / 2 * q; drawRoundRect(thumb.copy(alpha = thumb.alpha * left), Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(t.height / 2 - sy))
-    }, { page, x, y -> page.kit?.draw(drawContext.canvas.nativeCanvas, Pane.PILL, x, y, size.width, size.height, size.height / 2) })) {
+    }, { page, x, y -> page.kit?.draw(drawContext.canvas.nativeCanvas, Pane.PILL, x, y, size.width, size.height, size.height / 2) }, thumb, .2f)) {
         for ((i, t) in listOf(tr("计算", "Calculate"), tr("换算", "Convert")).withIndex()) {
             val on = b.convNear == (i == 1)
             Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = b.convOn == (i == 1); onClick { b.showConv(i == 1); true } }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {

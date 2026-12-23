@@ -79,7 +79,7 @@ fun WetToggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: Strin
                     val want = x > .5f; if (want != now) go(want) else scope.launch { at.animateTo(if (now) 1f else 0f, spring(.8f, 420f)) }
                 } finally { held = false }
             }
-        }.droplet({ p.value }, { val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()) }, { val k = at.value.coerceIn(0f, 1f); pill(off, 0f, 0f, size.width, size.height); if (k > 0) pill(ink.copy(alpha = ink.alpha * k), 0f, 0f, size.width, size.height) }, { left -> val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); knob(Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()), left) }, { page, x, y -> below(page, x, y) }, .45f))
+        }.droplet({ p.value }, { val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()) }, { val k = at.value.coerceIn(0f, 1f); pill(off, 0f, 0f, size.width, size.height); if (k > 0) pill(ink.copy(alpha = ink.alpha * k), 0f, 0f, size.width, size.height) }, { left -> val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); knob(Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()), left) }, { page, x, y -> below(page, x, y) }, Color.White, 0f, .45f))
     }
 }
 
@@ -105,6 +105,6 @@ fun WetSlide(title: String, range: IntRange, step: Int, value: Int, show: (Int) 
                     to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }
                 } finally { held = false; pulling = false }
             }
-        }.droplet({ p.value }, spot, { val h = 6.dp.toPx(); val t = (size.height - h) / 2; pill(off, 0f, t, size.width, h); val b = spot(this); pill(ink, 0f, t, b.center.x.coerceAtLeast(h), h) }, { left -> knob(spot(this), left) }, { page, x, y -> below(page, x, y) }, .45f))
+        }.droplet({ p.value }, spot, { val h = 6.dp.toPx(); val t = (size.height - h) / 2; pill(off, 0f, t, size.width, h); val b = spot(this); pill(ink, 0f, t, b.center.x.coerceAtLeast(h), h) }, { left -> knob(spot(this), left) }, { page, x, y -> below(page, x, y) }, Color.White, 0f, .45f))
     }
 }

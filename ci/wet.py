@@ -49,8 +49,15 @@ if part == 'd':               # 对照：同样的滚动，不开液态玻璃
     for r in range(12): go('Settings'); alive(f'进设置 {r}'); [swipe((w/2, h*.8), (w/2, h*.35), 180) for _ in range(5)]; [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; alive(f'设置来回滚 {r}'); back(); time.sleep(.6)
 if part == 'e':               # 每一页的样子
     def up(n=1): [swipe((w/2, h*.8), (w/2, h*.4), 400) for _ in range(n)]; time.sleep(1)
+    def held(p, name, move=0):     # 按住截图，水滴里面一定要看得到字
+        sh(f'input swipe {p[0]} {p[1]} {p[0] + move} {p[1]} 3500 & sleep 1.7; screencap -p /sdcard/a.png; wait'); f = f'{OUT}/{name}.png'; open(f, 'wb').write(adb('exec-out', 'cat', '/sdcard/a.png')); time.sleep(1)
+        try: from PIL import Image
+        except ImportError: os.system('pip install -q pillow --break-system-packages || pip install -q pillow'); from PIL import Image
+        g = Image.open(f).convert('L').crop((p[0] - int(26*dp), p[1] - int(7*dp), p[0] + int(26*dp), p[1] + int(7*dp))); lo, hi = g.getextrema(); ok(f'水滴里有字 {name}', hi - lo > 90, f'{lo}..{hi}')
     for th in ('light', 'dark'):
-        go('Settings'); [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; time.sleep(1); shot(f'{th}_1set')
+        held(K, f'{th}_0drop')
+        sh(f'input tap {C[0]} {C[1]}; sleep .12; screencap -p /sdcard/b.png'); open(f'{OUT}/{th}_0glide.png', 'wb').write(adb('exec-out', 'cat', '/sdcard/b.png')); time.sleep(1); tap('Calculate'); time.sleep(1)
+        go('Settings'); [swipe((w/2, h*.35), (w/2, h*.8), 180) for _ in range(5)]; time.sleep(1); shot(f'{th}_1set'); held(find('Glass'), f'{th}_1seg')
         s = find('Blur')
         if s: sh(f'input swipe {int(w*.3)} {int(s[1]+34*dp)} {int(w*.6)} {int(s[1]+34*dp)} 3500 & sleep 1.6; screencap -p /sdcard/a.png; wait'); open(f'{OUT}/{th}_2drag.png', 'wb').write(adb('exec-out', 'cat', '/sdcard/a.png')); alive('拖滑杆')
         up(); shot(f'{th}_3set'); up(); shot(f'{th}_4set'); up(); up(); shot(f'{th}_5set')

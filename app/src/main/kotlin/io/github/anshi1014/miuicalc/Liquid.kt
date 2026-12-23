@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
@@ -94,12 +96,12 @@ half4 main(float2 q) {
 }
 """
 private const val DROP_SHADER = """
-uniform shader content; uniform float2 size; uniform float r, H, A, u, dark;
+uniform shader content; uniform float2 size; uniform float r, H, A, u, dark, on;
 $SHAPE
 half4 main(float2 q) {
     float2 h = size * 0.5; float2 p = q - h; float d = sd(p, h, r); float a = clamp(0.5 - d, 0.0, 1.0); if (a <= 0.0) return half4(0.0);
     float2 g = grad(p, h, min(r * 1.5, min(h.x, h.y))); half4 c = content.eval(bend(p, h, r, d, g, H, A) + h);
-    return half4(clamp(shine(c.rgb, d, g, u, H, dark), 0.0, 1.0), 1.0) * half(a);
+    return half4(clamp(mix(c.rgb, shine(c.rgb, d, g, u, max(H, 0.01), dark), half(on)), 0.0, 1.0), 1.0) * half(a);
 }
 """
 
@@ -155,26 +157,27 @@ fun tug(v: Float, s: Float) = s * tanh(.05f * v / s)
 
 /**
  * 分段按钮的滑块。平常照旧画；液态玻璃时按住或滑动就变成一滴水，放大一点，把底下的字弯进来。
- * box 是滑块的位置，back 画轨道，thumb 画平常的滑块（传进来的是还剩多少），under 画轨道下面的东西。
+ * box 是滑块的位置，back 画轨道，thumb 画平常的滑块（传进来的是还剩多少），under 画轨道下面的东西，fill 是滑块平常的颜色。
+ * 没有淡入淡出：水滴从滑块原来的大小、圆角和颜色开始，慢慢变大、变透明、开始折射，松手原路回去。
  */
 @Composable
-fun Modifier.droplet(p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, grow: Float = .3f): Modifier {
+fun Modifier.droplet(p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, fill: Color, keep: Float = 0f, grow: Float = .3f): Modifier {
     val page = LocalPage.current; val wet = page?.kit?.wet
     if (!canLiquid || page == null || wet == null) return drawBehind { back(this); thumb(this, 1f) }
-    return wetDrop(page, wet, p, box, back, thumb, under, grow)
+    return wetDrop(page, wet, p, box, back, thumb, under, fill, keep, grow)
 }
 @RequiresApi(33)
 @Composable
-private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, grow: Float): Modifier {
+private fun Modifier.wetDrop(page: Page, wet: Wet, p: () -> Float, box: DrawScope.() -> Rect, back: DrawScope.() -> Unit, thumb: DrawScope.(Float) -> Unit, under: DrawScope.(Page, Float, Float) -> Unit, fill: Color, keep: Float, grow: Float): Modifier {
     val words = rememberGraphicsLayer(); val drop = rememberGraphicsLayer(); val shader = remember { RuntimeShader(DROP_SHADER) }; val me = remember { arrayOfNulls<LayoutCoordinates>(1) }; val dark = page.kit?.dark == true
     return this.onGloballyPositioned { me[0] = it }.drawWithContent {
         val q = p(); val a = q.coerceIn(0f, 1f); back(this); thumb(this, 1 - a); if (a < .01f) { drawContent(); return@drawWithContent }
         shot(words) { this@drawWithContent.drawContent() }; drawLayer(words)
         val t = box(this); val z = 1 + grow * q; val w = t.width * z; val h = t.height * z; val l = t.center.x - w / 2; val o = t.center.y - h / 2; val r = min(h / 2, 8.dp.toPx() + (h / 2 - 8.dp.toPx()) * a.coerceAtLeast(if (t.height < 31.dp.toPx()) 1f else 0f))
         val at = page.where(me[0]); val whole = size
-        shot(drop, IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawLayer(words) } }
-        shader.setFloatUniform("size", w, h); shader.setFloatUniform("r", r); shader.setFloatUniform("H", min(11.dp.toPx(), h / 2) * a); shader.setFloatUniform("A", min(15.dp.toPx(), wet.amount) * a); shader.setFloatUniform("u", density); shader.setFloatUniform("dark", if (dark) 1f else 0f)
-        drop.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect(); drop.alpha = a
+        shot(drop, IntSize(ceil(w).toInt(), ceil(h).toInt())) { inset(-l, -o, size.width + l - whole.width, size.height + o - whole.height) { wet.flat(drawContext.canvas.nativeCanvas, at.x, at.y); under(this, page, at.x, at.y); back(this); drawRect(fill.copy(alpha = fill.alpha * (1 - (1 - keep) * a)), Offset(l, o), Size(w, h)); drawLayer(words) } }
+        shader.setFloatUniform("size", w, h); shader.setFloatUniform("r", r); shader.setFloatUniform("H", min(11.dp.toPx(), h / 2) * a); shader.setFloatUniform("A", min(15.dp.toPx(), wet.amount) * a); shader.setFloatUniform("u", density); shader.setFloatUniform("dark", if (dark) 1f else 0f); shader.setFloatUniform("on", a)
+        drop.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
         translate(l, o) { drawLayer(drop) }
     }
 }
@@ -197,8 +200,8 @@ fun Modifier.seam(left: () -> Int): Modifier {
 @RequiresApi(31)
 private fun ContentDrawScope.soft(all: androidx.compose.ui.graphics.layer.GraphicsLayer, small: androidx.compose.ui.graphics.layer.GraphicsLayer, b: Float, top: Float, k: Float) {
     val n = 3f; val r = 7.dp.toPx() / n; val m = 20.dp.toPx(); val area = Size(size.width + 2 * m, b + 2 * m)
-    small.renderEffect = BlurEffect(r, r, TileMode.Decal); shot(small, IntSize(ceil(area.width / n).toInt(), ceil(area.height / n).toInt())) { scale(1 / n, androidx.compose.ui.geometry.Offset.Zero) { translate(m, m - top) { drawLayer(all) } } }
-    masked(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Black.copy(alpha = k), 1f to Color.Transparent, startY = top, endY = size.height)) { translate(-m, top - m) { scale(n, androidx.compose.ui.geometry.Offset.Zero) { drawLayer(small) } } }
+    small.renderEffect = BlurEffect(r, r, TileMode.Decal); shot(small, IntSize(ceil(area.width / n).toInt(), ceil(area.height / n).toInt())) { scale(1 / n, Offset.Zero) { translate(m, m - top) { drawLayer(all) } } }
+    masked(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Black.copy(alpha = k), 1f to Color.Transparent, startY = top, endY = size.height)) { translate(-m, top - m) { scale(n, Offset.Zero) { drawLayer(small) } } }
 }
 /** 画完再乘上一张渐变的蒙版 */
 private inline fun DrawScope.masked(mask: Brush, crossinline block: DrawScope.() -> Unit) {
@@ -208,5 +211,9 @@ private inline fun DrawScope.masked(mask: Brush, crossinline block: DrawScope.()
 /**
  * 把一段画面存进图层。密度要先抄成固定的数字再交给图层：直接交出去的是「正在画的这个范围」，
  * 图层套图层时两边会互相问密度，问到堆栈溢出。
+ * 画的时候要把外面这一层的画布换成图层的，不然 drawContent 会直接画到屏幕上，图层里是空的。
  */
-fun DrawScope.shot(to: androidx.compose.ui.graphics.layer.GraphicsLayer, area: IntSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), block: DrawScope.() -> Unit) = to.record(androidx.compose.ui.unit.Density(density, fontScale), layoutDirection, area, block)
+fun DrawScope.shot(to: androidx.compose.ui.graphics.layer.GraphicsLayer, area: IntSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), block: DrawScope.() -> Unit) {
+    val host = this
+    to.record(androidx.compose.ui.unit.Density(density, fontScale), layoutDirection, area) { host.draw(drawContext.density, drawContext.layoutDirection, drawContext.canvas, drawContext.size, drawContext.graphicsLayer, block) }
+}
