@@ -8,6 +8,8 @@
 
 ![Miucalc 界面预览](docs/preview.zh-CN.jpg)
 
+![液态玻璃和横屏排法](docs/liquid.jpg)
+
 ## 下载
 
 到 [Releases](https://github.com/anshi-1014/miucalc/releases/latest) 下载最新的 `.apk`，安卓 7.0 以上可用。

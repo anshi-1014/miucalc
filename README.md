@@ -8,6 +8,8 @@ A HyperOS-style scientific calculator and unit converter for Android, built with
 
 ![Miucalc screenshots](docs/preview.jpg)
 
+![Liquid glass and the landscape layout](docs/liquid.jpg)
+
 ## Download
 
 Get the latest `.apk` from [Releases](https://github.com/anshi-1014/miucalc/releases/latest). It needs Android 7.0 or later.
