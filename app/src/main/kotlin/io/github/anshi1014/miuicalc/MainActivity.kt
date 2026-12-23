@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -223,10 +224,10 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 val title = when (sheet) { Sheet.DROP -> tr("删除这张照片？", "Delete this photo?"); Sheet.HISTORY -> tr("历史记录", "History"); Sheet.CLEAR -> tr("清空历史记录？", "Clear history?"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> if (s.conv.tool == "money") tr("选择货币", "Choose currencies") else tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 CompositionLocalProvider(LocalPage provides sheetPage.takeIf { gs }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
-                    CompositionLocalProvider(LocalPage provides inSheet.takeIf { gs }) { Column(Modifier.fillMaxWidth().padding(bottom = 16.dp + if (Build.VERSION.SDK_INT < 30) navBar else 0.dp)) {
+                    CompositionLocalProvider(LocalPage provides inSheet.takeIf { gs }) { Column(Modifier.fillMaxWidth().then(if (shape.low) Modifier.heightIn(max = (shape.h - 96).dp).verticalScroll(androidx.compose.runtime.key(sheet) { androidx.compose.foundation.rememberScrollState() }) else Modifier).padding(bottom = if (navBar > 0.dp) navBar + 8.dp else 16.dp)) {     // 横放时很矮，放不下就滚动
                         when (sheet) { Sheet.DROP -> Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             TextButton(tr("取消", "Cancel"), close, Modifier.weight(1f)); TextButton(tr("删除", "Delete"), { dropping?.let { p -> s.photos.removeAll { it.id == p.id }; Walls.drop(ctx, p.id); if (s.look.wall == p.wall) s.applyLook(s.look.copy(wall = "", kop = if (!l.isGlass && l.kop == 70) 100 else l.kop)) else s.save() }; close() }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                        }; Sheet.HISTORY -> History(b, { open(Sheet.CLEAR) }, close); Sheet.CLEAR -> ClearHistory(s) { open(Sheet.HISTORY) }; Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(accent) { set(s.look.copy(accent = it, auto = false), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
+                        }; Sheet.HISTORY -> History(b, { open(Sheet.CLEAR) }, close); Sheet.CLEAR -> ClearHistory(s) { open(Sheet.HISTORY) }; Sheet.VARS -> Vars(b, close); Sheet.PICK -> PickKey(b, pal, picking, close); Sheet.COLOR -> Colour(accent) { set(s.look.copy(accent = it, auto = false), false); close() }; Sheet.SAVE -> SaveLook(s, close); Sheet.LICENSE -> Licenses((b.H * if (shape.low) .5f else .6f).dp); Sheet.ABOUT -> About(s, { open(Sheet.UPDATE) }) { open(Sheet.LICENSE) }; Sheet.UPDATE -> UpdateNotes(s, (b.H * if (shape.low) .28f else .42f).dp, close); Sheet.UNIT -> PickUnit(b, side, (b.H * if (shape.low) .32f else .6f).dp, close); Sheet.DATE -> PickDate(b, close) }
                     } }
                 } }
             }
@@ -259,7 +260,7 @@ private fun Vars(b: Board, close: () -> Unit) {
     val s = b.s
     Panel(Modifier.fillMaxWidth()) {
         for (n in listOf("A", "B", "C", "D", "E", "F", "M")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(n, Modifier.width(30.dp), color = MiuixTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(n, Modifier.width(30.dp), color = vivid(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { s.insertVar(n); close() }, contentAlignment = Alignment.CenterStart) { MathImage(b, s.vars[n]?.let { s.short(it) } ?: chars("0"), 20f, minOf(b.W, 640f) - 190) }
             TextButton(tr("存入", "Store"), { if (s.store(n)) s.toast("已存到 $n", "Stored in $n") else s.toast("先算出一个结果再存", "Work out a result first, then store it") }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
         }

@@ -99,6 +99,8 @@ class Board(val s: CalcState, val pen: Pen) {
     val wide get() = W >= Shape.WIDE; private val low get() = wide && H < Shape.LOW
     /** 顶部一排有多高 */
     val head get() = if (low) 54f else 56f
+    /** 显示区的顶端。平板直放的经典样式很高，屏幕那一块只留一截，不会空空一大片 */
+    val roof get() = max(insTop + head, if (wide && s.look.isCasio) padTop - 364 else 0f)
     /** 撤销和重做放得进顶部一排 */
     val roomy get() = W - insL - insR >= 636f
     private var baseTop = 0f
@@ -136,7 +138,7 @@ class Board(val s: CalcState, val pen: Pen) {
     private fun broad(): Pair<Float, List<Rect6>> {
         val l = s.look; val n = l.gap.toFloat(); val cas = l.isCasio; val sz = l.size / 100f; val avail = H - insTop - insBottom; val m = if (low) 12f else 20f; val left = insL + m; val b = H - insBottom - if (low) 8 else 16
         val rows = if (cas) 4 else 5; val a = if (cas) 6 else 5; val z = if (cas) 5 else 4; val g = if (cas) 13 + min(n, 5f) else if (low) min(n, 7f) else n
-        val tot = if (low) { val room = avail - head - 8; min((room - (avail * .24f).coerceIn(72f, 96f)) * sz, room - 60) } else min(min(avail * .54f, rows * 88f + (rows - 1) * g) * sz, avail - head - 150)
+        val tot = if (low) { val room = avail - head - 8; min((room - (avail * .24f).coerceIn(72f, 96f)) * sz, room - 60) } else min(min(avail * .54f, rows * (if (cas) 118f else 88f) + (rows - 1) * g) * sz, avail - head - 150)
         val h = (tot - (if (cas) rows else rows - 1) * g) / rows; val mid = n * 2.2f; val w = (W - insL - insR - 2 * m - (a + z - 2) * n - mid) / (a + z); val top = b - tot; val out = ArrayList<Rect6>()
         for (part in 0..1) for (r in 0 until rows) for (i in 0 until if (part == 0) a else z) {
             val f = if (part == 0) min(h * .43f, w * .3f).coerceIn(9f, 22f) else min(h * if (low) .52f else .46f, w * .4f).coerceIn(14f, 34f)
@@ -214,7 +216,7 @@ class Board(val s: CalcState, val pen: Pen) {
 
     fun display() {
         if (W <= 0) return
-        val cas = s.look.isCasio; val px = if (cas) 28f else 24f; val lx = insL + px; val rx0 = W - insR - px; val w = rx0 - lx; val av = max(if (low) 44f else 60f, padTop - insTop - head - (if (cas) 22 else 12) - if (s.look.vy == "split") 10 else 0); val fs = s.look.fs / 100f * if (low) 1.05f else if (wide) 1.5f else (W / 390).coerceIn(.85f, 1.35f)
+        val cas = s.look.isCasio; val px = if (cas) 28f else 24f; val lx = insL + px; val rx0 = W - insR - px; val w = rx0 - lx; val av = max(if (low) 44f else 60f, padTop - roof - (if (cas) 22 else 12) - if (s.look.vy == "split") 10 else 0); val fs = s.look.fs / 100f * if (low) 1.05f else if (wide) 1.5f else (W / 390).coerceIn(.85f, 1.35f)
         val bot = if (cas) -20f else -14f; val list = ArrayList<Item>(); var rh = if (s.err != null) 34f else 0f; var res: Box? = null
         fun at(a: String, bw: Float) = when (a) { "l" -> lx; "c" -> (lx + rx0 - bw) / 2; else -> rx0 - bw }
         s.form?.let { f ->
@@ -239,7 +241,7 @@ class Board(val s: CalcState, val pen: Pen) {
     var zh = true
     var errY = 0f; private set
     /** 算式(0)和结果(1)贴着哪里：键盘上沿是 0，显示区顶端是负数。这样键盘展开时字不会晃 */
-    fun anchor(g: Int): Float { val r = padTop - insTop - head; return when (s.look.vy) { "mid" -> -r / 2; "split" -> if (g == 0) -r else 0f; else -> 0f } }
+    fun anchor(g: Int): Float { val r = padTop - roof; return when (s.look.vy) { "mid" -> -r / 2; "split" -> if (g == 0) -r else 0f; else -> 0f } }
 
     private fun vertical(d: Int) {
         val c = cur() ?: return; fun mid(q: Caret) = q.y - q.z * .3f
@@ -272,7 +274,7 @@ class Board(val s: CalcState, val pen: Pen) {
                 val dt = max(1L, t - lt); vel = lerp(vel, (y - ly) / dt * 1000, .5f); lt = t; ly = y
                 drag.move(y); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
             } else if (live && swipe == null && !s.look.isCasio && !wide && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y, span); ly = y; vel = 0f; lt = t; release() }
-            else if (live && abs(dx) > 60) release()
+            else if (live && (abs(dx) > 60 || wide && abs(dy) > 60)) release()
             else if (live && liquid && c != null && Motion.on) { c.ox.snap(dx); c.oy.snap(dy); c.tx = x - c.px; c.ty = y - c.py - lift; kick() }
         }
         override fun up(cancel: Boolean) {

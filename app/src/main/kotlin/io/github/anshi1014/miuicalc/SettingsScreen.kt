@@ -251,7 +251,7 @@ fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
     val no = tr("跳过这个版本", "Skip this version")
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh)).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = vivid(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             Box(Modifier.size(38.dp).clickable(role = Role.Button, onClick = skip).semantics { contentDescription = no }, contentAlignment = Alignment.Center) { Text("×", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 18.sp) }
         }
     }
@@ -260,7 +260,7 @@ fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
 @Composable
 fun UpdateNotes(s: CalcState, maxH: androidx.compose.ui.unit.Dp, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current; val r = remember { s.found } ?: return
-    Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Text("${version(ctx)}  →  ${r.version}", Modifier.fillMaxWidth().padding(bottom = 12.dp), color = vivid(), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     if (r.notes.isNotEmpty()) Panel(Modifier.fillMaxWidth()) { Text(r.notes, Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()).padding(16.dp), fontSize = 14.sp) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(tr("跳过这个版本", "Skip this version"), { s.skip = r.version; s.found = null; s.save(); close() }, Modifier.weight(1f))

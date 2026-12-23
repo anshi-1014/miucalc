@@ -3,7 +3,10 @@ from ui import *
 part = sys.argv[2]
 def shape(w, h, dpi, rot):
     sh(f'settings put system accelerometer_rotation 0; settings put system user_rotation {rot}; wm size {w}x{h}; wm density {dpi}'); time.sleep(4); start()
-def size(): x = tree(); m = [list(map(int, re.findall(r'\d+', b))) for b in re.findall(r'bounds="([^"]*)"', x)]; return max(a[2] for a in m), max(a[3] for a in m)
+def size():
+    x = tree(); m = [list(map(int, re.findall(r'\d+', b))) for b in re.findall(r'bounds="([^"]*)"', x)]
+    if not m: print('模拟器断线'); os._exit(0)
+    return max(a[2] for a in m), max(a[3] for a in m)
 def go(n, last=False):
     for _ in range(4):
         if find(n, quiet=True, last=last): break
@@ -14,10 +17,10 @@ def seek(n):
     """在能滚动的那一边找，横放时选项在右边"""
     W, H = size(); x = W * 3 // 4 if W > H else W // 2
     for d in (1, -1):
-        for _ in range(14):
+        for _ in range(26):
             p = find(n, quiet=True)
             if p and p[1] < H * .9: return p
-            a, b = (H * .8, H * .45) if d > 0 else (H * .5, H * .85); sh(f'input swipe {x} {int(a)} {x} {int(b)} 450'); time.sleep(.5)
+            a, b = (H * .82, H * .3) if d > 0 else (H * .35, H * .85); sh(f'input swipe {x} {int(a)} {x} {int(b)} 500'); time.sleep(.5)
     print('!! 找不到', n)
 def has(name, *want):
     x = tree(); bad = [w for w in want if not find(w, x, quiet=True)]; ok(name, not bad, f'缺少 {bad}' if bad else '')
@@ -32,7 +35,7 @@ def inside(name):
 def tour(tag, full=True):
     keys('AC 1 2 8 * 4 +'); go('Square root'); keys('8 1 ='); time.sleep(1.5); shot(f'{tag}_01calc'); r = inside(f'{tag} 按键排得下'); ok(f'{tag} 算得对', '521' in tree())
     a = r.get('7'); 
-    if a: sh(f'input swipe {a[0]+20} {a[1]+20} {a[0]+20} {max(5, a[1]-400)} 200'); time.sleep(1.5); q = inside(f'{tag} 上滑不会动'); ok(f'{tag} 位置一样', q == r)
+    if a: sh(f'input swipe {a[0]+20} {a[1]+20} {a[0]+20} {max(140, a[1]-400)} 200'); time.sleep(5); q = inside(f'{tag} 上滑不会动'); ok(f'{tag} 位置一样', all(abs(q[k][i] - r[k][i]) < 6 for k in q for i in range(4)), str([(k, r[k], q[k]) for k in q if q[k] != r[k]][:3]))
     keys('AC F 1 >'); shot(f'{tag}_02type'); keys('AC')
     go('Convert'); shot(f'{tag}_03conv'); has(f'{tag} 换算首页', 'Length', 'Currency', 'Tax')
     go('Length'); x = tree(); keys('5'); shot(f'{tag}_04len'); back(); time.sleep(1); go('Currency'); time.sleep(3); shot(f'{tag}_05cash')

@@ -319,7 +319,7 @@ private fun Num(b: Board, t: String, on: Boolean, big: Float, modifier: Modifier
     val l = b.s.look; val copy = tr("复制", "Copy")
     val touch = if (pick != null) Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = pick) else Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClickLabel = copy, onLongClick = { b.haptic(); b.copy(t.replace('−', '-')) }, onClick = {})
     Box(modifier.then(touch).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
-        Text(t, color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(10.sp, big.sp, 1.sp), fontFamily = l.family(), fontWeight = FontWeight(l.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        Text(t, color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(10.sp, big.sp, 1.sp), fontFamily = l.family(), fontWeight = FontWeight(l.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
 }
 
@@ -356,7 +356,7 @@ private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
     val m = r.m; val list = c.cashNow(m); val at = c.act(m.id).coerceIn(list.indices); val main = m.unit(list[at])!!
     Panel(Modifier.fillMaxWidth()) {
         list.forEachIndexed { i, code -> key(code) {
-            val u = m.unit(code)!!; val on = i == at; val ink = MiuixTheme.colorScheme.primary
+            val u = m.unit(code)!!; val on = i == at; val ink = vivid()
             Row(Modifier.fillMaxWidth().height(if (b.short) 52.dp else 62.dp).clickable(role = Role.RadioButton) { b.haptic(); c.choose(m, i) }.semantics { selected = on }.padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.46f)) {
                     Text(tr(u.zh, u.en), color = if (on) ink else MiuixTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -367,7 +367,7 @@ private fun MoneyBody(b: Board, onUnit: (Int) -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         } }
         Row(Modifier.fillMaxWidth().height(46.dp).clickable(role = Role.Button) { onUnit(at) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Plus, null, Modifier.size(18.dp), MiuixTheme.colorScheme.primary); Text(tr("选择货币", "Choose currencies"), Modifier.padding(start = 10.dp), color = MiuixTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Icon(Icons.Plus, null, Modifier.size(18.dp), vivid()); Text(tr("选择货币", "Choose currencies"), Modifier.padding(start = 10.dp), color = vivid(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
     }
     val day = list.mapNotNull { r.date[it] }.minOrNull() ?: ""
@@ -394,7 +394,7 @@ private fun RadixBody(b: Board) {
             val on = i == c.act(); val t = Radix.show(Radix.text(c.radix, r), r, b.s.rules.sep)
             Row(Modifier.fillMaxWidth().heightIn(min = if (b.short) 54.dp else 62.dp).clickable(role = Role.RadioButton) { c.pick(i) }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = if (b.short) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(92.dp)) { Text(names[i].first, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text(names[i].second, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 12.sp) }
-                Text(t, Modifier.weight(1f), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
+                Text(t, Modifier.weight(1f), color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, fontSize = (if (t.length <= 14) 25 else if (t.length <= 26) 18 else 14).sp, fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End)
             }
             if (i < 3) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -407,7 +407,7 @@ private fun InRow(b: Board, name: String, value: String, unit: String, on: Boole
         Text(name, Modifier.weight(.45f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         Box(Modifier.weight(.55f), contentAlignment = Alignment.CenterEnd) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, Modifier.weight(1f, false), color = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(11.sp, 22.sp, 1.sp), fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text(value, Modifier.weight(1f, false), color = if (on) vivid() else MiuixTheme.colorScheme.onSurface, autoSize = TextAutoSize.StepBased(11.sp, 22.sp, 1.sp), fontFamily = b.s.look.family(), fontWeight = FontWeight(b.s.look.wt), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (unit.isNotEmpty()) Text(unit, Modifier.padding(start = 6.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
             }
         }
@@ -534,7 +534,7 @@ fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
     Panel(Modifier.fillMaxWidth()) {
         LazyColumn(Modifier.heightIn(max = maxH), rememberLazyListState(maxOf(0, m.units.indexOfFirst { it.id == cur } - 3))) {
             items(list.size) { i ->
-                val u = list[i]; val on = u.id == cur; val ink = if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+                val u = list[i]; val on = u.id == cur; val ink = if (on) vivid() else MiuixTheme.colorScheme.onSurface
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.RadioButton) { c.setUnit(m, side, u.id); close() }.semantics { selected = on }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(u.zh, u.en), Modifier.weight(1f), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     val v = c.text(m, u)
@@ -550,13 +550,13 @@ fun PickUnit(b: Board, side: Int, maxH: Dp, close: () -> Unit) {
 fun PickDate(b: Board, close: () -> Unit) {
     val c = b.s.conv; val zh = LocalZh.current; val start = if (c.picking == 0) c.from else c.to
     var y by remember { mutableIntStateOf(start.y) }; var m by remember { mutableIntStateOf(start.m) }; var d by remember { mutableIntStateOf(start.d) }
-    val day = Day.safe(y, m, d); val style = MiuixTheme.textStyles.title3
-    Text("${day.text(zh)}  ${day.weekText(zh)}", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MiuixTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    val day = Day.safe(y, m, d); val style = MiuixTheme.textStyles.title3; val seen = if (shapeNow().low) 3 else 5
+    Text("${day.text(zh)}  ${day.weekText(zh)}", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = vivid(), fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Panel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 8.dp)) {
-            val year = @Composable { w: Modifier -> NumberPicker(day.y, { y = it }, w, range = Day.MIN..Day.MAX, label = { if (zh) "$it 年" else "$it" }, textStyle = style) }
-            val month = @Composable { w: Modifier -> NumberPicker(day.m, { m = it }, w, range = 1..12, label = { if (zh) "$it 月" else monthEn[it - 1] }, wrapAround = true, textStyle = style) }
-            val date = @Composable { w: Modifier -> NumberPicker(day.d, { d = it }, w, range = 1..Day.len(day.y, day.m), label = { if (zh) "$it 日" else "$it" }, wrapAround = true, textStyle = style) }
+            val year = @Composable { w: Modifier -> NumberPicker(day.y, { y = it }, w, range = Day.MIN..Day.MAX, label = { if (zh) "$it 年" else "$it" }, textStyle = style, visibleItemCount = seen) }
+            val month = @Composable { w: Modifier -> NumberPicker(day.m, { m = it }, w, range = 1..12, label = { if (zh) "$it 月" else monthEn[it - 1] }, wrapAround = true, textStyle = style, visibleItemCount = seen) }
+            val date = @Composable { w: Modifier -> NumberPicker(day.d, { d = it }, w, range = 1..Day.len(day.y, day.m), label = { if (zh) "$it 日" else "$it" }, wrapAround = true, textStyle = style, visibleItemCount = seen) }
             if (zh) { year(Modifier.weight(1f)); month(Modifier.weight(1f)); date(Modifier.weight(1f)) } else { date(Modifier.weight(1f)); month(Modifier.weight(1f)); year(Modifier.weight(1f)) }
         }
     }

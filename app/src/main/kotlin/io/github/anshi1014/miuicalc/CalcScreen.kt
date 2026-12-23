@@ -128,7 +128,7 @@ fun DrawScope.keyCap(pen: Pen, look: Look, pal: Palette, id: String, deg: Boolea
 fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
     val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = ins.getTop(density) / density.density; val ib = ins.getBottom(density) / density.density; val il = ins.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density; val ir = ins.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density
-    LaunchedEffect(px, it, ib, il, ir) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib, il, ir) }
+    LaunchedEffect(px, it, ib, il, ir) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib, max(il, ir), max(il, ir)) }
     LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && !b.convOn) { b.blink = !b.blink; b.kick() } } }
 
     Box(Modifier.fillMaxSize().onSizeChanged { px = it }) {
@@ -217,16 +217,16 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
 /** 小横条左边的撤销和重做，有东西可以撤销或重做才出现；经典样式放在屏幕左上角 */
 @Composable
 private fun Undo(b: Board, pal: Palette) {
-    val s = b.s; val can = (s.canUndo || s.canRedo) && !s.editing; val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
+    val sh = shapeNow(); val lone = sh.wide && b.roomy; val s = b.s; val can = (s.canUndo || s.canRedo) && !s.editing; val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
     Row(Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); if (b.wide && b.roomy) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + b.head / 2 - (if (b.head < 55) 12.5f else 15.5f)) * density).roundToInt()) else IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
-        Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal) { b.undo() }
-        if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal) { b.redo() }
+        Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal, lone) { b.undo() }
+        if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal, lone) { b.redo() }
     }
 }
 @Composable
-private fun Mark(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, on: Boolean, a: Float, pal: Palette, click: () -> Unit) {
+private fun Mark(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, on: Boolean, a: Float, pal: Palette, lone: Boolean, click: () -> Unit) {
     val dim by animateFloatAsState(if (on) .62f else .22f, label = "dim")
-    Box(Modifier.size(48.dp, 31.dp).graphicsLayer { alpha = a }.clip(CircleShape).clickable(enabled = on, role = Role.Button, onClick = click).then(if (on) Modifier.semantics { contentDescription = name } else Modifier), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), Color(if (pal.casio) pal.show else pal.ink).copy(alpha = dim)) }
+    Box(Modifier.size(48.dp, 31.dp).graphicsLayer { alpha = a }.clip(CircleShape).clickable(enabled = on, role = Role.Button, onClick = click).then(if (on) Modifier.semantics { contentDescription = name } else Modifier), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), Color(if (pal.casio && !lone) pal.show else pal.ink).copy(alpha = dim)) }
 }
 
 private fun DrawScope.egg(b: Board, paint: Paint) {
@@ -235,7 +235,7 @@ private fun DrawScope.egg(b: Board, paint: Paint) {
 }
 
 fun DrawScope.show(b: Board, pal: Palette) {
-    val g = drawContext.canvas.nativeCanvas; val pen = b.pen; g.save(); g.scale(density, density); val top = b.insTop + b.head; val lx = b.insL; val rx = b.W - b.insR
+    val g = drawContext.canvas.nativeCanvas; val pen = b.pen; g.save(); g.scale(density, density); val top = b.roof; val lx = b.insL; val rx = b.W - b.insR
     if (b.lcd.v > .01f) { pen.rect(g, lx + 12f, top, rx - lx - 24, max(0f, b.padTop - top - 4), 18f, 0xFFB3BEA8.toInt(), b.lcd.v); pen.rect(g, lx + 13f, top + 2, rx - lx - 26, max(0f, b.padTop - top - 7), 17f, 0xFFC8D2BE.toInt(), b.lcd.v) }
     if (!b.s.look.isCasio && !b.s.editing && !b.wide) pen.rect(g, b.W / 2 - 20, b.padTop + 11, 40f, 4f, 2f, pal.sub, 1 - b.lcd.v)
     g.save(); val m = if (pal.casio) 16f else 0f; g.clipRect(lx + m, top - 6, rx - m, max(top, b.padTop)); g.translate(0f, b.padTop)
