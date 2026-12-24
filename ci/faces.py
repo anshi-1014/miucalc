@@ -6,7 +6,7 @@ def go(n):
 def entry(): return re.findall(r'miuicalc/?(?:io\.github\.anshi1014\.miuicalc)?\.((?:Main|Icon)\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}' if api > 25 else f'pm dump {PKG} | grep -A9 "enabledComponents"'))
 def launch(): sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(4)
 def home(): sh('input keyevent 3'); time.sleep(6)
-print('一开始', entry(), sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}')[:300]); start(); tap('Settings'); time.sleep(2); sh('cmd uimode night no')
+print('一开始', entry(), sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {PKG}')[:300]); start(); time.sleep(4); tap('Settings'); time.sleep(2); sh('cmd uimode night no')
 scroll_to('Orange icon'); shot('1_row'); check('没触发彩蛋看不到隐藏款', ['Original icon', 'White icon', 'Orange icon']); ok('隐藏款没出现', '1014 icon' not in texts())
 for n, e in (('White icon', 'IconWhite'), ('Orange icon', 'IconOrange')):
     go(n); shot('2_' + e); a = sh(f'pidof {PKG}').strip(); home(); x = entry(); ok('换成 ' + e, x and set(x) == {e}, x); sh(f'input swipe {w//2} {h*80//100} {w//2} {h*20//100} 250'); time.sleep(3); shot('3_home_' + e); sh('input keyevent 3'); time.sleep(1)
