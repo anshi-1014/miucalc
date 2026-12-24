@@ -141,7 +141,7 @@ class Veil {
     }
     private suspend fun grab(a: Activity, size: IntSize): Bitmap? {
         val b = try { Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888) } catch (_: OutOfMemoryError) { return null }
-        return withTimeoutOrNull(150) { suspendCancellableCoroutine { c ->
+        return withTimeoutOrNull(700) { suspendCancellableCoroutine { c ->
             try { PixelCopy.request(a.window, b, { r -> if (c.isActive) c.resume(b.takeIf { r == PixelCopy.SUCCESS }) }, android.os.Handler(android.os.Looper.getMainLooper())) }
             catch (_: IllegalArgumentException) { if (c.isActive) c.resume(null) }
         } }
