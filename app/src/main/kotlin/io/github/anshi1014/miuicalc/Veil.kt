@@ -105,7 +105,7 @@ class Veil {
             try {
                 // 换成新样式的那一帧比较久，等它画出来才开始计时
                 withFrameNanos {}; withFrameNanos {}; var last = withFrameNanos { it }; val long = LENGTH / Motion.speed.coerceAtLeast(.2f)
-                while (x.p < 1f && x.out > 0f && x in layers) withFrameNanos { val dt = ((it - last) / 1e6f).coerceIn(0f, 40f); last = it; x.watch(); if (x.fast) x.out = max(0f, x.out - dt / 120f) else x.p = min(1f, x.p + dt / long) }
+                while (x.p < 1f && x.out > 0f && x in layers) withFrameNanos { val dt = ((it - last) / 1e6f).coerceIn(0f, 40f); last = it; x.watch(); if (x.fast) x.out = max(0f, x.out - dt / 80f) else x.p = min(1f, x.p + dt / long) }
             } finally { layers.remove(x) }
         }
     }
