@@ -88,6 +88,8 @@ class Board(val s: CalcState, val pen: Pen) {
     var calcShown by mutableStateOf(true); private set
     val tool = Spring(1f, 300f)
     var toolOn by mutableStateOf(false); private set
+    /** 现在看到的是哪一层，跟 LocalDeck 一样 */
+    val deck get() = if (wallOn) 4 else if (pageShown && pageOpen) 3 else if (toolOn) 2 else if (convOn) 1 else 0
     var toolShown by mutableStateOf(false); private set
     val scene = Scene()
     val exprA = Spring(1f); val resA = Spring(.55f); val lcd = Spring(0f, 300f); val errA = Spring(0f, 600f)

@@ -65,7 +65,7 @@ fun WetToggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: Strin
     val at = remember { Animatable(if (on) 1f else 0f) }; val scope = rememberCoroutineScope(); val now by rememberUpdatedState(on); val go by rememberUpdatedState(set); var held by remember { mutableStateOf(false) }
     val moving by remember { derivedStateOf { abs(at.value - at.targetValue) > .04f } }; val p = pressed(held || moving, true); val ink = MiuixTheme.colorScheme.primary; val dark = LocalPage.current?.kit?.dark == true; val off = if (dark) Color(0x33FFFFFF) else Color(0x24000000)
     LaunchedEffect(on) { if (Motion.on) at.animateTo(if (on) 1f else 0f, spring(.8f, 420f)) else at.snapTo(if (on) 1f else 0f) }
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 14.dp)) { Text(title, style = MiuixTheme.textStyles.headline1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); if (summary != null) Text(summary, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2) }
         Box(Modifier.size(62.dp, 28.dp).pointerInput(Unit) {
             val run = 20.dp.toPx()
@@ -91,8 +91,8 @@ fun WetSlide(title: String, range: IntRange, step: Int, value: Int, show: (Int) 
     LaunchedEffect(part, pulling) { if (!pulling) { if (Motion.on) at.animateTo(part, spring(1f, 700f)) else at.snapTo(part) } }
     fun pick(f: Float) { val n = (f.coerceIn(0f, 1f) * len / step).roundToInt() * step + range.first; if (n != now) go(n.coerceIn(range)) }
     val spot: DrawScope.() -> Rect = { val w = TW.dp.toPx(); val h = TH.dp.toPx(); val x = at.value * (size.width - w); Rect(x, (size.height - h) / 2, x + w, (size.height + h) / 2) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), style = MiuixTheme.textStyles.headline1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); Text(show(value), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), style = MiuixTheme.textStyles.headline1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); Text(show(value), Modifier.padding(end = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2) }
         Box(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = title; stateDescription = show(value); progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat()); setProgress { go((((it - range.first) / step).roundToInt() * step + range.first).coerceIn(range)); true } }.pointerInput(range, step) {
             val w = TW.dp.toPx()
             awaitEachGesture {
