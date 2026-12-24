@@ -10,7 +10,7 @@ tap('Variables'); shot('08_vars'); sh('input keyevent 4'); time.sleep(1)
 if len(sys.argv) > 2:                      # 旧系统只看主要画面
     tap('Settings'); shot('09_settings'); tap('Classic style'); back(); shot('10_classic')
 else:
-    tap('Settings'); time.sleep(1); scroll_to('华文'); tap('华文'); shot('09_lang'); scroll_to('关于 Miucalc'); tap('关于 Miucalc'); time.sleep(1); tap('开源授权'); shot('10b_licence'); back(); shot('10_presets'); scroll_to('保存现在的外观'); tap('保存现在的外观'); shot('11_save'); back(); back()
+    tap('Settings'); time.sleep(1); scroll_to('中文'); tap('中文'); shot('09_lang'); scroll_to('关于 Miucalc'); tap('关于 Miucalc'); time.sleep(1); tap('开源授权'); shot('10b_licence'); back(); shot('10_presets'); scroll_to('保存现在的外观'); tap('保存现在的外观'); shot('11_save'); back(); back()
     tap('设置'); time.sleep(1); tap('自定义按键位置'); time.sleep(1.5); a, b = find('sin'), find('π'); print('sin/π', a, b)
     sh(f'input swipe {a[0]} {a[1]} {b[0]} {b[1]} 700'); time.sleep(1); print('sin/π', find('sin'), find('π')); shot('12_drag'); tap('cos'); shot('13_pick'); tap('任意底对数'); time.sleep(1); tap('完成'); shot('14_edited')
     y = h*6//10; sh(f'input motionevent DOWN {w//2} {y}'); [sh(f'input motionevent MOVE {w//2} {y+d}') for d in range(20, 240, 40)]; shot('15_half'); sh(f'input motionevent UP {w//2} {y+220}'); time.sleep(1)

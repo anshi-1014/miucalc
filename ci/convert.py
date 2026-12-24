@@ -23,7 +23,7 @@ sh(f'input swipe {w*5//6} {y0} {w*5//6} {y0-h*6//100} 400'); time.sleep(2); shot
 back(); check('返回到计算器', ['12+3 = 15']); go('Convert')
 sh(f'am force-stop {PKG}'); start(); go('Convert'); go('Tax'); check('税率有记住', '6'); shot('17_kept'); back()
 if len(sys.argv) < 3:
-    tap('Settings'); time.sleep(1); scroll_to('华文'); tap('华文'); time.sleep(1); back(); shot('20_home_zh'); sh('cmd uimode night yes'); time.sleep(2); shot('21_home_dark')
+    tap('Settings'); time.sleep(1); scroll_to('中文'); tap('中文'); time.sleep(1); back(); shot('20_home_zh'); sh('cmd uimode night yes'); time.sleep(2); shot('21_home_dark')
     for i, (t, k) in enumerate([('长度', '2 5'), ('温度', '3 7'), ('进制', '2 5 5'), ('折扣', '1 0 0 > 1 2'), ('税', '1 0 0'), ('BMI', '1 6 0 > 6 1 . 5'), ('理财', '1 0 0 0 0 > 5 0 0'), ('日期', '')]):
         go(t)
         if t == '日期': go('相差几天')

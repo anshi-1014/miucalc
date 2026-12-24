@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.anshi1014.miuicalc"
         minSdk = 24
         targetSdk = 37
-        versionCode = 16
-        versionName = (findProperty("ver") as String?) ?: "3.2.1"
+        versionCode = 17
+        versionName = (findProperty("ver") as String?) ?: "4.0.0"
     }
     // 正式签名放在 GitHub Secrets；没有时用临时签名，只供测试
     val ks = System.getenv("KEYSTORE_FILE")

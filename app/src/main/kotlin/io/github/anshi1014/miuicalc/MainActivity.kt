@@ -94,6 +94,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import kotlin.math.abs
 import kotlin.math.max
 
 val LocalZh = staticCompositionLocalOf { true }
@@ -129,7 +130,7 @@ private enum class Sheet { DROP, HISTORY, CLEAR, VARS, PICK, COLOR, SAVE, LICENS
 private fun App(b: Board, bars: (Boolean) -> Unit) {
     val s = b.s; val l = s.look; val night = isSystemInDarkTheme(); fun darkIn(x: Look) = if (x.theme == "system") night else x.theme == "dark"
     // 真正画出来的深浅色：系统切换时，先拍下旧画面才跟上
-    val veil = remember { Veil() }; var dark by remember { mutableStateOf(darkIn(l)) }; val wantDark = darkIn(l)
+    val veil = remember { Veil() }; var aim by remember { mutableStateOf<Look?>(null) }; val ready = remember { Ready() }; var dark by remember { mutableStateOf(darkIn(l)) }; val wantDark = darkIn(l)
     val conf = androidx.compose.ui.platform.LocalConfiguration.current; val zh = if (s.lang == "system") conf.locales[0].language == "zh" else s.lang == "zh"
     val ctx = androidx.compose.ui.platform.LocalContext.current; val wallId = s.wallId(); val photo = s.photos.find { it.wall == wallId }; val pic = remember(photo?.id) { photo?.let { Walls.load(ctx, it.id) } }
     val tone = remember(wallId, pic) { toneOf(wallId, pic) }; val accent = if (l.auto && tone != null) tone else l.accent
@@ -168,23 +169,37 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, s.look) }; sheet = x; sheetOn = true } finally { opening = false } }
     }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
-    fun shift(how: Veil.Kind, go: () -> Unit) = veil.shift(scope, ctx as? android.app.Activity, win, how, b.deck, go)
-    LaunchedEffect(wantDark) { if (wantDark != dark) shift(Veil.Kind.LAYERS) { dark = darkIn(s.look) } }
+    // 控件马上跟着 aim 动；画面等新的玻璃在后台算好才换。还没换又选了别的，就直接改成最新的
+    val nightNow = rememberUpdatedState(night); val first = remember { ArrayList<() -> Unit>() }; val todo = remember { ArrayList<() -> Unit>() }; val job = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }; veil.sheet = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    fun darkOf(x: Look) = if (x.theme == "system") nightNow.value else x.theme == "dark"
+    fun land() { val x = aim ?: s.look; aim = null; val jobs = todo.toList(); todo.clear(); first.forEach { it() }; first.clear(); s.applyLook(x); dark = darkOf(x); jobs.forEach { it() } }
+    fun shift(how: Veil.Kind, ph: Photo? = null, pi: Pic? = null) {
+        job[0]?.cancel(); if (!Veil.can) { land(); return }; val from = veil.at
+        job[0] = scope.launch {
+            val x = aim ?: s.look; val id = s.wallId(x, ph); val p = ph ?: s.photos.find { it.wall == id }; val c = pi ?: p?.let { Walls.load(ctx, it.id) }; val dk = darkOf(x); val t = toneOf(id, c); val a = if (x.auto && t != null) t else x.accent
+            if (win.width > 0 && win.height > 0) ready.make(id, p, c, win, dens, dk, a, x)
+            veil.shift(scope, ctx as? android.app.Activity, win, how, from, b.deck) { land() }
+        }
+    }
+    LaunchedEffect(wantDark) { if (darkOf(aim ?: s.look) != dark) shift(Veil.Kind.LAYERS) }
     val set = { x: Look, flip: Boolean ->
-        val go = { s.applyLook(x); dark = darkIn(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }; val o = s.look
-        if (x.skin != o.skin || x.wet != o.wet || x.frost != o.frost || x.wall != o.wall || darkIn(x) != dark) shift(Veil.Kind.LAYERS, go) else if (x.accent != o.accent || x.auto != o.auto) shift(Veil.Kind.SPREAD, go) else go()
+        val o = s.look; val layers = x.skin != o.skin || x.wet != o.wet || x.frost != o.frost || x.wall != o.wall || darkOf(x) != dark
+        aim = x; todo.add { if (flip) b.arrange(true) else { b.display(); b.kick() } }; if (layers) shift(Veil.Kind.LAYERS) else if (x.accent != o.accent || x.auto != o.auto) shift(Veil.Kind.SPREAD) else { job[0]?.cancel(); land() }
     }
     fun useWall(d: Draft, p: Photo?) {
-        val id = if (l.isGlass && d.id == "spots") "" else d.id
-        val go = { if (p != null) { val i = s.photos.indexOfFirst { it.id == p.id }; if (i >= 0) s.photos[i] = p else s.photos.add(p); Walls.hold(p.id, d.pic!!) }; val k = s.look.kop; s.applyLook(s.look.copy(wall = id, kop = if (s.look.isGlass) k else if (id.isEmpty()) (if (k == 70) 100 else k) else if (k == 100) 70 else k)); draft = null }
-        if (!d.fresh) shift(Veil.Kind.SPREAD, go) else scope.launch { if (withContext(Dispatchers.IO) { Walls.write(ctx, p!!.id, d.pic!!.full) }) shift(Veil.Kind.SPREAD, go) else s.toast("手机空间不够，存不下这张照片", "Not enough space to save this photo") }
+        val id = if (s.look.isGlass && d.id == "spots") "" else d.id
+        val go = {
+            val o = aim ?: s.look; val k = o.kop; aim = o.copy(wall = id, kop = if (o.isGlass) k else if (id.isEmpty()) (if (k == 70) 100 else k) else if (k == 100) 70 else k)
+            first.add { if (p != null) { val i = s.photos.indexOfFirst { it.id == p.id }; if (i >= 0) s.photos[i] = p else s.photos.add(p); Walls.hold(p.id, d.pic!!) }; draft = null }; shift(Veil.Kind.SPREAD, p, d.pic)
+        }
+        if (!d.fresh) go() else scope.launch { if (withContext(Dispatchers.IO) { Walls.write(ctx, p!!.id, d.pic!!.full) }) go() else s.toast("手机空间不够，存不下这张照片", "Not enough space to save this photo") }
     }
     // 过渡时选项先不动，等画面变完再展开或收起，字才不会叠在一起
     var calm by remember { mutableStateOf(l) }; LaunchedEffect(l, veil.on) { if (!veil.on) calm = l }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
     val shape = shapeNow()
-    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio && !shape.wide)) { if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
+    BackHandler(b.wallOn || b.pageShown && b.pageOpen || s.editing || b.toolOn || b.convOn || s.conv.editing || (s.open && !l.isCasio && !shape.wide)) { veil.hurry(); if (b.wallOn) b.showWall(false) else if (b.pageOpen) b.showPage(false) else if (b.toolOn) b.showTool(false) else if (s.conv.editing) s.conv.edit(false) else if (b.convOn) b.showConv(false) else if (s.editing) b.edit(false) else b.setOpen(false) }
 
     // 手机横放很矮，把状态栏收起来，从边缘滑一下会暂时出来
     val window = (ctx as? android.app.Activity)?.window
@@ -198,9 +213,9 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     }
     // 玻璃的底图：每个有自己背景的画面都用同一张，弹窗里的卡片只盖一层白
     val base = if (dark) Color.Black else Color(0xFFF7F7F7)
-    val art = remember(wallId, photo, pic, win, dens) { artOf(wallId, photo, pic, androidx.compose.ui.geometry.Offset(maxOf(1, win.width) / dens, maxOf(1, win.height) / dens)) }
+    val artKey = listOf(wallId, photo, win, dens); val art = remember(wallId, photo, pic, win, dens) { ready.art(artKey) ?: artOf(wallId, photo, pic, screenOf(win, dens)) }
     val feel = Feel(l.clear, l.blur, l.blurLiquid, l.bend); val want = rememberUpdatedState(l)
-    val made = remember(g, dark, win, dens, art, accent, l.isGlass, l.wet) { mutableStateOf(if (g && win.width > 0 && win.height > 0) GlassKit.bake(art, dark, ac, base, win, dens, l) else null) to feel }
+    val made = remember(g, dark, win, dens, art, accent, l.isGlass, l.wet) { mutableStateOf(if (g && win.width > 0 && win.height > 0) ready.kit(listOf(artKey, dark, accent, l.isGlass, l.wet, feel)) ?: GlassKit.bake(art, dark, ac, base, win, dens, l) else null) to feel }
     // 拉模糊度这些滑杆时在后台重算，只算最新的一次，手指不会被拖慢
     LaunchedEffect(made) { var had = made.second; androidx.compose.runtime.snapshotFlow { want.value }.conflate().collect { x -> val f = Feel(x.clear, x.blur, x.blurLiquid, x.bend); if (f != had && made.first.value != null) { had = f; made.first.value = withContext(Dispatchers.Default) { GlassKit.bake(art, dark, ac, base, win, dens, x) } } } }
     val kitNow = rememberUpdatedState(made.first.value); b.liquid = l.wet; val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
@@ -209,8 +224,12 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     CompositionLocalProvider(LocalZh provides zh, LocalVeil provides veil) {
         MiuixTheme(theme) {
             // 手机横放时状态栏收起来了，弹窗打开时它会暂时出现，画面不要跟着往下跳
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed || it.previousPressed }?.let { veil.at = it.position } } } }.background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
-                Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { var from = androidx.compose.ui.geometry.Offset.Zero; awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed || it.previousPressed }?.let { c ->
+                veil.at = c.position; if (veil.on) { if (!c.previousPressed) { if (!veil.alive(c.position)) veil.hurry() } else if (abs(c.position.y - from.y) > viewConfiguration.touchSlop && abs(c.position.y - from.y) > abs(c.position.x - from.x)) veil.hurry() }; if (!c.previousPressed) from = c.position
+            } } } }.background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+                Box(Modifier.fillMaxSize().filmed(veil)) {
+                // 被别的画面完全盖住时就不画，过渡时省下来
+                Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; val v = minOf(b.page.v, b.tool.v).coerceIn(0f, 1f); translationX = -(1 - v) * .24f * size.width; alpha = if (v < .0005f) 0f else 1f }) {
                     Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
                     Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
@@ -224,7 +243,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 }
                 if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (b.page.v.coerceAtLeast(0f) - (1 - b.wall.v.coerceIn(0f, 1f)) * .24f) * size.width }) {
                     if (g) Backdrop(art, dark, ac, base, setPage.base)
-                    CompositionLocalProvider(LocalDeck provides 3, LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, tone, calm, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
+                    CompositionLocalProvider(LocalDeck provides 3, LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, tone, calm, aim ?: l, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
                 }
                 if (b.wallShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.wall.v.coerceAtLeast(0f) * size.width }) {
                     if (g) Backdrop(art, dark, ac, base, wallPage.base) else Spacer(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
@@ -234,6 +253,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 }
                 val shown = remember { mutableStateOf<Draft?>(null) }; if (draft != null) shown.value = draft
                 AnimatedVisibility(draft != null, enter = fadeIn() + scaleIn(initialScale = .94f), exit = if (veil.on) androidx.compose.animation.ExitTransition.None else fadeOut()) { shown.value?.let { d -> WallPreview(b, pal, dark, d, win, dens, { draft = null }) { useWall(d, it) } } }
+                }
                 VeilView(veil)
                 val title = when (sheet) { Sheet.DROP -> tr("删除这张照片？", "Delete this photo?"); Sheet.HISTORY -> tr("历史记录", "History"); Sheet.CLEAR -> tr("清空历史记录？", "Clear history?"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> if (s.conv.tool == "money") tr("选择货币", "Choose currencies") else tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
                 CompositionLocalProvider(LocalDeck provides 9, LocalPage provides sheetPage.takeIf { gs }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
@@ -246,6 +266,19 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
                 } }
             }
         }
+    }
+}
+
+private fun screenOf(win: androidx.compose.ui.unit.IntSize, d: Float) = androidx.compose.ui.geometry.Offset(maxOf(1, win.width) / d, maxOf(1, win.height) / d)
+/** 换样式前先在后台把背景和玻璃算好，换的那一下才不会卡 */
+private class Ready {
+    private var art: Pair<List<Any?>, Art>? = null; private var kit: Pair<List<Any?>, GlassKit>? = null
+    fun art(k: List<Any?>) = art?.takeIf { it.first == k }?.second
+    fun kit(k: List<Any?>) = kit?.takeIf { it.first == k }?.second
+    suspend fun make(id: String, p: Photo?, c: Pic?, win: androidx.compose.ui.unit.IntSize, d: Float, dark: Boolean, accent: Int, x: Look) {
+        val ak = listOf(id, p, win, d); val kk = listOf(ak, dark, accent, x.isGlass, x.wet, Feel(x.clear, x.blur, x.blurLiquid, x.bend)); val glass = x.isGlass || x.frost && id.isNotEmpty(); if (art(ak) != null && (!glass || kit(kk) != null)) return
+        val (a, k) = withContext(Dispatchers.Default) { val a = artOf(id, p, c, screenOf(win, d)); a to if (glass) GlassKit.bake(a, dark, Color(accent), if (dark) Color.Black else Color(0xFFF7F7F7), win, d, x) else null }
+        art = ak to a; if (k != null) kit = kk to k
     }
 }
 

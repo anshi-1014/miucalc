@@ -1,6 +1,7 @@
 package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -28,7 +29,6 @@ import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -88,7 +90,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -113,19 +114,16 @@ fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> 
     title = title, valueText = show(value), valueRange = range.first.toFloat()..range.last.toFloat(),
 )
 
-@Composable
-fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) = if (LocalPage.current?.kit?.wet != null) WetToggle(on, set, title, summary) else SwitchPreference(on, set, title, summary = summary)
-
 /** 选项慢慢展开和收起 */
 @Composable
 fun Fold(on: Boolean, content: @Composable () -> Unit) { val k = Motion.speed; AnimatedVisibility(on, enter = if (Motion.on) expandVertically(spring(1f, 380f * k * k)) + fadeIn(tween((320 / k).toInt(), (60 / k).toInt())) else EnterTransition.None, exit = if (Motion.on) shrinkVertically(spring(1f, 380f * k * k)) + fadeOut(tween((160 / k).toInt())) else ExitTransition.None) { Column(Modifier.fillMaxWidth()) { content() } } }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
-    val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
-    val glass = l.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || l.frost) && android.os.Build.VERSION.SDK_INT >= 31
+    val s = b.s; val l = aim; val shown = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
+    val glass = shown.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || shown.frost) && android.os.Build.VERSION.SDK_INT >= 31
     val bar: @Composable () -> Unit = { SmallTopAppBar(tr("设置", "Settings"), color = if (live) Color.Transparent else clearIfGlass(MiuixTheme.colorScheme.surface), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }
     Pinned(live, mat, pal.dark, list, bar, { Preview(b, pal) }) {
                 item {
@@ -133,7 +131,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
                         Fold(!calm.isGlass) { Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar")) }
                         Fold(calm.isGlass || calm.frost) {
-                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
+                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (shown.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
                         }
                         Fold(calm.isGlass) { Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) } }
                         if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app")) }
@@ -202,7 +200,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
                         Toggle(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
                     }
                 }
-                item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
+                item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "中文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
                         for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
@@ -228,7 +226,7 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
             LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = (if (sh.low) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()) + 8.dp, bottom = end), content = items)
         }
     }
-    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
+    if (android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
         bar(); Box(Modifier.padding(horizontal = rim)) { preview() }; LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(start = rim, end = rim, bottom = end), content = items)
     }
     val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
@@ -236,15 +234,21 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
         LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(start = rim, end = rim, top = with(d) { top.toDp() }, bottom = end), content = items)
         Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
-            Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
+            Spacer(Modifier.matchParentSize().then(if (live) Modifier.haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() } else Modifier.background(clearIfGlass(base))))
             Column { bar(); Box(Modifier.padding(horizontal = rim)) { preview() } }
         }
     }
 }
 
+/** 一个颜色。选中时外圈从里面长出来 */
 @Composable
 private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.then(if (on) Modifier.border(2.5.dp, ring, CircleShape) else Modifier).padding(5.dp).background(fill, CircleShape))
+    val k = remember { Animatable(if (on) 1f else 0f) }; val busy = remember { { k.isRunning } }; val kit = LocalPage.current?.kit; val card = MiuixTheme.colorScheme.surfaceContainer
+    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on) k.animateTo(if (on) 1f else 0f, if (on) spring(.62f, 520f * z) else spring(1f, 700f * z)) else k.snapTo(if (on) 1f else 0f) }
+    val draw: DrawScope.() -> Unit = {
+        val v = k.value; val r = size.minDimension / 2; val w = 2.5.dp.toPx(); drawCircle(fill, r - 5.dp.toPx()); if (v > .01f) drawCircle(ring.copy(alpha = ring.alpha * v.coerceIn(0f, 1f)), (r - 5.dp.toPx() + (5.dp.toPx() - w / 2) * v).coerceAtMost(r - w / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+    }
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.ghost(22.dp, 0.dp, busy) { at -> floor(kit, card, at, 0.dp); draw(this) }.drawBehind(draw))
 }
 
 fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""

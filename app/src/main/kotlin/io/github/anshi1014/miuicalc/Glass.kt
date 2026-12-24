@@ -190,10 +190,11 @@ fun Modifier.pane(kind: Pane, r: Dp = 0.dp, pct: Int = -1, live: Live? = null): 
 /** 卡片：扁平时是 miuix 的卡片，玻璃时底下换成玻璃。玻璃自成一层，滚动时不用重画里面的字 */
 @Composable
 fun Panel(modifier: Modifier = Modifier, inside: PaddingValues = PaddingValues(0.dp), content: @Composable ColumnScope.() -> Unit) {
-    if (LocalPage.current == null) return Card(modifier.spot(16.dp), insideMargin = inside, content = content)
+    // 扁平和玻璃用同一个结构：换样式时里面的滑块才不会从头来过
+    val plain = LocalPage.current == null
     Box(modifier.spot(16.dp)) {
         Spacer(Modifier.matchParentSize().graphicsLayer {}.pane(Pane.CARD, 16.dp))
-        Card(Modifier.fillMaxWidth(), insideMargin = inside, colors = CardDefaults.defaultColors(color = Color.Transparent), content = content)
+        Card(Modifier.fillMaxWidth(), insideMargin = inside, colors = if (plain) CardDefaults.defaultColors() else CardDefaults.defaultColors(color = Color.Transparent), content = content)
     }
 }
 /** 直接放在背景上的文字按钮 */

@@ -59,7 +59,7 @@ class Scenery(val id: String, val zh: String, val en: String) {
 class Art(val id: String, val photo: Photo? = null, val fine: Bitmap? = null, val coarse: Bitmap? = null)
 
 /** 现在该用哪张背景：玻璃样式没选过就用光斑，扁平样式没选过就是干净的底色 */
-fun CalcState.wallId(): String { val w = look.wall; val ok = if (w.startsWith("p:")) photos.any { it.wall == w } else Scenery.all.any { it.id == w }; return if (ok) w else if (look.isGlass) "spots" else "" }
+fun CalcState.wallId(x: Look = look, extra: Photo? = null): String { val w = x.wall; val ok = if (w.startsWith("p:")) w == extra?.wall || photos.any { it.wall == w } else Scenery.all.any { it.id == w }; return if (ok) w else if (x.isGlass) "spots" else "" }
 fun artOf(id: String, photo: Photo?, pic: Pic?, screenDp: Offset): Art =
     if (photo == null || pic == null) Art(id) else { val s = pic.small; Art(id, photo, soften(pic, photo.blur, s.width * max(screenDp.x / s.width, screenDp.y / s.height) * photo.z), s) }
 

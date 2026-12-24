@@ -1,6 +1,7 @@
 package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,6 +34,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,28 +64,38 @@ private fun DrawScope.knob(b: Rect, left: Float) { if (left <= 0f) return; for (
 /** 水滴底下的卡片 */
 private fun DrawScope.below(page: Page, x: Float, y: Float) { val c = drawContext.canvas.nativeCanvas; val m = 20.dp.toPx(); c.save(); c.translate(-m, -m); page.kit?.floor(c, x - m, y - m, size.width + 2 * m, size.height + 2 * m, page.inset); c.restore() }
 
+/** 开关。平常是 miuix 的样子，液态玻璃时滑块会变成一滴水 */
 @Composable
-fun WetToggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String?) {
-    val at = remember { Animatable(if (on) 1f else 0f) }; val scope = rememberCoroutineScope(); val now by rememberUpdatedState(on); val go by rememberUpdatedState(set); var held by remember { mutableStateOf(false) }
-    val moving by remember { derivedStateOf { abs(at.value - at.targetValue) > .04f } }; val p = pressed(held || moving, true); val ink = MiuixTheme.colorScheme.primary; val dark = LocalPage.current?.kit?.dark == true; val off = if (dark) Color(0x33FFFFFF) else Color(0x24000000)
-    LaunchedEffect(on) { if (Motion.on) at.animateTo(if (on) 1f else 0f, spring(.8f, 420f)) else at.snapTo(if (on) 1f else 0f) }
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 14.dp)) { Text(title, style = MiuixTheme.textStyles.headline1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); if (summary != null) Text(summary, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2) }
-        Box(Modifier.size(62.dp, 28.dp).pointerInput(Unit) {
-            val run = 20.dp.toPx()
+fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) {
+    val page = LocalPage.current; val kit = page?.kit; val wet = kit?.wet != null; val cs = MiuixTheme.colorScheme; val feel = LocalHapticFeedback.current
+    val at = remember { Animatable(if (on) 1f else 0f) }; val scope = rememberCoroutineScope(); val now by rememberUpdatedState(on); val go by rememberUpdatedState({ v: Boolean -> feel.performHapticFeedback(if (v) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); set(v) }); var held by remember { mutableStateOf(false) }
+    val glide = if (wet) spring<Float>(.8f, 420f) else spring(.6f, 330f); val move by rememberUpdatedState(glide)
+    val moving by remember { derivedStateOf { abs(at.value - at.targetValue) > .04f } }; val drop = pressed(wet && (held || moving), true); val grow = animateFloatAsState(if (held && !wet && Motion.on) 1.127f else 1f, spring(.6f, 987f), label = "grow"); val busy = remember { { held || at.isRunning } }
+    val dark = kit?.dark == true; val ink = cs.primary; val off = if (!wet) cs.secondary else if (dark) Color(0x33FFFFFF) else Color(0x24000000); val dotOn = cs.onPrimary; val dotOff = cs.onSecondary; val card = cs.surfaceContainer; val inset = page?.inset == true
+    LaunchedEffect(on) { if (Motion.on) at.animateTo(if (on) 1f else 0f, move) else at.snapTo(if (on) 1f else 0f) }
+    val track: DrawScope.() -> Unit = { val k = at.value.coerceIn(0f, 1f); if (wet) { pill(off, 0f, 0f, size.width, size.height); if (k > 0) pill(ink.copy(alpha = ink.alpha * k), 0f, 0f, size.width, size.height) } else pill(lerp(off, ink, k), 0f, 0f, size.width, size.height) }
+    val spot: DrawScope.() -> Rect = { val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()) }
+    val thumb: DrawScope.(Float) -> Unit = { left -> if (wet) knob(spot(this), left) else drawCircle(lerp(dotOff, dotOn, at.value.coerceIn(0f, 1f)), 10.dp.toPx() * grow.value, Offset((14 + 21 * at.value).dp.toPx(), size.height / 2)) }
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = { go(it) }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = if (wet) 14.dp else 8.dp)) { Text(title, style = MiuixTheme.textStyles.headline1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); if (summary != null) Text(summary, color = cs.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2) }
+        Box(Modifier.size(if (wet) 62.dp else 49.dp, 28.dp).pointerInput(wet) {
+            val run = (if (wet) 20 else 21).dp.toPx()
             awaitEachGesture {
                 val d = awaitFirstDown(requireUnconsumed = false); held = true
                 try {
                     val f = awaitHorizontalTouchSlopOrCancellation(d.id) { c, _ -> c.consume() } ?: return@awaitEachGesture
-                    var x = at.value; val x0 = x; val s = d.position.x
-                    fun to(v: Float) { x = (x0 + (v - s) / run).coerceIn(-.1f, 1.1f); scope.launch { at.snapTo(x) } }
+                    var x = at.value; val x0 = x; val s = d.position.x; val lo = if (wet) -.1f else 0f
+                    fun to(v: Float) { x = (x0 + (v - s) / run).coerceIn(lo, 1 - lo); scope.launch { at.snapTo(x) } }
                     to(f.position.x); horizontalDrag(d.id) { to(it.position.x); it.consume() }; lastX(d.id)?.let { to(it) }
-                    val want = x > .5f; if (want != now) go(want) else scope.launch { at.animateTo(if (now) 1f else 0f, spring(.8f, 420f)) }
+                    val want = x > .5f; if (want != now) go(want) else scope.launch { at.animateTo(if (now) 1f else 0f, move) }
                 } finally { held = false }
             }
-        }.droplet({ p.value }, { val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()) }, { val k = at.value.coerceIn(0f, 1f); pill(off, 0f, 0f, size.width, size.height); if (k > 0) pill(ink.copy(alpha = ink.alpha * k), 0f, 0f, size.width, size.height) }, { left -> val g = 2.dp.toPx(); val x = g + at.value * 20.dp.toPx(); knob(Rect(x, g, x + TW.dp.toPx(), g + TH.dp.toPx()), left) }, { page, x, y -> below(page, x, y) }, Color.White, 0f, .45f))
+        }.droplet({ drop.value }, spot, track, thumb, { p, x, y -> below(p, x, y) }, Color.White, 0f, .45f)
+            .ghost(if (wet) 0.dp else 14.dp, if (wet) 10.dp else 0.dp, busy) { a -> if (!inset) floor(kit, card, a, if (wet) 10.dp else 0.dp); track(this); if (wet) clearDrop(spot(this), drop.value, .45f) else thumb(this, 1f) })
     }
 }
+/** 旧画面里的水滴：只画个大概，它很快就淡掉了 */
+private fun DrawScope.clearDrop(t: Rect, p: Float, grow: Float) { val a = p.coerceIn(0f, 1f); knob(t, 1 - a); if (a < .02f) return; val w = t.width * (1 + grow * p); val h = t.height * (1 + grow * p); pill(Color.White.copy(alpha = .35f * a), t.center.x - w / 2, t.center.y - h / 2, w, h); drawRoundRect(Color.White.copy(alpha = .7f * a), Offset(t.center.x - w / 2, t.center.y - h / 2), Size(w, h), CornerRadius(h / 2), androidx.compose.ui.graphics.drawscope.Stroke(density)) }
 
 @Composable
 fun WetSlide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> String, set: (Int) -> Unit) {

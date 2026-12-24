@@ -8,7 +8,7 @@ def go(n):
 w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
 def up(): [sh(f'input swipe {w//2} {h*45//100} {w//2} {h*85//100} 200') for _ in range(6)]; time.sleep(1.5)
 E = {k: k for k in 'Settings Glass Wallpaper Ocean Violet Mint Apply Dark Light Convert Calculate Currency Flat Back'.split()} | {'lang': 'English', 'Spots': 'Spots', 'Liquid': 'Liquid glass', 'clear': 'Clear all', '/': 'Fraction', '>': 'Move right', '+': 'Plus', '*': 'Multiply', 'R': 'Square root', '2^': 'Square', '=': 'Equals'}
-Z = dict(zip('Spots Liquid Settings Glass Wallpaper Ocean Violet Mint Apply Dark Light Convert Calculate Currency Flat Back lang clear / > + * R 2^ ='.split(), '光斑 液态玻璃 设置 玻璃 壁纸 海蓝 紫霞 薄荷 确认 深色 浅色 换算 计算 汇率 扁平 返回 华文 全部清除 分数 右移 加 乘 平方根 平方 等于'.split())) | {'>': '光标右移'}
+Z = dict(zip('Spots Liquid Settings Glass Wallpaper Ocean Violet Mint Apply Dark Light Convert Calculate Currency Flat Back lang clear / > + * R 2^ ='.split(), '光斑 液态玻璃 设置 玻璃 壁纸 海蓝 紫霞 薄荷 确认 深色 浅色 换算 计算 汇率 扁平 返回 中文 全部清除 分数 右移 加 乘 平方根 平方 等于'.split())) | {'>': '光标右移'}
 for name, T in (('zh', Z), ('en', E)):
     sh('cmd uimode night no'); sh(f'pm clear {PKG}'); start(); bar(); tap('Settings'); time.sleep(2); scroll_to(T['lang']); tap(T['lang']); time.sleep(2); back(); bar()
     def calc():

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,11 +13,11 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -43,13 +41,19 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.max
@@ -97,6 +101,12 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     val now by rememberUpdatedState(index); val go by rememberUpdatedState(pick)
     val wet = kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember { androidx.compose.runtime.derivedStateOf { abs(head.value - hover) > .03f } }; val press = pressed(held || wet && gliding, wet)
     val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size; val a = min(head.value, tail.value); val z = min(max(head.value, tail.value), a + .3f); androidx.compose.ui.geometry.Rect(p + a.coerceAtLeast(0f) * w, p, p + (z.coerceAtMost(names.size - 1f) + 1) * w, size.height - p) }
+    val card = MiuixTheme.colorScheme.surfaceContainer; val ink = MiuixTheme.colorScheme.onBackground; val dim = MiuixTheme.colorScheme.onSurfaceVariantSummary; val busy = remember { { held || head.isRunning || tail.isRunning } }
+    val measurer = rememberTextMeasurer(); val style = MiuixTheme.textStyles.main; val face = remember(measurer, style, names, androidx.compose.ui.platform.LocalDensity.current) { Words(measurer, style, names) }
+    val words: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+        val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size
+        for (i in names.indices) { val on = i == hover; val t = face.of(i, on, w - 2 * p); val x = p + w * (i + .5f); val z = if (on && !wet) 1 - .032f * press.value else 1f; scale(z, Offset(x, size.height / 2)) { drawText(t, if (on) ink else dim, Offset(x - t.size.width / 2f, (size.height - t.size.height) / 2f)) } }
+    }
     fun settle(i: Int, v: Float = 0f) { hover = i; slide(scope, head, tail, i.toFloat(), v) }
     LaunchedEffect(index) { settle(index) }
     Box(modifier.height(45.dp).pointerInput(names.size) {
@@ -109,15 +119,25 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     }, { page, x, y ->
         // 水滴底下：工具页是玻璃条，设置页是卡片
         val c = drawContext.canvas.nativeCanvas; val m = 14.dp.toPx(); if (wall) page.kit?.draw(c, Pane.PILL, x, y, size.width, size.height, 13.dp.toPx()) else { c.save(); c.translate(-m, -m); page.kit?.floor(c, x - m, y - m, size.width + 2 * m, size.height + 2 * m, page.inset); c.restore() }
-    }, thumb, .2f)) {
+    }, thumb, .2f).ghost(if (wet) 0.dp else 13.dp, if (wet && !wall) 8.dp else 0.dp, busy) { at ->
+        if (wall) { if (kit == null) drawRect(track) else kit.draw(drawContext.canvas.nativeCanvas, Pane.PILL, at.x, at.y, size.width, size.height, 13.dp.toPx()) } else floor(kit, card, at, if (wet) 8.dp else 0.dp)
+        drawRoundRect(track, cornerRadius = CornerRadius(13.dp.toPx())); val t = spot(this); val q = press.value; val r = 8.dp.toPx()
+        if (wet) { val a = q.coerceIn(0f, 1f); val gx = min(t.width * .3f, 20.dp.toPx()) * q / 2; val gy = t.height * .3f * q / 2; val round = CornerRadius(r + ((t.height / 2 + gy) - r) * a); val o = Offset(t.left - gx, t.top - gy); val z = Size(t.width + 2 * gx, t.height + 2 * gy); drawRoundRect(thumb.copy(alpha = thumb.alpha * (1 - .8f * a)), o, z, round); drawRoundRect(Color.White.copy(alpha = .5f * a), o, z, round, androidx.compose.ui.graphics.drawscope.Stroke(density)) }
+        else { val sx = Press.SIDE.dp.toPx() / 2 * q; val sy = t.height * Press.THUMB / 2 * q; drawRoundRect(thumb, Offset(t.left + sx, t.top + sy), Size(t.width - 2 * sx, t.height - 2 * sy), CornerRadius(r)) }
+        words(this)
+    }) {
+        Spacer(Modifier.fillMaxSize().drawBehind(words))
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
-            names.forEachIndexed { i, t ->
-                val on = i == hover
-                Box(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; onClick { go(i); true } }.graphicsLayer { if (i == hover && !wet) { val z = 1 - .032f * press.value; scaleX = z; scaleY = z } }.padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                    Text(t, color = if (on) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.onSurfaceVariantSummary, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-                }
-            }
+            names.forEachIndexed { i, t -> Spacer(Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Tab; selected = i == index; text = androidx.compose.ui.text.AnnotatedString(t); onClick { go(i); true } }) }
         }
+    }
+}
+/** 分段按钮上的字：放得下就用 14sp，放不下就一点点缩小 */
+private class Words(private val m: TextMeasurer, private val style: TextStyle, private val names: List<String>) {
+    private val kept = arrayOfNulls<TextLayoutResult>(names.size * 2); private var wide = -1f
+    fun of(i: Int, bold: Boolean, w: Float): TextLayoutResult {
+        if (w != wide) { kept.fill(null); wide = w }; val k = i * 2 + if (bold) 1 else 0
+        return kept[k] ?: run { var z = 14f; var r: TextLayoutResult; while (true) { r = m.measure(names[i], style.merge(TextStyle(fontSize = z.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)), softWrap = false, maxLines = 1); if (r.size.width <= w || z <= 9f) break; z -= .5f }; r }.also { kept[k] = it }
     }
 }
 private fun slide(scope: CoroutineScope, head: Animatable<Float, *>, tail: Animatable<Float, *>, to: Float, v: Float) {
