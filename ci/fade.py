@@ -44,12 +44,14 @@ if part == 'flow':           # 4.0：滑块不停住、半途打断、连点颜�
         return lambda: sh('; '.join(f'input {a}; sleep {t}' for a, t in steps))
     def t(n): p = find(n); return f'tap {p[0]} {p[1]}'
     a, b = t('Flat'), t('Glass')
-    film('k1_glass', seq((b, 0)), 7); film('k2_flip', seq((a, .5), (b, .5), (a, .5), (b, 0)), 9); check('最后是玻璃', 'Glass clarity')
-    if find('Liquid glass', quiet=True): c = t('Liquid glass'); film('k3_liquid', seq((c, 0)), 7); film('k3b_dark', lambda: sh('cmd uimode night yes'), 7); film('k3c_flip', seq((c, .6), (c, .6), (c, 0)), 8); sh('cmd uimode night no'); time.sleep(5)
-    scroll_to('Blue'); time.sleep(1); cs = [t(n) for n in ('Blue', 'Green', 'Red', 'Purple') if find(n, quiet=True)]; print('颜色', cs); film('k4_colours', seq(*[(x, .45) for x in cs]), 9)
-    d, l = t('Dark'), t('Light'); film('k5_dark_light', seq((d, .5), (l, .5), (d, 0)), 9); film('k6_scroll', seq((l, .5), (f'swipe {w//2} {h*8//10} {w//2} {h*6//10} 500', 0)), 7)
-    top(); film('k7_back', seq((t('Flat'), .5), ('keyevent 4', 0)), 7); ok('回到计算', 'Calculate' in texts()); go('Settings'); top()
-    p, q = find('Flat'), find('Glass'); film('k8_drag', lambda: sh(f'input swipe {p[0]} {p[1]} {q[0]} {q[1]} 900'), 7); check('拖到玻璃', 'Glass clarity'); ok('没有重开', pid() == born)
+    film('k1_glass', seq((b, 0)), 8); film('k2_flip', seq((a, 2.4), (b, 2.4), (a, .5), (b, 0)), 13); check('最后是玻璃', 'Glass clarity')
+    p, q = find('Flat'), find('Glass'); D = lambda m, n, ms: f'swipe {m[0]} {m[1]} {n[0]} {n[1]} {ms}'
+    if find('Liquid glass', quiet=True):
+        c = t('Liquid glass'); film('k3_liquid', seq((c, 0)), 8); film('k3b_dark', lambda: sh('cmd uimode night yes'), 7); film('k3c_drag', seq((c, 2.6), (D(q, (q[0]-200, q[1]), 900), .3), (D(q, (q[0]-200, q[1]), 900), 0)), 9); sh('cmd uimode night no'); time.sleep(5)
+    scroll_to('Blue'); time.sleep(1); cs = [t(n) for n in ('Blue', 'Green', 'Red', 'Purple') if find(n, quiet=True)]; film('k4_colours', seq(*[(x, .45) for x in cs]), 9)
+    d, l = t('Dark'), t('Light'); film('k5_dark', seq((d, 0)), 8); film('k5b_light', seq((l, 2.2), (d, 0)), 11); film('k6_scroll', seq((l, 2.2), (f'swipe {w//2} {h*8//10} {w//2} {h*6//10} 500', 0)), 9)
+    top(); film('k7_back', seq((t('Flat'), 2.2), ('keyevent 4', 0)), 8); ok('回到计算', 'Calculate' in texts()); go('Settings'); top()
+    film('k8_drag', lambda: sh('input ' + D(p, q, 900)), 8); check('拖到玻璃', 'Glass clarity'); ok('没有重开', pid() == born)
 if part == 'edit':           # 反复进出编辑，和旧版对照
     log = subprocess.Popen(f'adb logcat > {OUT}/logcat.txt', shell=True); go('Settings'); go('Glass')
     if len(sys.argv) > 3: go(sys.argv[3])

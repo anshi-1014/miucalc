@@ -87,7 +87,7 @@ class Veil {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val mask = Paint().also { it.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; private val veilPaint = Paint()
 
     /** 等滑块和开关停好。手指还按着就一直等 */
-    suspend fun settle() { withFrameNanos {}; withFrameNanos {}; val t0 = withFrameNanos { it }; while (movers.any { !it.list && it.moving() }) { val t = withFrameNanos { it }; if (!finger && t - t0 > 1_500_000_000L) break } }
+    suspend fun settle() { withFrameNanos {}; withFrameNanos {}; val t0 = withFrameNanos { it }; while (movers.any { !it.list && it.moving() }) { val t = withFrameNanos { it }; if (!finger && t - t0 > 1.5e9f / Motion.speed.coerceAtLeast(.2f)) break } }
 
     /** 拍好照就换（apply），然后开始过渡。换之前都可以取消，取消了就当没有这一次 */
     suspend fun shift(scope: CoroutineScope, a: Activity?, size: IntSize, how: Kind, from: Offset, deck: Int, apply: () -> Unit) {
