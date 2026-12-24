@@ -99,7 +99,8 @@ fun Segment(b: Board, names: List<String>, index: Int, modifier: Modifier = Modi
     val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { val p = 5.dp.toPx(); val w = (size.width - 2 * p) / names.size; val a = min(head.value, tail.value); val z = min(max(head.value, tail.value), a + .3f); androidx.compose.ui.geometry.Rect(p + a.coerceAtLeast(0f) * w, p, p + (z.coerceAtMost(names.size - 1f) + 1) * w, size.height - p) }
     fun settle(i: Int, v: Float = 0f) { hover = i; slide(scope, head, tail, i.toFloat(), v) }
     LaunchedEffect(index) { settle(index) }
-    Box(modifier.height(45.dp).pointerInput(names.size) {
+    val busy = remember { { held || head.isRunning || tail.isRunning || press.value > .05f } }
+    Box(modifier.height(45.dp).mover(busy).pointerInput(names.size) {
         segmentTouch(names.size, 5.dp.toPx(), { head.value }, { b.haptic() }, { x ->
             val i = x.roundToInt(); if (i != hover) { hover = i; b.haptic() }; scope.launch { head.snapTo(x) }; scope.launch { if (Motion.on) tail.animateTo(x, spring(1f, 900f)) else tail.snapTo(x) }
         }, { i, v -> settle(i, v); if (i != now) go(i) }, { held = it }) { i -> settle(i); if (i != now) { b.haptic(); go(i) } }

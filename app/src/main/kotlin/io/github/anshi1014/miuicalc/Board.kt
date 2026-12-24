@@ -2,6 +2,7 @@ package io.github.anshi1014.miuicalc
 
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +29,21 @@ class Cell(val id: String) {
     /** 液态玻璃：手指在按键的哪里，按住以后拖了多远 */
     var tx = 0f; var ty = 0f; val ox = Spring(0f); val oy = Spring(0f)
     var face = id
-    fun step(dt: Float): Boolean { var m = false; for (s in arrayOf(x, y, w, h, a, f, press, glow, flip, sink, ox, oy)) m = s.step(dt) || m; return m }
+    /** 这一颗要重画时加一；别的按键不用跟着画 */
+    var rev by mutableIntStateOf(0); private set
+    fun touch() { rev++ }
+    /** 停好了，可以存成贴图（液态玻璃才需要） */
+    var rest = false; private set
+    fun rest(on: Boolean) { if (rest != on) { rest = on; rev++ } }
+    private val all = arrayOf(x, y, w, h, a, f, press, glow, flip, sink, ox, oy); private var was = false
+    fun step(dt: Float): Boolean { var m = false; for (s in all) m = s.step(dt) || m; if (m || was) rev++; if (m) rest = false; was = m; return m }
     val px get() = (base?.x ?: 0f) + x.v
     val py get() = (base?.y ?: 0f) + y.v
     val pw get() = max(0f, (base?.w ?: 0f) + w.v)
     val ph get() = max(0f, (base?.h ?: 0f) + h.v)
     val pa get() = ((base?.a ?: 0f) + a.v).coerceIn(0f, 1f)
     val pf get() = max(1f, (base?.f ?: 0f) + f.v)
+    val calm get() = !dead && !held && pa > .99f && sink.v == 0f && press.v == 1f && all.all { it.still }
 }
 
 private fun lerp(a: Float, b: Float, p: Float) = a + (b - a) * p
@@ -59,7 +68,15 @@ class Egg(val x0: Float, private val drop: Boolean) {
 
 /** 键盘、显示区的排版、动画和触控。单位都是 dp。 */
 class Board(val s: CalcState, val pen: Pen) {
+    /** 显示区要重画时加一 */
     var frame by mutableLongStateOf(0L); private set
+    /** 画面在滑动、键盘在展开或移动时加一。只有光标在闪或按键在动时不会加，其他东西就不用跟着画 */
+    var flow by mutableLongStateOf(0L); private set
+    /** 按键和背景的相对位置在变：左右滑动、键盘往下拉、换经典样式 */
+    var drift by mutableLongStateOf(0L); private set
+    private var stale = true; private val seen = FloatArray(7) { Float.NaN }
+    private fun drifting(): Boolean { var m = false; fun put(i: Int, v: Float) { if (seen[i] != v) { seen[i] = v; m = true } }; put(0, lift); put(1, conv.v); put(2, lcd.v); return m }
+    private fun flowing(): Boolean { var m = false; fun put(i: Int, v: Float) { if (seen[i] != v) { seen[i] = v; m = true } }; put(3, page.v); put(4, tool.v); put(5, wall.v); put(6, padTop); return m }
     val wake = Channel<Unit>(Channel.CONFLATED)
     fun kick() { wake.trySend(Unit) }
     var haptic: () -> Unit = {}
@@ -94,7 +111,7 @@ class Board(val s: CalcState, val pen: Pen) {
     val scene = Scene()
     val exprA = Spring(1f); val resA = Spring(.55f); val lcd = Spring(0f, 300f); val errA = Spring(0f, 600f)
     var errText = ""
-    val cx = Spring(0f, 900f); val cy = Spring(0f, 900f); val chh = Spring(40f, 900f); var blink = true
+    val cx = Spring(0f, 900f); val cy = Spring(0f, 900f); val chh = Spring(40f, 900f); var blink = true; set(v) { if (field != v) { field = v; stale = true } }
     private var carets: List<Caret> = emptyList()
 
     var W = 0f; var H = 0f; var insTop = 0f; var insBottom = 0f; var insL = 0f; var insR = 0f
@@ -148,10 +165,10 @@ class Board(val s: CalcState, val pen: Pen) {
         }
         return top - (if (cas) 2 else if (roomy) 4 else 26) to out
     }
-    private fun rebase() { val g = geo(open.v); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead) c.base = it } }
+    private fun rebase() { val g = geo(open.v); baseTop = g.first; rects = g.second; for (c in cells) rects.getOrNull(c.slot)?.let { if (!c.dead && c.base != it) { c.base = it; c.rest(false); c.touch() } } }
 
     fun face(id: String) = if (s.shift && !s.look.isCasio) Keys.all[id]?.shift ?: id else id
-    fun refaces() { for (c in cells) { val f = face(c.id); if (f != c.face) { c.face = f; if (Motion.on) c.flip.snap(0f).to(1f) } }; kick() }
+    fun refaces() { for (c in cells) { val f = face(c.id); if (f != c.face) { c.face = f; if (Motion.on) c.flip.snap(0f).to(1f); c.touch() } }; kick() }
 
     /** flip：旧位置变成偏移，再弹回新位置 */
     fun arrange(flip: Boolean) {
@@ -167,13 +184,14 @@ class Board(val s: CalcState, val pen: Pen) {
             else if (flip && o != null) { c.x.v += o.x - r.x; c.y.v += o.y - r.y; c.w.v += o.w - r.w; c.h.v += o.h - r.h; c.a.v += o.a - r.a; c.f.v += o.f - r.f }
             c.base = r
         }
+        for (c in cells) { c.rest(false); c.touch() }; stale = true
         if (flip) topOff.v = oldTop - baseTop else topOff.snap(0f)
         padTop = baseTop + topOff.v + lift; lcd.to(if (s.look.isCasio) 1f else 0f); if (!flip) lcd.snap(lcd.t)
         display(); kick()
     }
     fun resize(w: Float, h: Float, t: Float, b: Float, l: Float = 0f, r: Float = 0f) { if (w == W && h == H && t == insTop && b == insBottom && l == insL && r == insR) return; insL = l; insR = r; W = w; H = h; insTop = t; insBottom = b; arrange(false) }
     fun setOpen(o: Boolean) { open.to(if (o) 1f else 0f); s.open = o; s.save(); kick() }
-    fun edit(on: Boolean) { s.editing = on; if (on) { showConv(false); s.conv.editing = false }; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); kick() }
+    fun edit(on: Boolean) { s.editing = on; if (on) { showConv(false); s.conv.editing = false }; if (on) { s.shift = false; refaces(); openBefore = open.t; open.to(1f) } else open.to(openBefore); for (c in cells) c.rest(false); stale = true; kick() }
     fun showPage(on: Boolean) { pageOpen = on; if (on) pageShown = true; page.to(if (on) 0f else 1f); kick() }
 
     fun showConv(on: Boolean, v: Float = 0f) { convDrag = false; convOn = on; convNear = on; if (on) convShown = true else calcShown = true; conv.to(if (on) 1f else 0f); if (Motion.on && v != 0f) conv.d = v.coerceIn(-6f, 6f); kick() }
@@ -194,6 +212,7 @@ class Board(val s: CalcState, val pen: Pen) {
     fun showTool(on: Boolean) { toolOn = on; if (on) toolShown = true; tool.to(if (on) 0f else 1f); kick() }
 
     /* ---------- 每一帧 ---------- */
+    private val pages by lazy { arrayOf(page, conv, tool, wall, lcd) }; private val signs by lazy { arrayOf(exprA, resA, errA, cx, cy, chh) }
     fun tick(dt: Float): Boolean {
         var on = open.step(dt); if (on) rebase()
         on = topOff.step(dt) || on; on = pull.step(dt) || on
@@ -201,14 +220,20 @@ class Board(val s: CalcState, val pen: Pen) {
         val gone = ArrayList<Cell>()
         for (c in cells) { val m = c.step(dt); on = on || m; if (c.dead && !m && c.pa < .01f) gone += c }
         if (gone.isNotEmpty()) { cells.removeAll(gone); gone.forEach { byId.remove(it.id) } }
-        for (x in arrayOf(page, conv, tool, wall, exprA, resA, lcd, errA, cx, cy, chh)) on = x.step(dt) || on
-        on = scene.step(dt) || on
+        for (x in pages) on = x.step(dt) || on
+        for (x in signs) if (x.step(dt)) { on = true; stale = true }
+        if (scene.step(dt)) { on = true; stale = true }
         if (page.still && !pageOpen && pageShown) pageShown = false
-        egg?.let { if (it.step(dt * Motion.speed, padTop - Egg.SIZE / 2)) on = true else { egg = null; eggOn = false } }
+        egg?.let { stale = true; if (it.step(dt * Motion.speed, padTop - Egg.SIZE / 2)) on = true else { egg = null; eggOn = false } }
         if (conv.still && !convDrag) { convShown = convOn; calcShown = !convOn }
         if (tool.still && !toolOn && toolShown) toolShown = false
         if (wall.still && !wallOn && wallShown) wallShown = false
-        frame++; return on
+        // 位置变了，玻璃里的背景就要重算；停下来以后，一帧存几颗，不要挤在同一帧
+        val drifts = drifting(); if (flowing() || drifts) flow++
+        if (drifts) { drift++; stale = true; for (c in cells) c.rest(false) }
+        else if (liquid && !s.editing && deck == 0) { var n = 6; for (c in cells) if (!c.rest && c.calm && n-- > 0) c.rest(true); if (cells.any { !it.rest && it.calm }) on = true }
+        if (stale) { stale = false; frame++ }
+        return on
     }
 
     /* ---------- 显示区排版 ---------- */
@@ -238,7 +263,7 @@ class Board(val s: CalcState, val pen: Pen) {
         scene.target(list, pen); exprA.to(if (s.done) .55f else 1f); resA.to(if (s.done) 1f else .55f)
         s.err?.let { errText = if (zh) it.zh else it.en }; errA.to(if (s.err != null) 1f else 0f)
         cur()?.let { cx.to(it.x); cy.to(it.y - it.z * .72f); chh.to(it.z * .84f); blink = true }
-        kick()
+        stale = true; kick()
     }
     var zh = true
     var errY = 0f; private set
@@ -277,7 +302,7 @@ class Board(val s: CalcState, val pen: Pen) {
                 drag.move(y); open.snap(drag.p); pull.snap(drag.lift); rebase(); kick()
             } else if (live && swipe == null && !s.look.isCasio && !wide && abs(dy) > 16 && abs(dy) > abs(dx) * 1.2f) { swipe = this; drag.begin(open.v, lift, y, span); ly = y; vel = 0f; lt = t; release() }
             else if (live && (abs(dx) > 60 || wide && abs(dy) > 60)) release()
-            else if (live && liquid && c != null && Motion.on) { c.ox.snap(dx); c.oy.snap(dy); c.tx = x - c.px; c.ty = y - c.py - lift; kick() }
+            else if (live && liquid && c != null && Motion.on) { c.rest(false); c.touch(); c.ox.snap(dx); c.oy.snap(dy); c.tx = x - c.px; c.ty = y - c.py - lift; kick() }
         }
         override fun up(cancel: Boolean) {
             val was = live; release()
@@ -295,7 +320,7 @@ class Board(val s: CalcState, val pen: Pen) {
             val mx = b0.x + ox + dx + b0.w / 2; val my = b0.y + oy + dy + b0.h / 2
             val j = rects.indexOfFirst { mx > it.x && mx < it.x + it.w && my > it.y && my < it.y + it.h }
             if (j >= 0 && j != c.slot) { s.look = s.look.withKeys(list0.toMutableList().also { it[i0] = list0[j]; it[j] = list0[i0] }); arrange(true); haptic() }
-            val b = c.base!!; c.x.snap(mx - b.x - b.w / 2); c.y.snap(my - b.y - b.h / 2); kick()
+            val b = c.base!!; c.x.snap(mx - b.x - b.w / 2); c.y.snap(my - b.y - b.h / 2); c.touch(); kick()
         }
         override fun up(cancel: Boolean) { c.held = false; c.press.to(1f); c.x.to(0f); c.y.to(0f); s.save(); kick(); if (!moved && !cancel) pickKey(c.id) }
     }

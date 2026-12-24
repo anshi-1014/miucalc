@@ -44,7 +44,7 @@ object Walls {
     fun dir(c: Context) = File(c.filesDir, "walls").apply { mkdirs() }
     fun file(c: Context, id: String) = File(dir(c), "$id.jpg")
     fun hold(id: String, p: Pic) { last = id to p }
-    fun load(c: Context, id: String): Pic? = last?.takeIf { it.first == id }?.second ?: try { BitmapFactory.decodeFile(file(c, id).path)?.let { Pic(it) }?.also { last = id to it } } catch (_: OutOfMemoryError) { null }
+    @Synchronized fun load(c: Context, id: String): Pic? = last?.takeIf { it.first == id }?.second ?: try { BitmapFactory.decodeFile(file(c, id).path)?.let { Pic(it) }?.also { last = id to it } } catch (_: OutOfMemoryError) { null }
     fun write(c: Context, id: String, b: Bitmap): Boolean = try { file(c, id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } } catch (_: java.io.IOException) { false }
     fun drop(c: Context, id: String) { if (last?.first == id) last = null; file(c, id).delete() }
     fun thumb(c: Context, id: String): Bitmap? = BitmapFactory.decodeFile(file(c, id).path, BitmapFactory.Options().apply { inSampleSize = 2 })?.let { shrink(it, 480) }
@@ -59,7 +59,7 @@ class Scenery(val id: String, val zh: String, val en: String) {
 class Art(val id: String, val photo: Photo? = null, val fine: Bitmap? = null, val coarse: Bitmap? = null)
 
 /** 现在该用哪张背景：玻璃样式没选过就用光斑，扁平样式没选过就是干净的底色 */
-fun CalcState.wallId(): String { val w = look.wall; val ok = if (w.startsWith("p:")) photos.any { it.wall == w } else Scenery.all.any { it.id == w }; return if (ok) w else if (look.isGlass) "spots" else "" }
+fun CalcState.wallId(x: Look = look, extra: Photo? = null): String { val w = x.wall; val ok = if (w.startsWith("p:")) w == extra?.wall || photos.any { it.wall == w } else Scenery.all.any { it.id == w }; return if (ok) w else if (x.isGlass) "spots" else "" }
 fun artOf(id: String, photo: Photo?, pic: Pic?, screenDp: Offset): Art =
     if (photo == null || pic == null) Art(id) else { val s = pic.small; Art(id, photo, soften(pic, photo.blur, s.width * max(screenDp.x / s.width, screenDp.y / s.height) * photo.z), s) }
 

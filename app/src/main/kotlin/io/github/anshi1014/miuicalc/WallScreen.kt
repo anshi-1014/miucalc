@@ -118,18 +118,18 @@ private fun WallTile(modifier: Modifier, ratio: Float, name: String, on: Boolean
 @Composable
 fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, dens: Float, onCancel: () -> Unit, onOk: (Photo?) -> Unit) {
     val l = b.s.look; val glass = l.isGlass || (l.frost && d.id.isNotEmpty())
-    val tint = remember(d) { (if (l.auto) toneOf(d.id, d.pic) else null) ?: l.accent }; val accent = Color(tint); val pal = remember(tint, was) { Palette(was.dark, was.casio, tint, inkOn(accent).toArgb()) }; val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
+    val phone = if (l.sys) sysAccent(LocalContext.current, was.dark) else null; val tint = remember(d, phone) { phone ?: (if (l.auto) toneOf(d.id, d.pic) else null) ?: l.accent }; val accent = Color(tint); val pal = remember(tint, was) { Palette(was.dark, was.casio, tint, inkOn(accent).toArgb()) }; val base = MiuixTheme.colorScheme.surface; val dp = Offset(win.width / dens, win.height / dens)
     var ph by remember(d) { mutableStateOf(d.photo) }; BackHandler(onBack = onCancel)
     val art = remember(d, ph?.blur) { artOf(d.id, ph, d.pic, dp) }
     val kit = remember(d) { mutableStateOf(if (glass) GlassKit.bake(art, dark, accent, base, win, dens, l) else null) }
     // 拖照片时玻璃在后台重算，只算最新的一次，手指不会被拖慢
     if (glass) LaunchedEffect(d) { snapshotFlow { ph to art }.conflate().collect { (p, a) -> if (p != null) kit.value = withContext(Dispatchers.Default) { GlassKit.bake(a, dark, accent, base, win, dens, l, p) } } }
-    val page = remember(d) { Page(kit, tick = { b.frame }) }; val look = if (!l.isGlass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
+    val page = remember(d) { Page(kit, tick = { b.frame; b.flow }) }; val look = if (!l.isGlass && d.id.isNotEmpty() && l.kop == 100) l.copy(kop = 70) else l
     Box(Modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().then(page.base).pointerInput(Unit) {}.drawBehind { paintWall(art, dark, accent, base, photo = ph) })
         CompositionLocalProvider(LocalPage provides page.takeIf { glass }) {
             Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-                Spacer(Modifier.fillMaxSize().drawBehind { b.frame; keypad(b, look, pal, page.kit); show(b, pal) })
+                Spacer(Modifier.fillMaxSize().drawBehind { b.frame; b.flow; keypad(b, look, pal, page.kit); show(b, pal) })
                 TopBar(b, dark, {}, {}) {}
             }
             Spacer(Modifier.fillMaxSize().pointerInput(d) {

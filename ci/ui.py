@@ -29,7 +29,7 @@ def keys(s):
 def shot(n): time.sleep(1.2); open(f'{OUT}/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p')); print('shot', n)
 def scroll_to(n):
     w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
-    for _ in range(16):
+    for _ in range(26):
         p = find(n, quiet=True)
         if p and p[1] < h * 88 // 100: return p
         sh(f'input swipe {w//2} {h*8//10} {w//2} {h*55//100} 500'); time.sleep(.6)

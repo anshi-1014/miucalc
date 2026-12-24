@@ -1,6 +1,7 @@
 package io.github.anshi1014.miuicalc
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -28,7 +29,6 @@ import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -88,9 +90,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private class Swatch(val zh: String, val en: String, val c: Int)
@@ -113,19 +115,16 @@ fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> 
     title = title, valueText = show(value), valueRange = range.first.toFloat()..range.last.toFloat(),
 )
 
-@Composable
-fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) = if (LocalPage.current?.kit?.wet != null) WetToggle(on, set, title, summary) else SwitchPreference(on, set, title, summary = summary)
-
 /** 选项慢慢展开和收起 */
 @Composable
 fun Fold(on: Boolean, content: @Composable () -> Unit) { val k = Motion.speed; AnimatedVisibility(on, enter = if (Motion.on) expandVertically(spring(1f, 380f * k * k)) + fadeIn(tween((320 / k).toInt(), (60 / k).toInt())) else EnterTransition.None, exit = if (Motion.on) shrinkVertically(spring(1f, 380f * k * k)) + fadeOut(tween((160 / k).toInt())) else ExitTransition.None) { Column(Modifier.fillMaxWidth()) { content() } } }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
-    val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
-    val glass = l.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || l.frost) && android.os.Build.VERSION.SDK_INT >= 31
+    val s = b.s; val l = aim; val shown = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
+    val glass = shown.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || shown.frost) && android.os.Build.VERSION.SDK_INT >= 31
     val bar: @Composable () -> Unit = { SmallTopAppBar(tr("设置", "Settings"), color = if (live) Color.Transparent else clearIfGlass(MiuixTheme.colorScheme.surface), navigationIcon = { IconButton({ b.showPage(false) }) { Icon(Icons.Back(), back, Modifier.size(25.dp)) } }) }
     Pinned(live, mat, pal.dark, list, bar, { Preview(b, pal) }) {
                 item {
@@ -133,7 +132,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
                         Fold(!calm.isGlass) { Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar")) }
                         Fold(calm.isGlass || calm.frost) {
-                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
+                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (shown.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
                         }
                         Fold(calm.isGlass) { Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) } }
                         if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app")) }
@@ -152,16 +151,19 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
                 item {
                     Group(tr("颜色", "Colour")) {
                         Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
-                        if (tone != null) Toggle(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
+                        val phone = android.os.Build.VERSION.SDK_INT >= 31; val sys = l.sys && phone
+                        if (tone != null) Toggle(l.auto && !sys, { set(l.copy(auto = it, sys = false), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("跟着 Miucalc 里的壁纸换", "Uses the wallpaper you set in Miucalc"))
+                        if (phone) Toggle(sys, { set(l.copy(sys = it, auto = if (it) false else l.auto), false) }, tr("主题色跟着手机", "Match your phone"), summary = tr("用系统从桌面壁纸取的颜色", "Uses the colours your phone takes from its home screen"))
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val auto = l.auto && tone != null
-                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, !auto && l.accent == c.c) { set(l.copy(accent = c.c, auto = false), false) }
+                            val auto = l.auto && tone != null || sys
+                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, !auto && l.accent == c.c) { set(l.copy(accent = c.c, auto = false, sys = false), false) }
                             val own = !auto && swatches.none { it.c == l.accent }
                             Dot(if (own) Brush.linearGradient(listOf(Color(l.accent), Color(l.accent))) else Brush.sweepGradient(listOf(0xFFFF4433, 0xFFFFBB00, 0xFF33BB55, 0xFF00AADD, 0xFF6633FF, 0xFFEE44AA, 0xFFFF4433).map { Color(it) }), Color(l.accent), tr("自定义颜色", "Custom colour"), own, onColor)
                         }
                     }
                 }
+                item { Group(tr("图标", "App icon")) { IconPicker(b) } }
                 item {
                     Group(tr("按键外观", "Key style")) {
                         Slide(tr("圆角", "Corner radius"), 0..100, 2, l.r, pct) { set(l.copy(r = it), false) }
@@ -202,10 +204,10 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
                         Toggle(r.pct, { s.applyRules(r.copy(pct = it)) }, tr("日常百分比", "Everyday percent"), summary = tr("打开后 200+10% = 220，关闭是 200.1", "On: 200+10% = 220. Off: 200.1"))
                     }
                 }
-                item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "华文", "en" to "English"), s.lang, onLang) } }
+                item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "中文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, sys = l.sys, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }
@@ -219,32 +221,38 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, B
 /** 标题和预览固定在上面。新系统里列表会从底下滚过去，那一条实时模糊；旧系统的列表停在预览下面 */
 @Composable
 private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListState, bar: @Composable () -> Unit, preview: @Composable () -> Unit, items: LazyListScope.() -> Unit) {
-    val base = MiuixTheme.colorScheme.surface; val end = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val roll = remember(state) { { state.isScrollInProgress } }; val base = MiuixTheme.colorScheme.surface; val end = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val sh = shapeNow(); val rim = ((sh.w - 720) / 2).coerceAtLeast(0f).dp
     // 横放：标题和预览在左边，选项在右边
     if (sh.side) return Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)).sides(), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.widthIn(max = 1080.dp).fillMaxSize()) {
             Column(Modifier.weight(.43f)) { bar(); preview() }
-            LazyColumn(Modifier.weight(.57f).fillMaxSize(), state, PaddingValues(top = (if (sh.low) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()) + 8.dp, bottom = end), content = items)
+            LazyColumn(Modifier.weight(.57f).fillMaxSize().mover(roll, true), state, PaddingValues(top = (if (sh.low) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()) + 8.dp, bottom = end), content = items)
         }
     }
-    if (!live || android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
-        bar(); Box(Modifier.padding(horizontal = rim)) { preview() }; LazyColumn(Modifier.weight(1f).fillMaxWidth().then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(start = rim, end = rim, bottom = end), content = items)
+    if (android.os.Build.VERSION.SDK_INT < 31) return Column(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base)), horizontalAlignment = Alignment.CenterHorizontally) {
+        bar(); Box(Modifier.padding(horizontal = rim)) { preview() }; LazyColumn(Modifier.weight(1f).fillMaxWidth().mover(roll, true).then(if (mat) Modifier.fadeTop() else Modifier), state, PaddingValues(start = rim, end = rim, bottom = end), content = items)
     }
     val layer = rememberGraphicsLayer(); var top by remember { mutableIntStateOf(0) }; val d = LocalDensity.current
     val on = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / with(d) { 28.dp.toPx() }).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.background(clearIfGlass(base))) {
-        LazyColumn(Modifier.fillMaxSize().drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(start = rim, end = rim, top = with(d) { top.toDp() }, bottom = end), content = items)
-        Box(Modifier.fillMaxWidth().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
-            Spacer(Modifier.matchParentSize().haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() })
+        LazyColumn(Modifier.fillMaxSize().mover(roll, true).drawWithContent { val whole = this; shot(layer) { whole.drawContent() }; drawLayer(layer) }, state, PaddingValues(start = rim, end = rim, top = with(d) { top.toDp() }, bottom = end), content = items)
+        Box(Modifier.fillMaxWidth().lid().onSizeChanged { top = it.height }.pointerInput(Unit) {}) {
+            Spacer(Modifier.matchParentSize().then(if (live) Modifier.haze(layer, base, dark) { state.firstVisibleItemScrollOffset; on() } else Modifier.background(clearIfGlass(base))))
             Column { bar(); Box(Modifier.padding(horizontal = rim)) { preview() } }
         }
     }
 }
 
+/** 一个颜色。选中时外圈从里面长出来 */
 @Composable
 private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.then(if (on) Modifier.border(2.5.dp, ring, CircleShape) else Modifier).padding(5.dp).background(fill, CircleShape))
+    val k = remember { Animatable(if (on) 1f else 0f) }; val busy = remember { { abs(k.value - k.targetValue) > .03f || k.isRunning && abs(k.velocity) > .6f } }
+    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on) k.animateTo(if (on) 1f else 0f, if (on) spring(.7f, 900f * z) else spring(1f, 1100f * z)) else k.snapTo(if (on) 1f else 0f) }
+    val draw: DrawScope.() -> Unit = {
+        val v = k.value; val r = size.minDimension / 2; val w = 2.5.dp.toPx(); drawCircle(fill, r - 5.dp.toPx()); if (v > .01f) drawCircle(ring.copy(alpha = ring.alpha * v.coerceIn(0f, 1f)), (r - 5.dp.toPx() + (5.dp.toPx() - w / 2) * v).coerceAtMost(r - w / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+    }
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.mover(busy, dot = true).drawBehind(draw))
 }
 
 fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""

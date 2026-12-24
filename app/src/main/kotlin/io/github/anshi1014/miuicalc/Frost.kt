@@ -2,6 +2,8 @@ package io.github.anshi1014.miuicalc
 
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -15,17 +17,14 @@ object Frost {
     fun blur(src: IntArray, w: Int, h: Int, sigma: Float): IntArray {
         if (sigma < .2f) return src.copyOf()
         val n = ceil(sigma * 2.6f).toInt(); val k = FloatArray(2 * n + 1) { val d = (it - n) / sigma; exp(-.5f * d * d) }; val sum = k.sum(); for (i in k.indices) k[i] /= sum
-        val mid = FloatArray(w * h * 3); val out = IntArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
-            var r = 0f; var g = 0f; var b = 0f
-            for (i in -n..n) { val c = src[y * w + (x + i).coerceIn(0, w - 1)]; val q = k[i + n]; r += (c shr 16 and 255) * q; g += (c shr 8 and 255) * q; b += (c and 255) * q }
-            val o = (y * w + x) * 3; mid[o] = r; mid[o + 1] = g; mid[o + 2] = b
-        }
-        for (y in 0 until h) for (x in 0 until w) {
-            var r = 0f; var g = 0f; var b = 0f
-            for (i in -n..n) { val o = ((y + i).coerceIn(0, h - 1) * w + x) * 3; val q = k[i + n]; r += mid[o] * q; g += mid[o + 1] * q; b += mid[o + 2] * q }
-            out[y * w + x] = pack(r / 255, g / 255, b / 255)
-        }
+        val pr = FloatArray(w + 2 * n); val pg = FloatArray(w + 2 * n); val pb = FloatArray(w + 2 * n); val mr = FloatArray(w * h); val mg = FloatArray(w * h); val mb = FloatArray(w * h); val out = IntArray(w * h)
+        for (y in 0 until h) { val o = y * w
+            for (x in 0 until w + 2 * n) { val c = src[o + min(max(x - n, 0), w - 1)]; pr[x] = (c shr 16 and 255).toFloat(); pg[x] = (c shr 8 and 255).toFloat(); pb[x] = (c and 255).toFloat() }
+            for (x in 0 until w) { var r = 0f; var g = 0f; var b = 0f; for (i in 0..2 * n) { val q = k[i]; r += pr[x + i] * q; g += pg[x + i] * q; b += pb[x + i] * q }; mr[o + x] = r; mg[o + x] = g; mb[o + x] = b } }
+        val sr = FloatArray(w); val sg = FloatArray(w); val sb = FloatArray(w)
+        for (y in 0 until h) { sr.fill(0f); sg.fill(0f); sb.fill(0f)
+            for (i in -n..n) { val o = min(max(y + i, 0), h - 1) * w; val q = k[i + n]; for (x in 0 until w) { sr[x] += mr[o + x] * q; sg[x] += mg[o + x] * q; sb[x] += mb[o + x] * q } }
+            val o = y * w; for (x in 0 until w) out[o + x] = (0xFF shl 24) or ((sr[x] + .5f).toInt() shl 16) or ((sg[x] + .5f).toInt() shl 8) or (sb[x] + .5f).toInt() }
         return out
     }
     /** 缩成一半，宽高要是双数 */
@@ -58,8 +57,9 @@ object Frost {
     /** 液态玻璃里面的颜色：不掺灰，保留壁纸原本的颜色，只在字会看不清的地方压暗或提亮。sheet 是弹窗，后面有字，压多一点 */
     fun clean(s: IntArray, dark: Boolean, clear: Int = MID, sheet: Boolean = false): IntArray {
         val m = haze(dark, clear, sheet); val lim = if (dark) (if (sheet) .24f else .36f) + .06f * thinner(clear) else (if (sheet) .72f else .58f) - .06f * thinner(clear)
+        val v = FloatArray(3)
         return IntArray(s.size) { i ->
-            val c = s[i]; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; val y = .2126f * v[0] + .7152f * v[1] + .0722f * v[2]
+            val c = s[i]; for (q in 0..2) v[q] = (c shr (16 - 8 * q) and 255) / 255f; val y = .2126f * v[0] + .7152f * v[1] + .0722f * v[2]
             for (q in 0..2) { v[q] = (y + (v[q] - y) * 1.3f).coerceIn(0f, 1f); v[q] = if (dark) v[q] * (1 - m) else v[q] + (1 - v[q]) * m }
             val e = keep(v, lim, dark)
             // 白字要有 4.5 倍的对比，纯红纯蓝这种颜色要照真正的亮度算
@@ -71,10 +71,10 @@ object Frost {
     fun haze(dark: Boolean, clear: Int, sheet: Boolean = false): Float { val a = if (dark) (if (sheet) .30f else .02f) else if (sheet) .42f else .16f; return a * (1 - .8f * thinner(clear)) + (.62f - a) * milk(clear) }
 
     /** 扁平样式的卡片：模糊之上盖一层卡片原本的颜色，不加反光 */
-    fun card(s: IntArray, dark: Boolean, sheet: Boolean = false): IntArray = IntArray(s.size) { i ->
-        val c = s[i]; val k = if (dark) .70f else .72f; val to = if (dark) (if (sheet) .11f else .135f) else if (sheet) .955f else 1f; val v = FloatArray(3) { q -> (c shr (16 - 8 * q) and 255) / 255f }; for (q in 0..2) v[q] += (to - v[q]) * k
+    fun card(s: IntArray, dark: Boolean, sheet: Boolean = false): IntArray { val v = FloatArray(3); return IntArray(s.size) { i ->
+        val c = s[i]; val k = if (dark) .70f else .72f; val to = if (dark) (if (sheet) .11f else .135f) else if (sheet) .955f else 1f; for (q in 0..2) v[q] = (c shr (16 - 8 * q) and 255) / 255f; for (q in 0..2) v[q] += (to - v[q]) * k
         val e = keep(v, if (dark) .26f else .72f, dark); pack(e[0], e[1], e[2])
-    }
+    } }
 
     private inline fun shade(c: Int, darker: Float, whole: (FloatArray) -> FloatArray, last: (FloatArray) -> FloatArray, each: (Float) -> Float): Int {
         val v = floatArrayOf((c shr 16 and 255) / 255f - darker, (c shr 8 and 255) / 255f - darker, (c and 255) / 255f - darker); for (i in 0..2) v[i] = v[i].coerceIn(0f, 1f)
