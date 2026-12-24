@@ -45,7 +45,7 @@ def tour(tag, full=True):
     back(); time.sleep(1); p = find('Mass')
     if full and p: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot(f'{tag}_11edit'); go('Done')
     go('Calculate'); go('Settings'); shot(f'{tag}_12set'); W, H = size(); x = W * 3 // 4 if W > H else W // 2; sh(f'input swipe {x} {int(H*.8)} {x} {int(H*.3)} 600'); time.sleep(1.5); shot(f'{tag}_13set')
-    if full: go('Wallpaper'); shot(f'{tag}_14wall'); go('Ocean'); shot(f'{tag}_15preview'); go('Cancel'); back(); time.sleep(1); seek('About Miucalc'); go('About Miucalc'); shot(f'{tag}_16about'); back(); time.sleep(1)
+    if full: print(tag, 'Wallpaper 在', find('Wallpaper', quiet=True)); [sh(f'input swipe {x} {int(H*.45)} {x} {int(H*.85)} 300') for _ in range(4)]; time.sleep(1.5); go('Wallpaper'); shot(f'{tag}_14wall'); go('Ocean'); shot(f'{tag}_15preview'); go('Cancel'); back(); time.sleep(1); seek('About Miucalc'); go('About Miucalc'); shot(f'{tag}_16about'); back(); time.sleep(1)
     back(); time.sleep(1); go('History'); shot(f'{tag}_17hist'); back(); time.sleep(1); go('Variables'); shot(f'{tag}_18vars'); back(); time.sleep(1); has(f'{tag} 回到计算页', 'Convert', 'Settings')
 def look(*names):
     go('Settings')
@@ -73,4 +73,10 @@ if part == 'nav':             # 三键导航时，弹窗最下面的按钮不能
         x = tree(); q = [list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1)))) for n in re.findall(r'<node [^>]*>', x) if f'text="{name}"' in n]; H2 = 2400; shot(f'nav_{tag}'); ok(f'{tag} 没被导航栏挡住', bool(q) and q[-1][3] <= H2 - bar, f'{q[-1:]} 导航栏从 {H2 - bar} 开始')
     go('Convert'); go('Date'); go('Start date'); low('日期', 'OK'); back(); time.sleep(1); back(); time.sleep(1); go('Currency'); time.sleep(2); go('Choose currencies'); low('货币', 'Done'); back(); time.sleep(1); back(); time.sleep(1); go('Calculate')
     keys('AC 1 + 2 ='); go('History'); low('历史', 'Clear history'); back(); time.sleep(1); go('Settings'); seek('About Miucalc'); go('About Miucalc'); low('关于', 'Open-source licences')
+if part == 'wall':            # 平板：往下滑过以后，壁纸那一行还点得到吗
+    shape(1600, 2560, 320, 0); go('Settings')
+    for i in range(3):
+        print(i, 'Wallpaper 在', find('Wallpaper', quiet=True)); shot(f'w{i}_set'); go('Wallpaper'); shot(f'w{i}_wall'); print(i, '壁纸页开了', bool(find('Ocean', quiet=True)))
+        if find('Ocean', quiet=True): back(); time.sleep(1.5)
+        sh(f'input swipe 800 2000 800 {1700 - 500 * i} 600'); time.sleep(1.5)
 finish('宽屏 ' + part)
