@@ -28,7 +28,7 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Liquid glass**: optional and off by default. Edges bend the wallpaper behind them, and buttons and sliders swell when you press. Needs Android 13 or later
 - **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply. The theme colour can follow your wallpaper
 - **Your own look**: move keys and converters around, pick a frame for the converter icons, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
-- **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce
+- **Smooth animations**: spring animations you can interrupt at any point, with adjustable speed and bounce. Styles, dark mode, wallpapers and theme colours fade gently from one to the next
 - **Undo, redo, history and variables**: step back after a mistake, pick up old calculations, and pin the ones you need
 - **Private**: your calculations, amounts and photos never leave your phone
 
