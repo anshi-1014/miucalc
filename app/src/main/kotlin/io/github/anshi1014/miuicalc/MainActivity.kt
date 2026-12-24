@@ -117,11 +117,11 @@ class MainActivity : ComponentActivity() {
         board.thud = { if (state.look.haptic) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         state.toast = { zh, en -> Toast.makeText(this, if (board.zh) zh else en, Toast.LENGTH_SHORT).show() }
         board.copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("result", it)); state.toast("已复制 $it", "Copied $it") }
-        // 系统换深浅色时会重做导航栏，那一下会说“没有导航栏”，键盘就掉下去再弹回来。等半秒，还是没有才信
+        // 系统换深浅色时会重做导航栏，那一下会说“没有导航栏”，键盘就掉下去再弹回来。等一秒半，还是没有才信
         var kept: androidx.core.view.WindowInsetsCompat? = null; var gone = 0L; var area = 0 to 0; val none = androidx.core.graphics.Insets.NONE; val bar = androidx.core.view.WindowInsetsCompat.Type.navigationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, now ->
             val old = kept; val t = android.os.SystemClock.uptimeMillis(); val size = v.rootView.width to v.rootView.height
-            if (old != null && size == area && now.getInsets(bar) == none && old.getInsets(bar) != none) { if (gone == 0L) { gone = t; v.postDelayed({ androidx.core.view.ViewCompat.requestApplyInsets(v) }, 520) }; if (t - gone < 500) return@setOnApplyWindowInsetsListener old }
+            if (old != null && size == area && now.getInsets(bar) == none && old.getInsets(bar) != none) { if (gone == 0L) { gone = t; v.postDelayed({ androidx.core.view.ViewCompat.requestApplyInsets(v) }, 1520) }; if (t - gone < 1500) return@setOnApplyWindowInsetsListener old }
             gone = 0L; kept = now; area = size; now
         }
         // 安卓 11 以上还会另外送“导航栏正在收起”的动画，同样拦下来；画面里没有要跟着键盘走的东西

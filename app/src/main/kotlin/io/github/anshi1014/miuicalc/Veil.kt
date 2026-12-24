@@ -8,7 +8,6 @@ import android.graphics.ComposeShader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -84,7 +83,7 @@ class Veil {
     var lid: LidNode? = null
     /** 过渡途中又要拍照时，用它拍底下的画面，不会拍到还没走完的那几层 */
     var sheet: GraphicsLayer? = null; var want by mutableStateOf(false); private set
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val mask = Paint().also { it.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; private val veilPaint = Paint()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     /** 等滑块和开关停好。手指还按着就一直等 */
     suspend fun settle() { withFrameNanos {}; withFrameNanos {}; val t0 = withFrameNanos { it }; while (movers.any { !it.list && it.moving() }) { val t = withFrameNanos { it }; if (!finger && t - t0 > 1.5e9f / Motion.speed.coerceAtLeast(.2f)) break } }
@@ -124,13 +123,14 @@ class Veil {
         }
         var ring: Shader? = null; val far = hypot(max(x.from.x, w - x.from.x), max(x.from.y, h - x.from.y)); val edge = w * .58f; val r = ease(t) * (far + edge)
         if (r >= 1f) { val a = max(0f, (r - edge) / r); val n = 8; val stops = FloatArray(n + 1) { a + (1 - a) * it / n }; ring = RadialGradient(x.from.x, x.from.y, r, IntArray(n + 1) { Ink.argb((ease((r * stops[it] - (r - edge)) / edge) * 255).toInt().coerceIn(0, 255), 0, 0, 0) }, stops, Shader.TileMode.CLAMP) }
-        // 正在动的颜色圆圈不用照片，用旧的颜色继续画
-        val live = x.live.mapNotNull { o -> o.node.now()?.takeIf { !it.clip.isEmpty }?.let { o to it } }; val q = if (live.isEmpty()) x.rest else Path(x.rest).also { for ((_, g) in live) it.op(Path().also { k -> k.addRoundRect(g.box, g.r, g.r, Path.Direction.CW) }, Path.Op.DIFFERENCE) }
-        if (ring != null) paint.shader = ComposeShader(x.soft, ring, PorterDuff.Mode.DST_IN); put(q, 1f)
+        // 正在动的颜色圆圈不用照片，用旧的颜色继续画。圆圈很小，整个用同一个透明度就好
+        val live = x.live.mapNotNull { o -> o.node.now()?.takeIf { !it.clip.isEmpty }?.let { o to it } }; c.save()
+        if (Build.VERSION.SDK_INT >= 26) for ((_, g) in live) c.clipOutPath(Path().also { it.addCircle(g.box.centerX(), g.box.centerY(), g.box.width() / 2, Path.Direction.CW) })
+        if (ring != null) paint.shader = ComposeShader(x.soft, ring, PorterDuff.Mode.DST_IN); paint.alpha = (out * 255).toInt(); c.drawRect(0f, 0f, w, h, paint); c.restore()
         for ((o, g) in live) {
-            veilPaint.alpha = (out * 255).toInt(); c.saveLayer(g.clip, veilPaint); c.clipRect(g.clip); c.clipPath(Path().also { it.addRoundRect(g.box, g.r, g.r, Path.Direction.CW) }); c.save(); c.translate(g.pos.x, g.pos.y)
+            val a = (if (r < 1f) 1f else ease((hypot(g.box.centerX() - x.from.x, g.box.centerY() - x.from.y) - (r - edge)) / edge)) * out; if (a < .01f) continue
+            c.saveLayerAlpha(g.clip, (a * 255).toInt()); c.clipPath(Path().also { it.addCircle(g.box.centerX(), g.box.centerY(), g.box.width() / 2, Path.Direction.CW) }); c.translate(g.pos.x, g.pos.y)
             d.draw(d.drawContext.density, d.drawContext.layoutDirection, d.drawContext.canvas, g.size, null) { o.draw(this, g.at) }; c.restore()
-            if (ring != null) { mask.shader = ring; c.drawRect(g.clip, mask) }; c.restore()
         }
     }
     private fun ease(t: Float) = if (t <= 0) 0f else if (t >= 1) 1f else .5f - cos(PI.toFloat() * t) / 2
