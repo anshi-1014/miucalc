@@ -16,21 +16,31 @@ def film(name, act, secs=5):
     subprocess.run(['adb', 'pull', '/sdcard/v.mp4', f'{OUT}/{name}.mp4'], capture_output=True); shot(f'{name}_end'); ok(f'{name} 没有重开', pid() == born)
 def press(n, last=False): p = find(n, last=last); return lambda: sh(f'input tap {p[0]} {p[1]}')
 def at(x, y): return lambda: sh(f'input tap {int(x)} {int(y)}')
-keys('AC 1 2 8 * 4 =')
-film('a_dark_flat', lambda: sh('cmd uimode night yes')); film('a_light_flat', lambda: sh('cmd uimode night no'))
-go('Settings'); film('b_glass', press('Glass')); film('b_liquid', press('Liquid glass')); film('b_dark', lambda: sh('cmd uimode night yes')); film('b_unliquid', press('Liquid glass')); film('b_flat', press('Flat')); film('b_glass2', press('Glass'))
-scroll_to('Blue'); time.sleep(1); film('c_blue', press('Blue')); film('c_theme', press('Light', last=False)) if find('Light', quiet=True) else None
-top(); go('Wallpaper'); go('Ocean'); film('d_ocean', press('Apply')); go('Sunset'); film('d_sunset', press('Apply')); back(); time.sleep(1); back(); time.sleep(1)
-film('e_calc_dark', lambda: sh('cmd uimode night yes')); film('e_calc_light', lambda: sh('cmd uimode night no'))
-go('Convert'); film('e_conv_dark', lambda: sh('cmd uimode night yes')); sh('cmd uimode night no'); time.sleep(3)
-go('Finance'); keys('1 0 0 0'); film('f_loan', press('Loan')); film('f_save', press('Savings')); check('存款还在', 'Starting amount'); back(); time.sleep(1); go('Date'); film('g_add', press('Add or subtract')); check('键盘出来', ['Result', '7']); film('g_gap', press('Days between')); x = texts(); ok('键盘收起', '7' not in x and 'Difference' in x); back(); time.sleep(1)
-p = find('Mass'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1300'); time.sleep(2.5); shot('h_edit')
-film('h_none', press('None')); film('h_framed', press('Framed')); film('h_panel', press('One panel')); film('h_framed2', press('Framed')); film('h_panel2', lambda: [press('None')(), time.sleep(.2), at(w*.8, find('One panel', quiet=True)[1])()]); ok('圆角在', 'Corner radius' in texts()); go('None'); ok('圆角收起', 'Corner radius' not in texts())
-go('Framed'); go('Tax'); shot('h_hidden'); go('One panel'); shot('h_hidden_panel'); go('Tax'); shot('h_back'); go('Done'); shot('h_done'); go('Calculate')
-# 快速连点，不能闪退，最后的样子要对
-go('Settings'); top(); q = [find(n) for n in ('Flat', 'Glass')]
-for i in range(16): sh(f'input tap {q[i % 2][0]} {q[i % 2][1]}'); time.sleep((.05, .2, .45)[i % 3])
-time.sleep(4); check('连点后是玻璃', ['Glass clarity', 'Liquid glass']); shot('i_rapid'); ok('连点没有重开', pid() == born)
-for i in range(6): sh(f'cmd uimode night {("yes", "no")[i % 2]}'); time.sleep(.4)
-time.sleep(4); shot('i_night'); scroll_to('Animations'); go('Animations'); top(); go('Flat'); check('关掉动画也能换', 'Advanced textures'); shot('i_still'); go('Glass'); back(); ok('全程没有重开', pid() == born)
-finish('过渡动画')
+part = sys.argv[2]
+def night(on, name): film(name, lambda: sh(f'cmd uimode night {"yes" if on else "no"}'), 9)
+def slow():
+    """动画速度调到最慢，模拟器一秒只有几帧，才看得到中间"""
+    go('Settings'); scroll_to('Speed'); y = find('Speed')[1]; sh(f'input tap {int(w*.09)} {y + int(34*dp)}'); time.sleep(1); print('速度', [t for t in texts() if t.endswith('%')]); back(); time.sleep(1)
+slow(); keys('AC 1 2 8 * 4 =')
+if part == 'look':
+    night(1, 'a_dark_flat'); night(0, 'a_light_flat')
+    go('Settings'); film('b_glass', press('Glass'))
+    if find('Liquid glass', quiet=True): film('b_liquid', press('Liquid glass')); night(1, 'b_dark'); film('b_unliquid', press('Liquid glass'))
+    film('b_flat', press('Flat')); film('b_glass2', press('Glass')); sh('cmd uimode night no'); time.sleep(4)
+    scroll_to('Blue'); time.sleep(1); film('c_blue', press('Blue')); film('c_dark', press('Dark')); go('System')
+    top(); go('Wallpaper'); go('Ocean'); film('d_ocean', press('Apply')); go('Sunset'); film('d_sunset', press('Apply')); back(); time.sleep(1); back(); time.sleep(1)
+    night(1, 'e_calc_dark'); night(0, 'e_calc_light'); go('Convert'); night(1, 'e_conv_dark')
+if part == 'move':
+    glass = len(sys.argv) > 3
+    if glass: go('Settings'); go(sys.argv[3]); back(); time.sleep(1)
+    go('Convert'); go('Finance'); film('f_loan', press('Loan')); film('f_save', press('Savings')); check('存款还在', 'Starting amount'); back(); time.sleep(1); go('Date'); film('g_add', press('Add or subtract')); check('键盘出来', ['Result', '7']); film('g_gap', press('Days between')); x = texts(); ok('键盘收起', '7' not in x and 'Difference' in x); back(); time.sleep(1)
+    p = find('Mass'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1300'); time.sleep(3); shot('h_edit')
+    film('h_none', press('None')); film('h_framed', press('Framed')); film('h_panel', press('One panel')); film('h_framed2', press('Framed')); film('h_panel2', lambda: [press('None')(), press('One panel')()]); ok('圆角在', 'Corner radius' in texts()); go('None'); ok('圆角收起', 'Corner radius' not in texts())
+    go('Framed'); go('Tax'); shot('h_hidden'); go('One panel'); shot('h_hidden_panel'); go('Tax'); shot('h_back'); go('Done'); shot('h_done'); go('Calculate')
+if part == 'rapid':          # 快速连点，不能闪退，最后的样子要对
+    go('Settings'); go('Glass'); top(); q = [find(n) for n in ('Flat', 'Glass')]
+    for i in range(16): sh(f'input tap {q[i % 2][0]} {q[i % 2][1]}'); time.sleep((.05, .2, .45)[i % 3])
+    time.sleep(6); check('连点后是玻璃', 'Glass clarity'); shot('i_rapid'); ok('连点没有重开', pid() == born)
+    for i in range(6): sh(f'cmd uimode night {("yes", "no")[i % 2]}'); time.sleep(.4)
+    time.sleep(6); shot('i_night'); scroll_to('Animations'); go('Animations'); top(); go('Flat'); check('关掉动画也能换', 'Advanced textures'); shot('i_still'); go('Glass'); back(); time.sleep(1); go('Convert'); go('Date'); go('Add or subtract'); check('没动画也有键盘', ['Result', '7']); back(); time.sleep(1); go('Calculate'); ok('全程没有重开', pid() == born)
+finish('过渡动画 ' + part)
