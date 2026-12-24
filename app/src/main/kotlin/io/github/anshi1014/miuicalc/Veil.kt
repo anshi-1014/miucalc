@@ -64,6 +64,7 @@ import kotlin.math.min
  * 换样式和深浅色会先等滑块、开关停好才拍，所以不会有东西停在半路。
  * 过渡途中手指一碰，旧画面马上淡掉，碰到的是真的画面。连着换主题色时可以叠几层，各自散开。
  */
+object Dbg { var v = 0 }
 class Veil {
     enum class Kind { LAYERS, SPREAD }      // 先背景后按键；从点的地方散开
     private class Part(val path: Path, val top: Float)
@@ -90,12 +91,12 @@ class Veil {
 
     /** 拍好照就换（apply），然后开始过渡。换之前都可以取消，取消了就当没有这一次 */
     suspend fun shift(scope: CoroutineScope, a: Activity?, size: IntSize, how: Kind, from: Offset, deck: Int, apply: () -> Unit) {
-        if (a == null || !can || size.width < 1 || size.height < 1) { apply(); return }
+        if (Dbg.v == 1 || a == null || !can || size.width < 1 || size.height < 1) { apply(); return }
         val clean = if (on) copy() else null; val shot = clean ?: grab(a, size); currentCoroutineContext().ensureActive(); if (shot == null) { apply(); return }
         if (clean == null) layers.clear()
         val cap = lid?.box(deck); val parts = if (how == Kind.SPREAD) emptyList() else spots.mapNotNull { if (it.deck == deck) it.now(size, cap)?.let { n -> Part(n, it.top) } else null }.sortedBy { it.top }
         val rest = Path().also { it.addRect(0f, 0f, size.width.toFloat(), size.height.toFloat(), Path.Direction.CW) }; if (parts.isNotEmpty()) { val all = Path(); for (p in parts) all.addPath(p.path); rest.op(all, Path.Op.DIFFERENCE) }
-        val x = Layer(shot, how, from, parts, rest, if (how == Kind.SPREAD) ghosts.filter { it.deck == deck }.map { Old(it, it.draw) } else emptyList()); x.watch()
+        val x = Layer(shot, how, from, parts, rest, if (how == Kind.SPREAD && Dbg.v != 2) ghosts.filter { it.deck == deck }.map { Old(it, it.draw) } else emptyList()); x.watch()
         // 正在滚动或按着的时候不慢慢变，很快淡过去就好
         if (movers.any { it.moving() } || finger) x.fast = true
         if (layers.size >= 3) layers.first().fast = true; while (layers.size >= 5) layers.removeAt(0)
@@ -153,9 +154,9 @@ val LocalVeil = staticCompositionLocalOf<Veil?> { null }
 val LocalDeck = staticCompositionLocalOf { 0 }
 
 @Composable
-fun VeilView(v: Veil) { if (v.on) Spacer(Modifier.fillMaxSize().drawBehind { v.draw(this) }) }
+fun VeilView(v: Veil) { if (v.on && Dbg.v != 7) Spacer(Modifier.fillMaxSize().drawBehind { v.draw(this) }) }
 /** 装在整个画面上，过渡途中也拍得到底下干净的画面 */
-fun Modifier.filmed(v: Veil) = drawWithContent { val s = v.sheet; if (v.want && s != null) { val whole = this; shot(s) { whole.drawContent() }; drawLayer(s) } else drawContent() }
+fun Modifier.filmed(v: Veil) = if (Dbg.v == 6) this else drawWithContent { val s = v.sheet; if (v.want && s != null) { val whole = this; shot(s) { whole.drawContent() }; drawLayer(s) } else drawContent() }
 
 /** 记下这一块在哪里，过渡时背景先变，它后变 */
 @Composable

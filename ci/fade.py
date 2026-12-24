@@ -1,6 +1,7 @@
 """把每一种过渡录下来，看中间的画面。用法：fade.py 输出目录"""
 from ui import *
-sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night no; settings put system accelerometer_rotation 0; settings put system user_rotation 0'); start(); w, h = 1080, 2400; dp = 2.625
+import os
+sh(f'settings put global miu_dbg {os.environ.get("DBG", "0")}'); sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night no; settings put system accelerometer_rotation 0; settings put system user_rotation 0'); start(); w, h = 1080, 2400; dp = 2.625
 def go(n, last=False):
     for _ in range(4):
         if find(n, quiet=True, last=last): break
@@ -30,6 +31,10 @@ if part == 'look':
     scroll_to('Blue'); time.sleep(1); film('c_blue', press('Blue')); film('c_dark', press('Dark')); go('System')
     top(); go('Wallpaper'); go('Ocean'); film('d_ocean', press('Apply')); go('Sunset'); film('d_sunset', press('Apply')); back(); time.sleep(1); back(); time.sleep(1)
     night(1, 'e_calc_dark'); night(0, 'e_calc_light'); go('Convert'); night(1, 'e_conv_dark')
+if part == 'col':
+    go('Settings'); go('Glass'); time.sleep(4); scroll_to('Blue'); time.sleep(1); print('滚好了', bool(pid()))
+    for r in range(3):
+        for n in ('Blue', 'Green', 'Red', 'Purple'): film(f'z{r}_{n}', press(n), 5)
 if part == 'calc':           # 计算和换算页跟着系统换深浅色，键盘不能动
     def y(): b = [int(v) for v in re.findall(r'\d+', re.search(r'content-desc="7"[^>]*bounds="([^"]*)"', tree()).group(1))]; return b[1]
     y0 = y(); night(1, 'm1_dark'); night(0, 'm2_light'); go('Settings'); go('Glass'); time.sleep(5); back(); time.sleep(1); night(1, 'm3_glass_dark'); night(0, 'm4_glass_light'); ok('键盘没有动', y() == y0)

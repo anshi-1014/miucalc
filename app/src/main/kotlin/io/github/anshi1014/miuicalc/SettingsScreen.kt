@@ -244,7 +244,7 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
 @Composable
 private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -> Unit) {
     val k = remember { Animatable(if (on) 1f else 0f) }; val busy = remember { { k.isRunning } }; val kit = LocalPage.current?.kit; val card = MiuixTheme.colorScheme.surfaceContainer
-    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on) k.animateTo(if (on) 1f else 0f, if (on) spring(.62f, 520f * z) else spring(1f, 700f * z)) else k.snapTo(if (on) 1f else 0f) }
+    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on && Dbg.v != 5) k.animateTo(if (on) 1f else 0f, if (on) spring(.62f, 520f * z) else spring(1f, 700f * z)) else k.snapTo(if (on) 1f else 0f) }
     val draw: DrawScope.() -> Unit = {
         val v = k.value; val r = size.minDimension / 2; val w = 2.5.dp.toPx(); drawCircle(fill, r - 5.dp.toPx()); if (v > .01f) drawCircle(ring.copy(alpha = ring.alpha * v.coerceIn(0f, 1f)), (r - 5.dp.toPx() + (5.dp.toPx() - w / 2) * v).coerceAtMost(r - w / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
     }
