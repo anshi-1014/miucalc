@@ -1,5 +1,14 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
@@ -107,9 +116,13 @@ fun Slide(title: String, range: IntRange, step: Int, value: Int, show: (Int) -> 
 @Composable
 fun Toggle(on: Boolean, set: (Boolean) -> Unit, title: String, summary: String? = null) = if (LocalPage.current?.kit?.wet != null) WetToggle(on, set, title, summary) else SwitchPreference(on, set, title, summary = summary)
 
+/** 选项慢慢展开和收起 */
+@Composable
+fun Fold(on: Boolean, content: @Composable () -> Unit) { val k = Motion.speed; AnimatedVisibility(on, enter = if (Motion.on) expandVertically(spring(1f, 380f * k * k)) + fadeIn(tween((320 / k).toInt(), (60 / k).toInt())) else EnterTransition.None, exit = if (Motion.on) shrinkVertically(spring(1f, 380f * k * k)) + fadeOut(tween((160 / k).toInt())) else ExitTransition.None) { Column(Modifier.fillMaxWidth()) { content() } } }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, set: (Look, Boolean) -> Unit, onColor: () -> Unit, onSave: () -> Unit, onLang: (String) -> Unit, onAbout: () -> Unit) {
     val ver = version(androidx.compose.ui.platform.LocalContext.current)
     val s = b.s; val l = s.look; val pct = { v: Int -> "$v%" }; val back = tr("返回", "Back")
     val glass = l.isGlass; val mat = LocalPage.current != null; val list = rememberLazyListState(); val live = (glass || l.frost) && android.os.Build.VERSION.SDK_INT >= 31
@@ -118,14 +131,13 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                 item {
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
-                        if (!glass) Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar"))
-                        if (!glass && l.frost) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) }
-                        if (glass) {
-                            if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
-                            Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) }
-                            if (canLiquid) Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app"))
-                            if (l.wet) Slide(tr("折射强度", "Refraction"), 0..100, 5, l.bend, pct) { set(l.copy(bend = it), false) }
+                        Fold(!calm.isGlass) { Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar")) }
+                        Fold(calm.isGlass || calm.frost) {
+                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (l.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
                         }
+                        Fold(calm.isGlass) { Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) } }
+                        if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app")) }
+                        Fold(calm.wet) { Slide(tr("折射强度", "Refraction"), 0..100, 5, l.bend, pct) { set(l.copy(bend = it), false) } }
                         val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
                         ArrowPreference(tr("壁纸", "Wallpaper"), summary = named, onClick = { b.showWall(true) })
                     }
@@ -155,7 +167,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, set: (Look, Boolean) -> U
                         Slide(tr("圆角", "Corner radius"), 0..100, 2, l.r, pct) { set(l.copy(r = it), false) }
                         Slide(tr("间距", "Spacing"), 2..14, 1, l.gap, { "$it" }) { set(l.copy(gap = it), true) }
                         Slide(tr("键盘高度", "Keypad height"), 80..115, 1, l.size, pct) { set(l.copy(size = it), true) }
-                        if (!glass) Slide(tr("不透明度", "Opacity"), 0..100, 5, l.kop, pct) { set(l.copy(kop = it), false) }
+                        Fold(!calm.isGlass) { Slide(tr("不透明度", "Opacity"), 0..100, 5, l.kop, pct) { set(l.copy(kop = it), false) } }
                     }
                 }
                 item {
@@ -296,7 +308,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
     val glass = LocalPage.current != null; val wet = LocalPage.current?.kit?.wet != null
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).pane(if (l.isGlass) Pane.RIM else Pane.KEY, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (glass && !l.isGlass) (if (pal.dark) Color(0x3D000000) else Color(0x14000000)) else clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).spot(16.dp).pane(if (l.isGlass) Pane.RIM else Pane.KEY, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (glass && !l.isGlass) (if (pal.dark) Color(0x3D000000) else Color(0x14000000)) else clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {
                 val g = drawContext.canvas.nativeCanvas; val w = size.width / density; val h = size.height / density; g.save(); g.scale(density, density)

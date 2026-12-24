@@ -1,5 +1,19 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -168,19 +182,21 @@ fun ConvertHome(b: Board) {
         LaunchedEffect(edit, busy) {
             if (!edit) { seen = false; scroll.animateScrollTo(0) } else if (!busy && !seen) { seen = true; delay(300); val over = h * rows + gap + 24.dp - (maxHeight - nav); val all = over + barH; scroll.animateScrollTo(with(d) { (if (all > h) minOf(all, maxOf(over + 104.dp, h)) else all).coerceAtLeast(0.dp).roundToPx() }) }
         }
+        val morph = rememberMorph(frame, Tool.all.size, n, maxOf(1, rows)) { IntArray(Tool.all.size) { c.order.indexOf(Tool.all[it].id) } }
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
             awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
         }.padding(horizontal = 12.dp, vertical = if (sh.low) 6.dp else 12.dp).padding(bottom = nav)) {
             Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
-                if (frame == 2) Spacer(Modifier.fillMaxWidth().layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
+                val slab by remember(morph) { androidx.compose.runtime.derivedStateOf { morph.tick; morph.whole > .5f && morph.shown > .004f } }
+                if (slab) Spacer(Modifier.fillMaxWidth().graphicsLayer { morph.tick; val e = morph.shown.coerceIn(0f, 1f); alpha = morph.panel * e; val z = .95f + .05f * morph.shown; scaleX = z; scaleY = z; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.layout { m, k -> val y = grid.roundToPx().coerceAtLeast(0); val p = m.measure(k.copy(minHeight = y, maxHeight = y)); layout(p.width, y) { p.place(0, 0) } }.card(80.dp * (c.corner(2) / 100f)))
                 if (open) {
                     Box(Modifier.offset { IntOffset(0, (grid + gap).roundToPx()) }.fillMaxWidth().onSizeChanged { barH = with(d) { it.height.toDp() } }.graphicsLayer { alpha = fade }) { Frames(b, Modifier.fillMaxWidth()) }
                     Text(if (c.hidden.isEmpty()) tr("点上面的图标，就会收到这里", "Tap an icon above to hide it here") else tr("已隐藏，点一下放回去", "Hidden. Tap to put back"), Modifier.offset { IntOffset(0, (grid + gap + bar).roundToPx()) }.graphicsLayer { alpha = fade }.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp)
                 }
                 for (t in Tool.all) key(t.id) {
                     val i = c.order.indexOf(t.id); val gone = i < 0
-                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, n, w, h, w * (k % n), h * (k / n) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
+                    if (!gone || open) { val k = if (gone) c.hidden.indexOf(t.id).coerceAtLeast(0) else i; Tile(b, t, gone, frame, morph, w * n, { grid }, n, w, h, w * (k % n), h * (k / n) + if (gone) h * rows + gap + barH + head else 0.dp, scope, { fade }) { busy = it } }
                 }
             }
         }
@@ -194,7 +210,9 @@ private fun Frames(b: Board, modifier: Modifier) {
     Panel(modifier) {
         Text(tr("图标外框", "Icon frame"), Modifier.padding(start = 16.dp, top = 14.dp), fontWeight = FontWeight.Medium)
         Segment(b, listOf(tr("无框", "None"), tr("有框", "Framed"), tr("整块", "One panel")), f, Modifier.fillMaxWidth().padding(12.dp)) { c.frame = it; b.s.save() }
-        if (f > 0) Slide(tr("圆角", "Corner radius"), 0..100, 2, c.corner(f), { "$it%" }) { c.round[f] = it; b.s.save() }
+        // 收起来的途中还是显示刚才那一种的圆角
+        val kept = remember { intArrayOf(maxOf(1, f)) }; if (f > 0) kept[0] = f; val k = kept[0]
+        Fold(f > 0) { Slide(tr("圆角", "Corner radius"), 0..100, 2, c.corner(k), { "$it%" }) { if (c.frameNow == k) { c.round[k] = it; b.s.save() } } }
     }
 }
 
@@ -216,7 +234,7 @@ private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long
 }
 
 @Composable
-private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, n: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
+private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, morph: Morph, all: Dp, tall: () -> Dp, n: Int, w: Dp, h: Dp, x: Dp, y: Dp, scope: CoroutineScope, fade: () -> Float, busy: (Boolean) -> Unit) {
     val glass = LocalPage.current != null
     val c = b.s.conv; val l = b.s.look; val edit = c.editing; val d = LocalDensity.current
     val tx = with(d) { x.toPx() }; val ty = with(d) { y.toPx() }; val wp by rememberUpdatedState(with(d) { w.toPx() }); val hp by rememberUpdatedState(with(d) { h.toPx() }); val cols by rememberUpdatedState(n)
@@ -248,18 +266,21 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, n: Int, w: Dp, h:
                         }
                     } finally { down = false; if (held) { held = false; busy(false); b.s.save() } }
                 }
-            }.padding(4.dp)
+            }.padding(4.dp).spot(if (frame == 1) r else 22.dp)
             .graphicsLayer {
                 val z = k * grow; scaleX = z; scaleY = z; alpha = if (gone) .55f * fade() else 1f; val ratio = maxOf(1f, maxOf(size.width, size.height) / 160.dp.toPx()); val s = 2 / (1 + ratio)
                 rotationX = rx * s; rotationY = ry * s; cameraDistance = 12 * density * ratio; val o = if (tilts) .5f * (1 - ((grow - 1) / .12f).coerceIn(0f, 1f)) else 0f; transformOrigin = TransformOrigin(.5f - corner.x * o, .5f - corner.y * o)
             }
-            .then(if (frame == 1) Modifier.card(r, tile = true) else if (held && !glass) Modifier.clip(RoundedCornerShape(22.dp)).background(MiuixTheme.colorScheme.surfaceContainerHigh) else Modifier)
+            .then(if (held && !glass && frame != 1) Modifier.clip(RoundedCornerShape(22.dp)).background(MiuixTheme.colorScheme.surfaceContainerHigh) else Modifier)
             .semantics(mergeDescendants = true) {
                 role = Role.Button; onClick(act) { click(); true }; if (!edit) onLongClick(hold) { c.edit(true); true }
                 if (edit && !gone) customActions = listOf(CustomAccessibilityAction(fwd) { c.move(t.id, c.order.indexOf(t.id) - 1); true }, CustomAccessibilityAction(bwd) { c.move(t.id, c.order.indexOf(t.id) + 1); true })
             },
         contentAlignment = Alignment.Center,
     ) {
+        TileBack(morph, Tool.all.indexOf(t), gone, { min(w.value - 8, h.value - 8) / 2 * d.density * (c.corner(1) / 100f) }, Modifier.matchParentSize()) {
+            with(d) { val o = 4.dp.toPx(); androidx.compose.ui.geometry.Rect(Offset(-ax.value - o, -ay.value - o), androidx.compose.ui.geometry.Size(all.toPx(), tall().toPx())) to 80.dp.toPx() * (c.corner(2) / 100f) }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(t.icon, null, Modifier.size(30.dp), MiuixTheme.colorScheme.onSurface)
             Text(name, Modifier.padding(top = 9.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -276,7 +297,7 @@ private const val TILT = 7f
 @Composable
 fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> Unit) {
     val c = b.s.conv; val t = Tool.of(c.tool); val back = tr("返回", "Back")
-    val sh = shapeNow(); val keys = c.tool != "date" || c.modeOf() == 1; val hex = if (c.tool == "radix") 46.dp else 0.dp
+    val sh = shapeNow(); val keys = c.tool != "date" || c.modeOf() == 1; val cap by animateDpAsState(if (keys) 1080.dp else 760.dp, glide(), label = "cap"); val hex = if (c.tool == "radix") 46.dp else 0.dp
     val title: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
             IconButton({ b.showTool(false) }, Modifier.align(Alignment.CenterStart), minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Back(), back, Modifier.size(25.dp)) }
@@ -290,21 +311,30 @@ fun ToolScreen(b: Board, pal: Palette, onUnit: (Int) -> Unit, onDate: (Int) -> U
     }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}.sides().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         // 横放：左边内容，右边键盘；直放：键盘在下面
-        if (sh.side) BoxWithConstraints(Modifier.widthIn(max = if (keys) 1080.dp else 760.dp).fillMaxSize()) {
+        if (sh.side) BoxWithConstraints(Modifier.widthIn(max = cap).fillMaxSize()) {
             val full = maxHeight; val kw = min((maxWidth * .46f).value, 440f).dp
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) { title(); body(Modifier.weight(1f).fillMaxWidth()) }
-                if (keys) Column(Modifier.width(kw)) { val top = if (sh.low) 12.dp else 56.dp; Spacer(Modifier.height(top)); Pad(b, pal, if (sh.low) full - top else (full - top).coerceAtMost(430.dp * b.s.look.size / 100f + hex)) }
+                AnimatedVisibility(keys, enter = expandHorizontally(glide(), Alignment.Start) + fadeIn(glide()), exit = shrinkHorizontally(glide(), Alignment.Start) + fadeOut(glide())) { Column(Modifier.width(kw)) { val top = if (sh.low) 12.dp else 56.dp; Spacer(Modifier.height(top)); Pad(b, pal, if (sh.low) full - top else (full - top).coerceAtMost(430.dp * b.s.look.size / 100f + hex)) } }
             }
         } else Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             title()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val full = maxHeight; val pad = (full * (if (b.short) .42f else .46f) * b.s.look.size / 100f).coerceIn(full * .36f, maxOf(full * .36f, if (sh.wide) 430.dp else 340.dp)) + hex
-                Column(Modifier.fillMaxSize()) { body(Modifier.weight(1f).fillMaxWidth()); if (keys) { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) } }
+                Column(Modifier.fillMaxSize()) { body(Modifier.weight(1f).fillMaxWidth()); AnimatedVisibility(keys, enter = expandVertically(glide(), Alignment.Top), exit = shrinkVertically(glide(), Alignment.Top)) { Column { Spacer(Modifier.height(8.dp)); Pad(b, pal, pad) } } }
             }
         }
     }
 }
+
+/** 切换两种算法时的速度 */
+private fun <T> glide(): androidx.compose.animation.core.FiniteAnimationSpec<T> = if (Motion.on) tween((380 / Motion.speed.coerceAtLeast(.2f)).toInt(), easing = CubicBezierEasing(.25f, .8f, .25f, 1f)) else snap()
+/** 内容跟着上面的滑块往同一个方向滑过去 */
+@Composable
+private fun Turn(b: Board, mode: Int, content: @Composable (Int) -> Unit) = AnimatedContent(mode, Modifier.fillMaxWidth(), transitionSpec = {
+    // 左右各多走 12dp，把两边的留白也算进去
+    val k = if (targetState > initialState) 1 else -1; slideInHorizontally(glide()) { k * it * 107 / 100 } + fadeIn(glide(), .35f) togetherWith slideOutHorizontally(glide()) { -k * it * 107 / 100 } + fadeOut(glide(), .35f) using SizeTransform(clip = false) { _, _ -> glide() }
+}, label = "mode") { m -> Column(verticalArrangement = Arrangement.spacedBy(if (b.short) 8.dp else 10.dp)) { content(m) } }
 
 @Composable
 private fun Modes(b: Board, names: List<String>) = Segment(b, names, b.s.conv.modeOf(), Modifier.fillMaxWidth().pane(Pane.PILL, 13.dp), wall = true) { b.s.conv.setMode(it) }
@@ -428,20 +458,24 @@ private fun OutCard(b: Board, outs: List<Out>) = Panel(Modifier.fillMaxWidth()) 
 
 @Composable
 private fun FormBody(b: Board) {
-    val c = b.s.conv; val all = Tools.all[c.tool]!!; val f = c.form(); val sep = b.s.rules.sep
+    val c = b.s.conv; val all = Tools.all[c.tool]!!; val sep = b.s.rules.sep
     if (all.size > 1) Modes(b, all.map { tr(it.zh, it.en) })
+    Turn(b, c.modeOf()) { mode ->
+    val f = c.form(mode); val now = mode == c.modeOf()
     Panel(Modifier.fillMaxWidth()) {
-        f.fields.forEachIndexed { i, x -> InRow(b, tr(x.zh, x.en), Fmt.typed(c.raw(x), sep), tr(x.unit, x.unitEn), i == c.act()) { c.pick(i) }; if (i < f.fields.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp)) }
+        f.fields.forEachIndexed { i, x -> InRow(b, tr(x.zh, x.en), Fmt.typed(c.raw(x), sep), tr(x.unit, x.unitEn), now && i == c.act()) { if (now) c.pick(i) }; if (i < f.fields.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp)) }
     }
-    OutCard(b, c.outs())
+    OutCard(b, c.outs(mode))
     if (f.noteZh.isNotEmpty()) Hint(tr(f.noteZh, f.noteEn))
+    }
 }
 
 @Composable
 private fun DateBody(b: Board, onDate: (Int) -> Unit) {
-    val c = b.s.conv; val zh = LocalZh.current; val gap = c.modeOf() == 0
+    val c = b.s.conv; val zh = LocalZh.current
     fun plural(n: Int, w: String) = "$n $w" + if (n == 1) "" else "s"
     Modes(b, listOf(tr("相差几天", "Days between"), tr("加减天数", "Add or subtract")))
+    Turn(b, c.modeOf()) { mode -> val gap = mode == 0
     Panel(Modifier.fillMaxWidth()) {
         InRow(b, tr("开始日期", "Start date"), c.from.text(zh), c.from.weekText(zh), false) { onDate(0) }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
@@ -459,6 +493,7 @@ private fun DateBody(b: Board, onDate: (Int) -> Unit) {
     } else {
         val r = c.target(); OutCard(b, listOf(Out("结果", "Result", r?.text(true) ?: "超出范围", r?.text(false) ?: "Out of range", big = true), Out("星期", "Day of the week", r?.weekText(true) ?: "—", r?.weekText(false) ?: "—")))
         Hint(tr("按 ± 可以往前推。", "Tap ± to count backwards."))
+    }
     }
 }
 
@@ -492,7 +527,7 @@ private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: B
     val wet = LocalPage.current?.kit?.wet != null; var down by remember { mutableStateOf(false) }; val sink = pressed(down, wet); val live by rememberUpdatedState(on); val drop = remember(sink) { Live(sink) }; drop.tint = pal.wash(id); drop.ta = pal.dye(id)
     val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
     Spacer(
-        modifier.zIndex(if (wet && down) 1f else 0f).graphicsLayer { if (wet) { val z = swell(size.height / density, sink.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value) }; alpha = if (on) 1f else .35f }
+        modifier.spot(pct = look.r).zIndex(if (wet && down) 1f else 0f).graphicsLayer { if (wet) { val z = swell(size.height / density, sink.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value) }; alpha = if (on) 1f else .35f }
             .semantics { contentDescription = name; role = Role.Button; if (on) onClick { tap(); true } else disabled() }
             .pointerInput(id) {
                 awaitEachGesture {

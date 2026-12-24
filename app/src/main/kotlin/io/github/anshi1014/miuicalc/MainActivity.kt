@@ -1,5 +1,6 @@
 package io.github.anshi1014.miuicalc
 
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.verticalScroll
@@ -126,7 +127,9 @@ private enum class Sheet { DROP, HISTORY, CLEAR, VARS, PICK, COLOR, SAVE, LICENS
 
 @Composable
 private fun App(b: Board, bars: (Boolean) -> Unit) {
-    val s = b.s; val l = s.look; val dark = if (l.theme == "system") isSystemInDarkTheme() else l.theme == "dark"
+    val s = b.s; val l = s.look; val night = isSystemInDarkTheme(); fun darkIn(x: Look) = if (x.theme == "system") night else x.theme == "dark"
+    // 真正画出来的深浅色：系统切换时，先拍下旧画面才跟上
+    val veil = remember { Veil() }; var dark by remember { mutableStateOf(darkIn(l)) }; val wantDark = darkIn(l)
     val conf = androidx.compose.ui.platform.LocalConfiguration.current; val zh = if (s.lang == "system") conf.locales[0].language == "zh" else s.lang == "zh"
     val ctx = androidx.compose.ui.platform.LocalContext.current; val wallId = s.wallId(); val photo = s.photos.find { it.wall == wallId }; val pic = remember(photo?.id) { photo?.let { Walls.load(ctx, it.id) } }
     val tone = remember(wallId, pic) { toneOf(wallId, pic) }; val accent = if (l.auto && tone != null) tone else l.accent
@@ -155,11 +158,6 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         }
     }
     fun preview(id: String) { val p = s.photos.find { it.wall == id }; val pic = p?.let { Walls.load(ctx, it.id) }; if (p != null && pic == null) s.toast("这张照片读不到了", "This photo can't be read") else draft = Draft(id, p, pic) }
-    fun useWall(d: Draft, p: Photo?) {
-        val id = if (l.isGlass && d.id == "spots") "" else d.id
-        val go = { if (p != null) { val i = s.photos.indexOfFirst { it.id == p.id }; if (i >= 0) s.photos[i] = p else s.photos.add(p); Walls.hold(p.id, d.pic!!) }; val k = s.look.kop; s.applyLook(s.look.copy(wall = id, kop = if (s.look.isGlass) k else if (id.isEmpty()) (if (k == 70) 100 else k) else if (k == 100) 70 else k)); draft = null }
-        if (!d.fresh) go() else scope.launch { if (withContext(Dispatchers.IO) { Walls.write(ctx, p!!.id, d.pic!!.full) }) go() else s.toast("手机空间不够，存不下这张照片", "Not enough space to save this photo") }
-    }
 
     var sheet by remember { mutableStateOf(Sheet.HISTORY) }; var sheetOn by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf("") }; var side by remember { mutableStateOf(0) }; var dropping by remember { mutableStateOf<Photo?>(null) }
     val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val dens = androidx.compose.ui.platform.LocalDensity.current.density
@@ -170,7 +168,19 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         scope.launch { try { val shot = shoot(ctx as android.app.Activity, win, dens); behind.value = if (shot == null) null else withContext(Dispatchers.Default) { GlassKit.of(shot, dark, win, dens, s.look) }; sheet = x; sheetOn = true } finally { opening = false } }
     }
     b.pickKey = { id -> if (id in Keys.core) s.toast("基本键只能换位置，不能换成别的", "Basic keys can be moved but not replaced") else { picking = id; open(Sheet.PICK) } }
-    val set = { x: Look, flip: Boolean -> s.applyLook(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }
+    fun shift(how: Veil.Kind, go: () -> Unit) = veil.shift(scope, ctx as? android.app.Activity, win, how, b.deck, go)
+    LaunchedEffect(wantDark) { if (wantDark != dark) shift(Veil.Kind.LAYERS) { dark = darkIn(s.look) } }
+    val set = { x: Look, flip: Boolean ->
+        val go = { s.applyLook(x); dark = darkIn(x); if (flip) b.arrange(true) else { b.display(); b.kick() }; Unit }; val o = s.look
+        if (x.skin != o.skin || x.wet != o.wet || x.frost != o.frost || x.wall != o.wall || darkIn(x) != dark) shift(Veil.Kind.LAYERS, go) else if (x.accent != o.accent || x.auto != o.auto) shift(Veil.Kind.SPREAD, go) else go()
+    }
+    fun useWall(d: Draft, p: Photo?) {
+        val id = if (l.isGlass && d.id == "spots") "" else d.id
+        val go = { if (p != null) { val i = s.photos.indexOfFirst { it.id == p.id }; if (i >= 0) s.photos[i] = p else s.photos.add(p); Walls.hold(p.id, d.pic!!) }; val k = s.look.kop; s.applyLook(s.look.copy(wall = id, kop = if (s.look.isGlass) k else if (id.isEmpty()) (if (k == 70) 100 else k) else if (k == 100) 70 else k)); draft = null }
+        if (!d.fresh) shift(Veil.Kind.SPREAD, go) else scope.launch { if (withContext(Dispatchers.IO) { Walls.write(ctx, p!!.id, d.pic!!.full) }) shift(Veil.Kind.SPREAD, go) else s.toast("手机空间不够，存不下这张照片", "Not enough space to save this photo") }
+    }
+    // 过渡时选项先不动，等画面变完再展开或收起，字才不会叠在一起
+    var calm by remember { mutableStateOf(l) }; LaunchedEffect(l, veil.on) { if (!veil.on) calm = l }
     LaunchedEffect(l.font, l.wt, l.fs) { b.display() }
 
     val shape = shapeNow()
@@ -196,36 +206,37 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
     val kitNow = rememberUpdatedState(made.first.value); b.liquid = l.wet; val home = remember { Page(kitNow, tick = { b.frame }) }; val toolPage = remember { Page(kitNow) }; val setPage = remember { Page(kitNow) }; val wallPage = remember { Page(kitNow) }; val sheetKit = remember { androidx.compose.runtime.derivedStateOf { behind.value ?: kitNow.value } }; val sheetPage = remember { Page(sheetKit) }; val inSheet = remember { Page(sheetKit, inset = true) }; val gs = sheetKit.value != null
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    CompositionLocalProvider(LocalZh provides zh) {
+    CompositionLocalProvider(LocalZh provides zh, LocalVeil provides veil) {
         MiuixTheme(theme) {
             // 手机横放时状态栏收起来了，弹窗打开时它会暂时出现，画面不要跟着往下跳
-            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed || it.previousPressed }?.let { veil.at = it.position } } } }.background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; translationX = -(1 - minOf(b.page.v, b.tool.v).coerceIn(0f, 1f)) * .24f * size.width }) {
                     Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
                     Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }
-                    if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { ConvertHome(b) }
+                    if (b.convShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (1 - b.conv.v) * size.width }) { CompositionLocalProvider(LocalDeck provides 1) { ConvertHome(b) } }
                     TopBar(b, dark, { open(Sheet.HISTORY) }, { open(Sheet.VARS) }) { s.applyLook(l.withKeys(if (l.isCasio) Keys.casio else Keys.flow)); b.arrange(true) }
                     s.found?.let { r -> if (r.version != s.skip && !b.convOn && !s.editing && !s.conv.editing) UpdateHint(r, { open(Sheet.UPDATE) }) { s.skip = r.version; s.found = null; s.save() } }
                     }
                 }
                 if (b.toolShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.tool.v.coerceAtLeast(0f) * size.width }) {
-                    Backdrop(art, dark, ac, base, toolPage.base); CompositionLocalProvider(LocalPage provides toolPage.takeIf { g }) { ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) } }
+                    Backdrop(art, dark, ac, base, toolPage.base); CompositionLocalProvider(LocalDeck provides 2, LocalPage provides toolPage.takeIf { g }) { ToolScreen(b, pal, { side = it; open(Sheet.UNIT) }) { s.conv.picking = it; open(Sheet.DATE) } }
                 }
                 if (b.pageShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = (b.page.v.coerceAtLeast(0f) - (1 - b.wall.v.coerceIn(0f, 1f)) * .24f) * size.width }) {
                     if (g) Backdrop(art, dark, ac, base, setPage.base)
-                    CompositionLocalProvider(LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, tone, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
+                    CompositionLocalProvider(LocalDeck provides 3, LocalPage provides setPage.takeIf { g }) { SettingsScreen(b, pal, tone, calm, set, { open(Sheet.COLOR) }, { open(Sheet.SAVE) }, { s.lang = it; s.save() }) { open(Sheet.ABOUT) } }
                 }
                 if (b.wallShown) Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = b.wall.v.coerceAtLeast(0f) * size.width }) {
                     if (g) Backdrop(art, dark, ac, base, wallPage.base) else Spacer(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
-                    CompositionLocalProvider(LocalPage provides wallPage.takeIf { g }) {
+                    CompositionLocalProvider(LocalDeck provides 4, LocalPage provides wallPage.takeIf { g }) {
                         WallScreen(b, dark, ac, { if (s.photos.size >= Walls.MAX) s.toast("最多存 ${Walls.MAX} 张，长按照片可以删除", "You can keep up to ${Walls.MAX}. Hold a photo to delete it.") else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { preview(it) }) { dropping = it; open(Sheet.DROP) }
                     }
                 }
                 val shown = remember { mutableStateOf<Draft?>(null) }; if (draft != null) shown.value = draft
-                AnimatedVisibility(draft != null, enter = fadeIn() + scaleIn(initialScale = .94f), exit = fadeOut()) { shown.value?.let { d -> WallPreview(b, pal, dark, d, win, dens, { draft = null }) { useWall(d, it) } } }
+                AnimatedVisibility(draft != null, enter = fadeIn() + scaleIn(initialScale = .94f), exit = if (veil.on) androidx.compose.animation.ExitTransition.None else fadeOut()) { shown.value?.let { d -> WallPreview(b, pal, dark, d, win, dens, { draft = null }) { useWall(d, it) } } }
+                VeilView(veil)
                 val title = when (sheet) { Sheet.DROP -> tr("删除这张照片？", "Delete this photo?"); Sheet.HISTORY -> tr("历史记录", "History"); Sheet.CLEAR -> tr("清空历史记录？", "Clear history?"); Sheet.VARS -> tr("变量", "Variables"); Sheet.PICK -> tr("换成哪个键", "Replace with"); Sheet.COLOR -> tr("自定义主题色", "Custom theme colour"); Sheet.SAVE -> tr("保存外观方案", "Save this look"); Sheet.LICENSE -> tr("开源授权", "Open-source licences"); Sheet.ABOUT -> tr("关于", "About"); Sheet.UPDATE -> tr("有新版本", "Update available"); Sheet.UNIT -> if (s.conv.tool == "money") tr("选择货币", "Choose currencies") else tr("选择单位", "Choose a unit"); Sheet.DATE -> if (s.conv.picking == 0) tr("开始日期", "Start date") else tr("结束日期", "End date") }
-                CompositionLocalProvider(LocalPage provides sheetPage.takeIf { gs }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
+                CompositionLocalProvider(LocalDeck provides 9, LocalPage provides sheetPage.takeIf { gs }) { WindowBottomSheet(show = sheetOn, modifier = Modifier.pane(Pane.SHEET, 28.dp), title = title, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surface), insideMargin = androidx.compose.ui.unit.DpSize(12.dp, 0.dp), onDismissRequest = { sheetOn = false }) {
                     val close = { sheetOn = false }
                     CompositionLocalProvider(LocalPage provides inSheet.takeIf { gs }) { Column(Modifier.fillMaxWidth().then(if (shape.low) Modifier.heightIn(max = (shape.h - 96).dp).verticalScroll(androidx.compose.runtime.key(sheet) { androidx.compose.foundation.rememberScrollState() }) else Modifier).padding(bottom = if (navBar > 0.dp) navBar + 8.dp else 16.dp)) {     // 横放时很矮，放不下就滚动
                         when (sheet) { Sheet.DROP -> Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

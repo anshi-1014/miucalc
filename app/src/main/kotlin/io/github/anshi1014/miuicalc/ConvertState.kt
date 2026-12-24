@@ -133,9 +133,9 @@ class ConvState(private val s: CalcState) {
     fun target(): Day? { val n = from.n + Typing.value(daysText()).n.toLong(); return if (n in Day(Day.MIN, 1, 1).n..Day(Day.MAX, 12, 31).n) Day.of(n) else null }
 
     /* 表单 */
-    fun form() = Tools.all[tool]!!.let { it[modeOf().coerceIn(it.indices)] }
+    fun form(m: Int = modeOf()) = Tools.all[tool]!!.let { it[m.coerceIn(it.indices)] }
     fun raw(f: Field) = text["$tool.${f.id}"] ?: f.def
-    fun outs() = form().let { f -> f.calc(f.fields.map { Typing.value(raw(it)) }, s.rules.sep) }
+    fun outs(m: Int = modeOf()) = form(m).let { f -> f.calc(f.fields.map { Typing.value(raw(it)) }, s.rules.sep) }
     fun pick(i: Int) { active[tool] = i; fresh = true }
 
     fun press(key: String) {
