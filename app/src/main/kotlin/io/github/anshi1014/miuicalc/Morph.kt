@@ -94,7 +94,7 @@ fun TileBack(x: Morph, i: Int, gone: Boolean, r: () -> Float, modifier: Modifier
     Spacer(modifier.layout { a, k -> val o = ROOM.roundToPx(); val p = a.measure(Constraints.fixed(k.maxWidth + 2 * o, k.maxHeight + 2 * o)); layout(k.maxWidth, k.maxHeight) { p.place(-o, -o) } }
         .graphicsLayer { x.tick; val a = x.grow(i, gone).coerceIn(0f, 1f); alpha = if (!gone && x.panel >= 1f) 0f else a; compositingStrategy = CompositingStrategy.ModulateAlpha }
         .then(BackElement(page) { at ->
-            x.tick; page?.tick?.invoke(); val e = x.grow(i, gone); val m = x.join(i, gone); if (e < .004f || !gone && x.panel >= 1f) return@drawBehind
+            x.tick; page?.tick?.invoke(); val e = x.grow(i, gone); val m = x.join(i, gone); if (e < .004f || !gone && x.panel >= 1f) return@BackElement
             val o = ROOM.toPx(); val pad = 4.dp.toPx() * m; val s = (.55f + .45f * e) * (1 - m) + m; val w = (size.width - 2 * o + 2 * pad) * s; val h = (size.height - 2 * o + 2 * pad) * s; val l = (size.width - w) / 2; val t = (size.height - h) / 2; val q = r() * (1 - m) * s
             val body: DrawScope.() -> Unit = {
                 val k = page?.kit
