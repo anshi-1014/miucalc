@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(); Dbg.v = Settings.Global.getString(contentResolver, "miu_dbg")?.toIntOrNull() ?: 0
+        enableEdgeToEdge()
         state = CalcState(); store = Store(this)
         if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) state.look = state.look.copy(anim = false)
         store.load(state); state.update(); state.save = { store.save(state) }; state.conv.saveRates = { store.save(it) }
@@ -188,8 +188,8 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         job[0]?.cancel(); if (!Veil.can) { land(); return }; val from = veil.at
         job[0] = scope.launch {
             val x = aim ?: s.look; val id = s.wallId(x, ph); val p = ph ?: s.photos.find { it.wall == id }; val c = pi ?: p?.let { Walls.load(ctx, it.id) }; val dk = darkOf(x); val t = toneOf(id, c); val a = if (x.auto && t != null) t else x.accent
-            if (Dbg.v != 3 && win.width > 0 && win.height > 0) ready.make(id, p, c, win, dens, dk, a, x)
-            if (how == Veil.Kind.LAYERS) veil.settle()
+            if (win.width > 0 && win.height > 0) ready.make(id, p, c, win, dens, dk, a, x)
+            veil.settle()
             veil.shift(scope, ctx as? android.app.Activity, win, how, from, b.deck) { land() }
         }
     }
@@ -241,7 +241,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
             } } } }.background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 Box(Modifier.fillMaxSize().filmed(veil)) {
                 // 被别的画面完全盖住时就不画，过渡时省下来
-                Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; val v = minOf(b.page.v, b.tool.v).coerceIn(0f, 1f); translationX = -(1 - v) * .24f * size.width; alpha = if (v < .0005f && Dbg.v != 4) 0f else 1f }) {
+                Box(Modifier.fillMaxSize().then(if (b.toolOn) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer { b.frame; val v = minOf(b.page.v, b.tool.v).coerceIn(0f, 1f); translationX = -(1 - v) * .24f * size.width; alpha = if (v < .0005f) 0f else 1f }) {
                     Backdrop(art, dark, ac, base, home.base)
                     CompositionLocalProvider(LocalPage provides home.takeIf { g }) {
                     Box(Modifier.fillMaxSize().graphicsLayer { b.frame; translationX = -b.conv.v * size.width }) { CalcScreen(b, pal) }

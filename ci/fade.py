@@ -1,7 +1,6 @@
 """把每一种过渡录下来，看中间的画面。用法：fade.py 输出目录"""
 from ui import *
-import os
-sh(f'settings put global miu_dbg {os.environ.get("DBG", "0")}'); sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night no; settings put system accelerometer_rotation 0; settings put system user_rotation 0'); start(); w, h = 1080, 2400; dp = 2.625
+sh(f'pm clear {PKG}'); sh('logcat -c -b crash'); sh('cmd uimode night no; settings put system accelerometer_rotation 0; settings put system user_rotation 0'); start(); w, h = 1080, 2400; dp = 2.625
 def go(n, last=False):
     for _ in range(4):
         if find(n, quiet=True, last=last): break

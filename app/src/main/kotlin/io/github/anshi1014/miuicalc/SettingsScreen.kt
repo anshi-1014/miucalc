@@ -92,6 +92,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private class Swatch(val zh: String, val en: String, val c: Int)
@@ -243,12 +244,12 @@ private fun Pinned(live: Boolean, mat: Boolean, dark: Boolean, state: LazyListSt
 /** 一个颜色。选中时外圈从里面长出来 */
 @Composable
 private fun Dot(fill: Brush, ring: Color, name: String, on: Boolean, click: () -> Unit) {
-    val k = remember { Animatable(if (on) 1f else 0f) }; val busy = remember { { k.isRunning } }; val kit = LocalPage.current?.kit; val card = MiuixTheme.colorScheme.surfaceContainer
-    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on && Dbg.v != 5) k.animateTo(if (on) 1f else 0f, if (on) spring(.62f, 520f * z) else spring(1f, 700f * z)) else k.snapTo(if (on) 1f else 0f) }
+    val k = remember { Animatable(if (on) 1f else 0f) }; val busy = remember { { abs(k.value - k.targetValue) > .03f || k.isRunning && abs(k.velocity) > .6f } }
+    LaunchedEffect(on) { val z = Motion.speed * Motion.speed; if (Motion.on) k.animateTo(if (on) 1f else 0f, if (on) spring(.7f, 900f * z) else spring(1f, 1100f * z)) else k.snapTo(if (on) 1f else 0f) }
     val draw: DrawScope.() -> Unit = {
         val v = k.value; val r = size.minDimension / 2; val w = 2.5.dp.toPx(); drawCircle(fill, r - 5.dp.toPx()); if (v > .01f) drawCircle(ring.copy(alpha = ring.alpha * v.coerceIn(0f, 1f)), (r - 5.dp.toPx() + (5.dp.toPx() - w / 2) * v).coerceAtMost(r - w / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
     }
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.ghost(22.dp, 0.dp, busy) { at -> floor(kit, card, at, 0.dp); draw(this) }.drawBehind(draw))
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = name; selected = on }.mover(busy, dot = true).drawBehind(draw))
 }
 
 fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
