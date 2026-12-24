@@ -124,6 +124,10 @@ class MainActivity : ComponentActivity() {
             if (old != null && size == area && now.getInsets(bar) == none && old.getInsets(bar) != none) { if (gone == 0L) { gone = t; v.postDelayed({ androidx.core.view.ViewCompat.requestApplyInsets(v) }, 520) }; if (t - gone < 500) return@setOnApplyWindowInsetsListener old }
             gone = 0L; kept = now; area = size; now
         }
+        // 安卓 11 以上还会另外送“导航栏正在收起”的动画，同样拦下来；画面里没有要跟着键盘走的东西
+        androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(findViewById(android.R.id.content), object : androidx.core.view.WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+            override fun onProgress(insets: androidx.core.view.WindowInsetsCompat, running: MutableList<androidx.core.view.WindowInsetsAnimationCompat>) = insets
+        })
         setContent { App(board) { dark -> val st = if (dark) SystemBarStyle.dark(AColor.TRANSPARENT) else SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT); enableEdgeToEdge(st, st) } }
     }
     override fun onStop() { super.onStop(); store.save(state) }
