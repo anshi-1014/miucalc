@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +87,7 @@ fun IconPicker(b: Board) {
 private fun FaceDot(f: Face, zh: Boolean, on: Boolean, click: () -> Unit) {
     val c = LocalContext.current; val back = remember(f) { c.getDrawable(f.bg) }; val front = remember(f) { c.getDrawable(f.fg) }; val shape = remember { Path() }; val ring = MiuixTheme.colorScheme.primary; val edge = MiuixTheme.colorScheme.onBackground.copy(alpha = .1f)
     val k by animateFloatAsState(if (on) 1f else 0f, if (Motion.on) spring(.7f, 700f) else snap(), label = "icon"); val name = if (zh) f.zh else f.en
-    Column(Modifier.width(76.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton, onClick = click).semantics(mergeDescendants = true) { contentDescription = name; selected = on }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(76.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton, onClick = click).semantics(mergeDescendants = true) { contentDescription = if (zh) "图标 $name" else "$name icon"; selected = on }, horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.size(66.dp).drawBehind {
             val g = drawContext.canvas.nativeCanvas; val w = size.width - 10.dp.toPx(); val o = 5.dp.toPx()
             translate(o, o) {
@@ -97,6 +98,6 @@ private fun FaceDot(f: Face, zh: Boolean, on: Boolean, click: () -> Unit) {
             }
             if (k > .01f) { val z = size.width - 2.5.dp.toPx() * (2 - k.coerceAtMost(1f)); val m = (size.width - z) / 2; translate(m, m) { shape.rewind(); shape.addSquircleRect(z, z, z * .3f); drawPath(shape, ring, k.coerceIn(0f, 1f), Stroke(2.5.dp.toPx())) } }
         })
-        Text(name, Modifier.padding(top = 5.dp), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (on) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(name, Modifier.padding(top = 5.dp).clearAndSetSemantics {}, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (on) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
