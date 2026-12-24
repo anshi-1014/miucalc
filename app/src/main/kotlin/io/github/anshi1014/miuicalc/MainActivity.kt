@@ -178,6 +178,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         job[0] = scope.launch {
             val x = aim ?: s.look; val id = s.wallId(x, ph); val p = ph ?: s.photos.find { it.wall == id }; val c = pi ?: p?.let { Walls.load(ctx, it.id) }; val dk = darkOf(x); val t = toneOf(id, c); val a = if (x.auto && t != null) t else x.accent
             if (win.width > 0 && win.height > 0) ready.make(id, p, c, win, dens, dk, a, x)
+            if (how == Veil.Kind.LAYERS) veil.settle()
             veil.shift(scope, ctx as? android.app.Activity, win, how, from, b.deck) { land() }
         }
     }
@@ -225,7 +226,7 @@ private fun App(b: Board, bars: (Boolean) -> Unit) {
         MiuixTheme(theme) {
             // 手机横放时状态栏收起来了，弹窗打开时它会暂时出现，画面不要跟着往下跳
             Box(Modifier.fillMaxSize().pointerInput(Unit) { var from = androidx.compose.ui.geometry.Offset.Zero; awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed || it.previousPressed }?.let { c ->
-                veil.at = c.position; if (veil.on) { if (!c.previousPressed) { if (!veil.alive(c.position)) veil.hurry() } else if (abs(c.position.y - from.y) > viewConfiguration.touchSlop && abs(c.position.y - from.y) > abs(c.position.x - from.x)) veil.hurry() }; if (!c.previousPressed) from = c.position
+                veil.at = c.position; veil.finger = e.changes.any { it.pressed }; if (veil.on) { if (!c.previousPressed) { if (!veil.alive(c.position)) veil.hurry() } else if (abs(c.position.y - from.y) > viewConfiguration.touchSlop && abs(c.position.y - from.y) > abs(c.position.x - from.x)) veil.hurry() }; if (!c.previousPressed) from = c.position
             } } } }.background(MiuixTheme.colorScheme.surface).then(if (shape.low) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 Box(Modifier.fillMaxSize().filmed(veil)) {
                 // 被别的画面完全盖住时就不画，过渡时省下来

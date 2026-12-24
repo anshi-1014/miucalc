@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Color as Ink
 import android.graphics.ComposeShader
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -63,76 +62,73 @@ import kotlin.math.min
 
 /**
  * 换样式、深浅色、壁纸和主题色时的过渡。先把旧画面拍下来盖在上面，底下马上换成新的，再让旧画面慢慢消失。
- * 还没走完又换一次，就再盖一层，几层各走各的，不用等，也不会停住。
- * 手指正在动的滑块和开关不用照片，用旧的颜色继续画，所以一直跟手。
+ * 换样式和深浅色会先等滑块、开关停好才拍，所以不会有东西停在半路。
+ * 过渡途中手指一碰，旧画面马上淡掉，碰到的是真的画面。连着换主题色时可以叠几层，各自散开。
  */
 class Veil {
     enum class Kind { LAYERS, SPREAD }      // 先背景后按键；从点的地方散开
-    private class Part(val node: SpotNode, val pos: Offset, val box: RectF, val r: Float)
+    private class Part(val path: Path, val top: Float)
     private class Old(val node: GhostNode, val draw: DrawScope.(Offset) -> Unit)
-    private class Layer(shot: Bitmap, val kind: Kind, val from: Offset, val parts: List<Part>, val olds: List<Old>) {
-        var p by mutableFloatStateOf(0f); var fast = false; val live = LinkedHashSet<Old>(); val soft = BitmapShader(shot, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private class Layer(shot: Bitmap, val kind: Kind, val from: Offset, val parts: List<Part>, val rest: Path, val olds: List<Old>) {
+        var p by mutableFloatStateOf(0f); var out by mutableFloatStateOf(1f); var fast = false; val live = LinkedHashSet<Old>(); val soft = BitmapShader(shot, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         fun watch() { for (o in olds) if (o.node.moving()) live.add(o) }
     }
-    private class Piece(val box: RectF, val r: Float, val dx: Float, val dy: Float) { var a = 1f }
 
     /** 从旧到新；旧的盖在最上面 */
     private val layers = mutableStateListOf<Layer>()
     val on: Boolean get() = layers.isNotEmpty()
-    /** 手指最后点在哪里，散开时从这里开始 */
-    var at = Offset.Zero
-    val spots = ArrayList<SpotNode>(); val ghosts = ArrayList<GhostNode>()
+    /** 手指最后点在哪里，散开时从这里开始；手指现在有没有按着 */
+    var at = Offset.Zero; var finger = false
+    val spots = ArrayList<SpotNode>(); val ghosts = ArrayList<GhostNode>(); val movers = ArrayList<MoverNode>()
+    /** 盖在列表上面的标题栏，藏在它后面的卡片不能算进来 */
+    var lid: LidNode? = null
     /** 过渡途中又要拍照时，用它拍底下的画面，不会拍到还没走完的那几层 */
     var sheet: GraphicsLayer? = null; var want by mutableStateOf(false); private set
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val mask = Paint().also { it.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; private val veilPaint = Paint(); private val m = Matrix()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val mask = Paint().also { it.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; private val veilPaint = Paint()
+
+    /** 等滑块和开关停好。手指还按着就一直等 */
+    suspend fun settle() { withFrameNanos {}; withFrameNanos {}; val t0 = withFrameNanos { it }; while (movers.any { !it.list && it.moving() }) { val t = withFrameNanos { it }; if (!finger && t - t0 > 1_500_000_000L) break } }
 
     /** 拍好照就换（apply），然后开始过渡。换之前都可以取消，取消了就当没有这一次 */
     suspend fun shift(scope: CoroutineScope, a: Activity?, size: IntSize, how: Kind, from: Offset, deck: Int, apply: () -> Unit) {
         if (a == null || !can || size.width < 1 || size.height < 1) { apply(); return }
         val clean = if (on) copy() else null; val shot = clean ?: grab(a, size); currentCoroutineContext().ensureActive(); if (shot == null) { apply(); return }
         if (clean == null) layers.clear()
-        val x = Layer(shot, how, from, spots.mapNotNull { if (it.deck == deck) it.now(size)?.let { n -> Part(it, n.pos, n.box, n.r) } else null }.sortedBy { it.box.top }, ghosts.filter { it.deck == deck }.map { Old(it, it.draw) }); x.watch()
+        val cap = lid?.box(deck); val parts = if (how == Kind.SPREAD) emptyList() else spots.mapNotNull { if (it.deck == deck) it.now(size, cap)?.let { n -> Part(n, it.top) } else null }.sortedBy { it.top }
+        val rest = Path().also { it.addRect(0f, 0f, size.width.toFloat(), size.height.toFloat(), Path.Direction.CW) }; if (parts.isNotEmpty()) { val all = Path(); for (p in parts) all.addPath(p.path); rest.op(all, Path.Op.DIFFERENCE) }
+        val x = Layer(shot, how, from, parts, rest, if (how == Kind.SPREAD) ghosts.filter { it.deck == deck }.map { Old(it, it.draw) } else emptyList()); x.watch()
+        // 正在滚动或按着的时候不慢慢变，很快淡过去就好
+        if (movers.any { it.moving() } || finger) x.fast = true
         if (layers.size >= 3) layers.first().fast = true; while (layers.size >= 5) layers.removeAt(0)
         layers.add(x); apply()
         scope.launch {
             try {
                 // 换成新样式的那一帧比较久，等它画出来才开始计时
                 withFrameNanos {}; withFrameNanos {}; var last = withFrameNanos { it }; val long = LENGTH / Motion.speed.coerceAtLeast(.2f)
-                while (x.p < 1f && x in layers) withFrameNanos { val dt = ((it - last) / 1e6f).coerceIn(0f, 40f); last = it; x.watch(); x.p = min(1f, x.p + dt / if (x.fast) min(long, 150f) else long) }
+                while (x.p < 1f && x.out > 0f && x in layers) withFrameNanos { val dt = ((it - last) / 1e6f).coerceIn(0f, 40f); last = it; x.watch(); if (x.fast) x.out = max(0f, x.out - dt / 120f) else x.p = min(1f, x.p + dt / long) }
             } finally { layers.remove(x) }
         }
     }
-    /** 手指去做别的事了（滚动、返回、按键）：剩下的很快收完 */
+    /** 手指去做别的事了（滚动、拖滑块、返回、按键）：旧画面马上淡掉 */
     fun hurry() { for (x in layers) x.fast = true }
-    /** 这里是不是会自己动的滑块、开关或颜色 */
-    fun alive(p: Offset) = ghosts.any { g -> g.now()?.let { p.x in it.clip.left..it.clip.right && p.y in it.clip.top..it.clip.bottom } == true }
+    /** 连着点主题色时不用赶，几个颜色一圈接一圈散开 */
+    fun alive(p: Offset) = layers.all { it.kind == Kind.SPREAD } && ghosts.any { g -> g.now()?.let { p.x in it.clip.left..it.clip.right && p.y in it.clip.top..it.clip.bottom } == true }
 
     fun draw(d: DrawScope) { for (i in layers.indices.reversed()) layers.getOrNull(i)?.let { one(d, it) } }
     private fun one(d: DrawScope, x: Layer) {
-        val c = d.drawContext.canvas.nativeCanvas; val w = d.size.width; val h = d.size.height; val t = x.p; val size = IntSize(w.toInt(), h.toInt())
-        // 卡片滚到哪里，照片里的那一块就跟到哪里
-        val all = x.parts.map { p -> val n = p.node.now(size); val dx = (n?.pos?.x ?: 0f) - p.pos.x; val dy = (n?.pos?.y ?: 0f) - p.pos.y; if (n == null || abs(dx) < 3 && abs(dy) < 3) Piece(p.box, p.r, 0f, 0f) else Piece(n.box, p.r, dx, dy) }
-        var ring: Shader? = null; var back = 1f
-        if (x.kind == Kind.SPREAD) {
-            val far = hypot(max(x.from.x, w - x.from.x), max(x.from.y, h - x.from.y)); val edge = w * .58f; val r = ease(t) * (far + edge)
-            if (r >= 1f) { val a = max(0f, (r - edge) / r); val n = 8; val stops = FloatArray(n + 1) { a + (1 - a) * it / n }; ring = RadialGradient(x.from.x, x.from.y, r, IntArray(n + 1) { Ink.argb((ease((r * stops[it] - (r - edge)) / edge) * 255).toInt().coerceIn(0, 255), 0, 0, 0) }, stops, Shader.TileMode.CLAMP) }
-        } else if (all.isEmpty()) back = 1 - ease(t) else {
-            back = 1 - ease(t / .62f); val lo = x.parts.first().box.top; val run = max(1f, x.parts.last().box.top - lo)
-            all.forEachIndexed { i, p -> p.a = 1 - ease((t - .22f - .3f * (x.parts[i].box.top - lo) / run) / .48f) }
+        val c = d.drawContext.canvas.nativeCanvas; val w = d.size.width; val h = d.size.height; val t = x.p; val out = x.out; paint.shader = x.soft
+        fun put(q: Path, a: Float) { val n = (a * out * 255).toInt(); if (n > 0) { paint.alpha = n; c.drawPath(q, paint) } }
+        if (x.kind == Kind.LAYERS) {
+            if (x.parts.isEmpty()) return put(x.rest, 1 - ease(t)); put(x.rest, 1 - ease(t / .62f)); val lo = x.parts.first().top; val run = max(1f, x.parts.last().top - lo)
+            for (p in x.parts) put(p.path, 1 - ease((t - .22f - .3f * (p.top - lo) / run) / .48f)); return
         }
-        val live = x.live.mapNotNull { o -> o.node.now()?.let { o to it } }; val cut = Path(); for ((_, g) in live) cut.addRoundRect(g.box, g.r, g.r, Path.Direction.CW)
-        fun put(q: Path, a: Float, dx: Float, dy: Float) {
-            if (a <= 0f) return; if (live.isNotEmpty()) q.op(cut, Path.Op.DIFFERENCE); m.setTranslate(dx, dy); x.soft.setLocalMatrix(m)
-            paint.shader = ring?.let { ComposeShader(x.soft, it, PorterDuff.Mode.DST_IN) } ?: x.soft; paint.alpha = (a * 255).toInt(); c.drawPath(q, paint)
-        }
-        val rest = Path().also { it.fillType = Path.FillType.EVEN_ODD; it.addRect(0f, 0f, w, h, Path.Direction.CW) }
-        if (x.kind == Kind.SPREAD && all.all { it.dx == 0f && it.dy == 0f }) put(rest, 1f, 0f, 0f) else {
-            for (p in all) rest.addRoundRect(p.box, p.r, p.r, Path.Direction.CW); put(rest, back, 0f, 0f)
-            for (p in all) put(Path().also { it.addRoundRect(p.box, p.r, p.r, Path.Direction.CW) }, p.a, p.dx, p.dy)
-        }
+        var ring: Shader? = null; val far = hypot(max(x.from.x, w - x.from.x), max(x.from.y, h - x.from.y)); val edge = w * .58f; val r = ease(t) * (far + edge)
+        if (r >= 1f) { val a = max(0f, (r - edge) / r); val n = 8; val stops = FloatArray(n + 1) { a + (1 - a) * it / n }; ring = RadialGradient(x.from.x, x.from.y, r, IntArray(n + 1) { Ink.argb((ease((r * stops[it] - (r - edge)) / edge) * 255).toInt().coerceIn(0, 255), 0, 0, 0) }, stops, Shader.TileMode.CLAMP) }
+        // 正在动的颜色圆圈不用照片，用旧的颜色继续画
+        val live = x.live.mapNotNull { o -> o.node.now()?.takeIf { !it.clip.isEmpty }?.let { o to it } }; val q = if (live.isEmpty()) x.rest else Path(x.rest).also { for ((_, g) in live) it.op(Path().also { k -> k.addRoundRect(g.box, g.r, g.r, Path.Direction.CW) }, Path.Op.DIFFERENCE) }
+        if (ring != null) paint.shader = ComposeShader(x.soft, ring, PorterDuff.Mode.DST_IN); put(q, 1f)
         for ((o, g) in live) {
-            val a = all.lastOrNull { it.box.contains(g.box.centerX(), g.box.centerY()) }?.a ?: back; if (a <= 0f || g.clip.isEmpty) continue
-            veilPaint.alpha = (a * 255).toInt(); c.saveLayer(g.clip, veilPaint); c.clipRect(g.clip); c.clipPath(Path().also { it.addRoundRect(g.box, g.r, g.r, Path.Direction.CW) }); c.save(); c.translate(g.pos.x, g.pos.y)
+            veilPaint.alpha = (out * 255).toInt(); c.saveLayer(g.clip, veilPaint); c.clipRect(g.clip); c.clipPath(Path().also { it.addRoundRect(g.box, g.r, g.r, Path.Direction.CW) }); c.save(); c.translate(g.pos.x, g.pos.y)
             d.draw(d.drawContext.density, d.drawContext.layoutDirection, d.drawContext.canvas, g.size, null) { o.draw(this, g.at) }; c.restore()
             if (ring != null) { mask.shader = ring; c.drawRect(g.clip, mask) }; c.restore()
         }
@@ -177,16 +173,37 @@ class SpotNode(private val v: Veil, var deck: Int, var r: Dp, var pct: Int, var 
     override fun onAttach() { v.spots.add(this) }
     override fun onDetach() { v.spots.remove(this); me = null }
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) { me = coordinates }
-    fun now(size: IntSize): Now? {
+    val top: Float get() = me?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f
+    /** 这一块的形状。露在外面的才算；被标题栏或屏幕边缘切掉的那一边是直的 */
+    fun now(size: IntSize, lid: RectF?): Path? {
         val c = me?.takeIf { it.isAttached } ?: return null; if (!live()) return null; val b = c.boundsInWindow(); if (b.width < 8 || b.height < 8 || b.right < 1 || b.bottom < 1 || b.left > size.width - 1 || b.top > size.height - 1) return null
-        val d = c.size.width.toFloat().coerceAtLeast(1f); val k = b.width / d; val m = min(b.width, b.height) / 2
-        return Now(c.positionInWindow(), RectF(b.left, b.top, b.right, b.bottom), min(m, if (pct >= 0) m * pct / 100f else r.value * requireDensity().density * k.coerceAtMost(1f)))
+        val p = c.positionInWindow(); val w = c.size.width.toFloat(); val h = c.size.height.toFloat(); val under = lid != null && !(p.y >= lid.top - 1 && p.y + h <= lid.bottom + 1); val y = if (under) max(b.top, lid!!.bottom) else b.top; if (b.bottom - y < 2) return null
+        // 按下去缩小的按键也用缩小后的大小
+        val whole = b.width < w - 1 || b.height < h - 1; val box = if (whole && b.left > 1 && b.right < size.width - 1 && b.top > 1 && b.bottom < size.height - 1 && !under) RectF(b.left, b.top, b.right, b.bottom) else RectF(p.x, p.y, p.x + w, p.y + h)
+        val m = min(box.width(), box.height()) / 2; val r = min(m, if (pct >= 0) m * pct / 100f else r.value * requireDensity().density); val q = Path(); q.addRoundRect(box, r, r, Path.Direction.CW)
+        if (y > box.top || b.left > box.left || b.right < box.right || b.bottom < box.bottom) q.op(Path().also { it.addRect(b.left, y, b.right, b.bottom, Path.Direction.CW) }, Path.Op.INTERSECT); return q
     }
 }
+/** 盖在列表上面的那一条 */
+@Composable
+fun Modifier.lid(): Modifier { val v = LocalVeil.current; return if (v == null) this else this then LidElement(v, LocalDeck.current) }
+private data class LidElement(val v: Veil, val deck: Int) : ModifierNodeElement<LidNode>() { override fun create() = LidNode(v, deck); override fun update(node: LidNode) { node.deck = deck }; override fun InspectorInfo.inspectableProperties() { name = "lid" } }
+class LidNode(private val v: Veil, var deck: Int) : Modifier.Node(), GlobalPositionAwareModifierNode {
+    private var me: LayoutCoordinates? = null
+    override fun onAttach() { v.lid = this }
+    override fun onDetach() { if (v.lid === this) v.lid = null; me = null }
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) { me = coordinates }
+    fun box(d: Int) = me?.takeIf { it.isAttached && d == deck }?.boundsInWindow()?.let { RectF(it.left, it.top, it.right, it.bottom) }
+}
+/** 会动的滑块和开关（list 是滚动的列表）：过渡要等它停好 */
+@Composable
+fun Modifier.mover(moving: () -> Boolean, list: Boolean = false): Modifier { val v = LocalVeil.current; return if (v == null) this else this then MoverElement(v, moving, list) }
+private data class MoverElement(val v: Veil, val moving: () -> Boolean, val list: Boolean) : ModifierNodeElement<MoverNode>() { override fun create() = MoverNode(v, moving, list); override fun update(node: MoverNode) { node.moving = moving; node.list = list }; override fun InspectorInfo.inspectableProperties() { name = "mover" } }
+class MoverNode(private val v: Veil, var moving: () -> Boolean, var list: Boolean) : Modifier.Node() { override fun onAttach() { v.movers.add(this) }; override fun onDetach() { v.movers.remove(this) } }
 
 /**
- * 会自己动的小东西（滑块、开关、颜色圆圈）。draw 要把整块画满，用的都是写它的那一刻的颜色；
- * 过渡时留着旧的那一个 draw，旧画面里的滑块就能继续动。draw 收到的是它在背景里的位置。out 是四周多画多少。
+ * 会自己动的小东西（颜色圆圈）。draw 要把整块画满，用的都是写它的那一刻的颜色；
+ * 过渡时留着旧的那一个 draw，旧画面里的圆圈就能继续动。draw 收到的是它在背景里的位置。out 是四周多画多少。
  */
 @Composable
 fun Modifier.ghost(r: Dp, out: Dp, moving: () -> Boolean, draw: DrawScope.(Offset) -> Unit): Modifier { val v = LocalVeil.current; return if (v == null) this else this then GhostElement(v, LocalDeck.current, LocalPage.current, r, out, moving, draw) }
