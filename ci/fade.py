@@ -7,7 +7,7 @@ def go(n, last=False):
         time.sleep(1)
     else: scroll_to(n)
     tap(n, last=last); time.sleep(1.5)
-def top(): [sh(f'input swipe {w//2} {h*45//100} {w//2} {h*85//100} 200') for _ in range(4)]; time.sleep(1.5)
+def top(): [sh(f'input swipe {w//2} {h*45//100} {w//2} {h*85//100} 200') for _ in range(9)]; time.sleep(1.5)
 def pid(): return sh(f'pidof {PKG}').strip()
 born = pid()
 def film(name, act, secs=5):
@@ -21,7 +21,7 @@ def night(on, name): film(name, lambda: sh(f'cmd uimode night {"yes" if on else 
 def slow():
     """动画速度调到最慢，模拟器一秒只有几帧，才看得到中间"""
     go('Settings'); scroll_to('Speed'); y = find('Speed')[1]; sh(f'input tap {int(w*.09)} {y + int(34*dp)}'); time.sleep(1); print('速度', [t for t in texts() if t.endswith('%')]); back(); time.sleep(1)
-slow(); keys('AC 1 2 8 * 4 =')
+if part != 'edit': slow(); keys('AC 1 2 8 * 4 =')
 if part == 'look':
     night(1, 'a_dark_flat'); night(0, 'a_light_flat')
     go('Settings'); film('b_glass', press('Glass'))
@@ -37,6 +37,15 @@ if part == 'move':
     p = find('Mass'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1300'); time.sleep(3); shot('h_edit')
     film('h_none', press('None')); film('h_framed', press('Framed')); film('h_panel', press('One panel')); film('h_framed2', press('Framed')); film('h_panel2', lambda: [press('None')(), press('One panel')()]); ok('圆角在', 'Corner radius' in texts()); go('None'); ok('圆角收起', 'Corner radius' not in texts())
     go('Framed'); go('Tax'); shot('h_hidden'); go('One panel'); shot('h_hidden_panel'); go('Tax'); shot('h_back'); go('Done'); shot('h_done'); go('Calculate')
+if part == 'edit':           # 反复进出编辑，和旧版对照
+    log = subprocess.Popen(f'adb logcat > {OUT}/logcat.txt', shell=True); go('Settings'); go('Glass')
+    if len(sys.argv) > 3: go(sys.argv[3])
+    back(); time.sleep(1); go('Convert')
+    for i in range(6):
+        p = find('Mass'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1300'); time.sleep(3); ok(f'第 {i + 1} 次进编辑', 'Done' in texts())
+        for n in ('None', 'Framed', 'One panel', 'Framed'): go(n)
+        shot(f'e_{i}'); go('Done'); time.sleep(1)
+    log.kill()
 if part == 'rapid':          # 快速连点，不能闪退，最后的样子要对
     go('Settings'); go('Glass'); top(); q = [find(n) for n in ('Flat', 'Glass')]
     for i in range(16): sh(f'input tap {q[i % 2][0]} {q[i % 2][1]}'); time.sleep((.05, .2, .45)[i % 3])

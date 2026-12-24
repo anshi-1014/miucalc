@@ -195,12 +195,14 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     val path = remember { Path() }; val f = b.face(c.id); val k = Keys.all[f]!!; val name = if (b.zh) k.zh else k.en; val s = b.s
     val seen = remember(c) { { c.pa > .5f && !c.dead } }
     Box(
-        Modifier.spot(pct = b.s.look.r, live = seen).layout { m, _ ->
+        Modifier.layout { m, _ ->
             b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
             layout(w, h) { b.frame; val q = c.press.v; val wet = b.liquid && !s.editing; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else if (wet && c.sink.v > .01f) .5f else 0f) { alpha = c.pa
                 if (wet) { val z = q * swell(c.ph, c.sink.v); val u = min(c.pw, c.ph); scaleX = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.ox.v) / 200f; scaleY = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.oy.v) / 200f; if (u > 1) { translationX = tug(c.ox.v, u) * density; translationY = tug(c.oy.v, u) * density } }
                 else { scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v) }; compositingStrategy = CompositingStrategy.ModulateAlpha } }
         }
+            // 要放在 layout 后面，不然记下来的位置全是左上角
+            .spot(pct = b.s.look.r, live = seen)
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
                 b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
