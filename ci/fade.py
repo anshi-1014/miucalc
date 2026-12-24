@@ -37,6 +37,19 @@ if part == 'move':
     p = find('Mass'); sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1300'); time.sleep(3); shot('h_edit')
     film('h_none', press('None')); film('h_framed', press('Framed')); film('h_panel', press('One panel')); film('h_framed2', press('Framed')); film('h_panel2', lambda: [press('None')(), press('One panel')()]); ok('圆角在', 'Corner radius' in texts()); go('None'); ok('圆角收起', 'Corner radius' not in texts())
     go('Framed'); go('Tax'); shot('h_hidden'); go('One panel'); shot('h_hidden_panel'); go('Tax'); shot('h_back'); go('Done'); shot('h_done'); go('Calculate')
+if part == 'flow':           # 4.0：滑块不停住、半途打断、连点颜色、过渡中滚动和返回
+    go('Settings'); y = find('Flat')[1]
+    def seq(*steps):
+        """一次发出去，中间隔几秒，模拟连着按"""
+        return lambda: sh('; '.join(f'input {a}; sleep {t}' for a, t in steps))
+    def t(n): p = find(n); return f'tap {p[0]} {p[1]}'
+    a, b = t('Flat'), t('Glass')
+    film('k1_glass', seq((b, 0)), 7); film('k2_flip', seq((a, .5), (b, .5), (a, .5), (b, 0)), 9); check('最后是玻璃', 'Glass clarity')
+    if find('Liquid glass', quiet=True): c = t('Liquid glass'); film('k3_liquid', seq((c, 0)), 7); film('k3b_dark', lambda: sh('cmd uimode night yes'), 7); film('k3c_flip', seq((c, .6), (c, .6), (c, 0)), 8); sh('cmd uimode night no'); time.sleep(5)
+    scroll_to('Blue'); time.sleep(1); cs = [t(n) for n in ('Blue', 'Green', 'Red', 'Purple') if find(n, quiet=True)]; print('颜色', cs); film('k4_colours', seq(*[(x, .45) for x in cs]), 9)
+    d, l = t('Dark'), t('Light'); film('k5_dark_light', seq((d, .5), (l, .5), (d, 0)), 9); film('k6_scroll', seq((l, .5), (f'swipe {w//2} {h*8//10} {w//2} {h*6//10} 500', 0)), 7)
+    top(); film('k7_back', seq((t('Flat'), .5), ('keyevent 4', 0)), 7); ok('回到计算', 'Calculate' in texts()); go('Settings'); top()
+    p, q = find('Flat'), find('Glass'); film('k8_drag', lambda: sh(f'input swipe {p[0]} {p[1]} {q[0]} {q[1]} 900'), 7); check('拖到玻璃', 'Glass clarity'); ok('没有重开', pid() == born)
 if part == 'edit':           # 反复进出编辑，和旧版对照
     log = subprocess.Popen(f'adb logcat > {OUT}/logcat.txt', shell=True); go('Settings'); go('Glass')
     if len(sys.argv) > 3: go(sys.argv[3])
