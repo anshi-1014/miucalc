@@ -30,6 +30,10 @@ if part == 'look':
     scroll_to('Blue'); time.sleep(1); film('c_blue', press('Blue')); film('c_dark', press('Dark')); go('System')
     top(); go('Wallpaper'); go('Ocean'); film('d_ocean', press('Apply')); go('Sunset'); film('d_sunset', press('Apply')); back(); time.sleep(1); back(); time.sleep(1)
     night(1, 'e_calc_dark'); night(0, 'e_calc_light'); go('Convert'); night(1, 'e_conv_dark')
+if part == 'calc':           # 计算和换算页跟着系统换深浅色，键盘不能动
+    def y(): b = [int(v) for v in re.findall(r'\d+', re.search(r'content-desc="7"[^>]*bounds="([^"]*)"', tree()).group(1))]; return b[1]
+    y0 = y(); night(1, 'm1_dark'); night(0, 'm2_light'); go('Settings'); go('Glass'); time.sleep(5); back(); time.sleep(1); night(1, 'm3_glass_dark'); night(0, 'm4_glass_light'); ok('键盘没有动', y() == y0)
+    go('Convert'); night(1, 'm5_conv_dark'); go('Length'); night(0, 'm6_len_light')
 if part == 'move':
     glass = len(sys.argv) > 3
     if glass: go('Settings'); go(sys.argv[3]); back(); time.sleep(1)
