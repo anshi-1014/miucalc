@@ -141,8 +141,8 @@ private fun Look.family() = when (font) { "serif" -> FontFamily.Serif; "mono" ->
 fun ModeSwitch(b: Board, dark: Boolean, width: Dp) {
     val glass = LocalPage.current != null
     val track = if (glass) (if (dark) Color(0x0DFFFFFF) else Color(0x0F000000)) else if (dark) Color(0xFF1F1F21) else Color(0xFFE8E8EA); val thumb = if (glass) (if (dark) Color(0x38FFFFFF) else Color(0xE6FFFFFF)) else if (dark) Color(0xFF3D3D40) else Color.White
-    val wet = LocalPage.current?.kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember(b) { androidx.compose.runtime.derivedStateOf { b.frame; kotlin.math.abs(b.conv.v - b.conv.t) > .03f } }; val press = pressed(held || wet && gliding, wet)
-    val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { b.frame; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; androidx.compose.ui.geometry.Rect(x, p, x + w, size.height - p) }
+    val wet = LocalPage.current?.kit?.wet != null; var held by remember { mutableStateOf(false) }; val gliding by remember(b) { androidx.compose.runtime.derivedStateOf { b.flow; kotlin.math.abs(b.conv.v - b.conv.t) > .03f } }; val press = pressed(held || wet && gliding, wet)
+    val spot: androidx.compose.ui.graphics.drawscope.DrawScope.() -> androidx.compose.ui.geometry.Rect = { b.flow; val p = 3.dp.toPx(); val w = (size.width - 2 * p) / 2; val x = p + b.conv.v.coerceIn(-.04f, 1.04f) * w; androidx.compose.ui.geometry.Rect(x, p, x + w, size.height - p) }
     Row(Modifier.width(width).height(36.dp).pane(Pane.PILL, pct = 100).pointerInput(b) {
         segmentTouch(2, 3.dp.toPx(), { b.conv.v }, { b.haptic() }, { b.dragConv(it) }, { i, v -> if ((i == 1) != b.convOn) b.haptic(); b.showConv(i == 1, v) }, { held = it }) { b.haptic(); b.showConv(it == 1) }
     }.droplet({ press.value }, spot, { drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2)) }, { left ->

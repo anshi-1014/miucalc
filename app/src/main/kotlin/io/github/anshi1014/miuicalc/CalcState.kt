@@ -42,6 +42,8 @@ class CalcState {
     var save: () -> Unit = {}
     private var kept: String? = null
     var egg: (Boolean) -> Unit = {}
+    /** 桌面图标是哪一款，空的是原本的；egged 是触发过 1014 彩蛋，隐藏的那一款才会出现 */
+    var icon by mutableStateOf(""); var egged by mutableStateOf(false)
     private var taps = 0
 
     /* 撤销：算式每变一次记一步 */
@@ -73,7 +75,7 @@ class CalcState {
 
     fun press(id0: String) = track { act(id0) }
     private fun act(id0: String) {
-        if (id0 == "eq" && toText(ed.root.c) == "1014") { if (++taps == 10) { taps = 0; egg(true) } } else { taps = 0; egg(false) }
+        if (id0 == "eq" && toText(ed.root.c) == "1014") { if (++taps == 10) { taps = 0; egg(true); if (!egged) { egged = true; save(); toast("解锁了隐藏图标，在“设置 → 图标”", "Hidden icon unlocked. See Settings → App icon") } } } else { taps = 0; egg(false) }
         var id = id0; val was = shift
         if (id != "shift" && shift) { shift = false; if (look.isCasio) Keys.all[id]?.shift?.let { id = it } }
         err = null

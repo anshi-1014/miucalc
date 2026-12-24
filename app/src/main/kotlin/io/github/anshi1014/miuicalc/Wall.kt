@@ -44,7 +44,7 @@ object Walls {
     fun dir(c: Context) = File(c.filesDir, "walls").apply { mkdirs() }
     fun file(c: Context, id: String) = File(dir(c), "$id.jpg")
     fun hold(id: String, p: Pic) { last = id to p }
-    fun load(c: Context, id: String): Pic? = last?.takeIf { it.first == id }?.second ?: try { BitmapFactory.decodeFile(file(c, id).path)?.let { Pic(it) }?.also { last = id to it } } catch (_: OutOfMemoryError) { null }
+    @Synchronized fun load(c: Context, id: String): Pic? = last?.takeIf { it.first == id }?.second ?: try { BitmapFactory.decodeFile(file(c, id).path)?.let { Pic(it) }?.also { last = id to it } } catch (_: OutOfMemoryError) { null }
     fun write(c: Context, id: String, b: Bitmap): Boolean = try { file(c, id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } } catch (_: java.io.IOException) { false }
     fun drop(c: Context, id: String) { if (last?.first == id) last = null; file(c, id).delete() }
     fun thumb(c: Context, id: String): Bitmap? = BitmapFactory.decodeFile(file(c, id).path, BitmapFactory.Options().apply { inSampleSize = 2 })?.let { shrink(it, 480) }

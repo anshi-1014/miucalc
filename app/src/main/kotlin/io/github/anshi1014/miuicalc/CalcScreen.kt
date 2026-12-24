@@ -129,7 +129,7 @@ fun CalcScreen(b: Board, pal: Palette) {
     val s = b.s; val density = LocalDensity.current; val scope = rememberCoroutineScope(); var px by remember { mutableStateOf(IntSize.Zero) }
     val ins = WindowInsets.systemBars.union(WindowInsets.displayCutout); val it = (if (shapeNow().low) WindowInsets.displayCutout else ins).getTop(density) / density.density; val ib = ins.getBottom(density) / density.density; val il = ins.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density; val ir = ins.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr) / density.density
     LaunchedEffect(px, it, ib, il, ir) { if (px.width > 0) b.resize(px.width / density.density, px.height / density.density, it, ib, max(il, ir), max(il, ir)) }
-    LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && !b.convOn) { b.blink = !b.blink; b.kick() } } }
+    LaunchedEffect(s.rev) { b.display(); while (true) { delay(540); if (!s.done && b.deck == 0) { b.blink = !b.blink; b.kick() } } }
 
     Box(Modifier.fillMaxSize().onSizeChanged { px = it }) {
         Box(
@@ -172,7 +172,7 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
             Text(if (conv) tr("长按拖动，点按隐藏", "Hold to drag, tap to hide") else tr("拖动换位，点按更换", "Drag to move, tap to change"), Modifier.weight(1f).padding(horizontal = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton(tr("完成", "Done"), { if (conv) s.conv.edit(false) else b.edit(false) }, colors = ButtonDefaults.textButtonColorsPrimary(), insideMargin = small, minHeight = 40.dp)
         } else {
-            val on = !b.convOn; val fade = Modifier.graphicsLayer { b.frame; alpha = 1 - b.conv.v.coerceIn(0f, 1f) }
+            val on = !b.convOn; val fade = Modifier.graphicsLayer { b.flow; alpha = 1 - b.conv.v.coerceIn(0f, 1f) }
             val hist = tr("历史记录", "History"); val hasM = (s.vars["M"]?.f ?: 0.0) != 0.0; val vars = tr("变量", "Variables") + if (hasM) tr("，M 有数值", ", M is set") else ""; val set = tr("设置", "Settings")
             if (b.calcShown) Row(Modifier.align(Alignment.CenterStart).then(fade), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ b.haptic(); b.press("deg") }, Modifier.pane(Pane.PILL, pct = 100), enabled = on, backgroundColor = clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh), minHeight = 34.dp, minWidth = 52.dp) { Text(if (s.rules.deg) "DEG" else "RAD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
@@ -189,6 +189,8 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
     }
 }
 
+/** 按键四周多留多少 */
+private val EDGE = 15.dp
 @Composable
 private fun KeyView(b: Board, c: Cell, pal: Palette) {
     val page = LocalPage.current
@@ -196,21 +198,23 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
     val seen = remember(c) { { c.pa > .5f && !c.dead } }
     Box(
         Modifier.layout { m, _ ->
-            b.frame; val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
-            layout(w, h) { b.frame; val q = c.press.v; val wet = b.liquid && !s.editing; p.placeWithLayer(c.px.dp.toPx().roundToInt(), (c.py + b.lift).dp.toPx().roundToInt(), if (c.held) 1f else if (wet && c.sink.v > .01f) .5f else 0f) { alpha = c.pa
+            c.rev; val o = EDGE.roundToPx(); val w = c.pw.dp.toPx().roundToInt(); val h = c.ph.dp.toPx().roundToInt(); val p = m.measure(Constraints.fixed(max(0, w) + 2 * o, max(0, h) + 2 * o))
+            layout(w, h) { c.rev; b.drift; val q = c.press.v; val wet = b.liquid && !s.editing; p.placeWithLayer(c.px.dp.toPx().roundToInt() - o, (c.py + b.lift).dp.toPx().roundToInt() - o, if (c.held) 1f else if (wet && c.sink.v > .01f) .5f else 0f) { alpha = c.pa
                 if (wet) { val z = q * swell(c.ph, c.sink.v); val u = min(c.pw, c.ph); scaleX = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.ox.v) / 200f; scaleY = z + 5f / max(30f, c.ph) * kotlin.math.abs(c.oy.v) / 200f; if (u > 1) { translationX = tug(c.ox.v, u) * density; translationY = tug(c.oy.v, u) * density } }
-                else { scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v) }; compositingStrategy = CompositingStrategy.ModulateAlpha } }
+                else { scaleX = q * Press.wide(c.pw, c.sink.v); scaleY = q * Press.tall(c.sink.v) }; compositingStrategy = if (wet && c.rest) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha } }
         }
+            // 四周多留一圈，存成贴图时影子才不会被切掉
+            .padding(EDGE)
             // 要放在 layout 后面，不然记下来的位置全是左上角
             .spot(pct = b.s.look.r, live = seen)
             .semantics { contentDescription = name; role = Role.Button; onClick { b.press(b.face(c.id)); true } }
             .drawBehind {
-                b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
+                c.rev; b.drift; if (c.pa < .01f || c.ph < 4) return@drawBehind
                 val lg = Keys.all[c.id]!!.shift?.let { x -> Keys.all[x]!!.legend ?: Keys.all[x]!!.face[0].v }
                 if (lg != null && b.lcd.v > .01f) { val g = drawContext.canvas.nativeCanvas; g.save(); g.scale(density, density); b.pen.label(g, lg, size.width / density / 2, -4f, 10.5f, pal.legend, b.lcd.v, Paint.Align.CENTER); g.restore() }
             }
             .drawBehind {
-                b.frame; if (c.pa < .01f || c.ph < 4) return@drawBehind
+                c.rev; b.drift; if (c.pa < .01f || c.ph < 4) return@drawBehind
                 val lit = c.id == "shift" && s.shift; page?.kit?.key(drawContext.canvas.nativeCanvas, c.px * density - b.conv.v * b.W * density, (c.py + b.lift) * density, size.width, size.height, min(size.width, size.height) / 2 * s.look.r / 100f, pal.wash(f, lit), pal.dye(f, lit), c.sink.v, c.tx * density, c.ty * density)
                 keyCap(b.pen, s.look, pal, f, s.rules.deg, c.pf, path, c.id == "shift" && s.shift, c.glow.v, c.flip.v, s.editing, page != null && s.look.isGlass, page != null, page?.kit?.wet != null)
             },
@@ -221,7 +225,7 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
 @Composable
 private fun Undo(b: Board, pal: Palette) {
     val sh = shapeNow(); val lone = sh.wide && b.roomy; val s = b.s; val can = (s.canUndo || s.canRedo) && !s.editing; val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
-    Row(Modifier.offset { b.frame; val k = b.lcd.v.coerceIn(0f, 1f); if (b.wide && b.roomy) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + b.head / 2 - (if (b.head < 55) 12.5f else 15.5f)) * density).roundToInt()) else IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
+    Row(Modifier.offset { b.flow; val k = b.lcd.v.coerceIn(0f, 1f); if (b.wide && b.roomy) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + b.head / 2 - (if (b.head < 55) 12.5f else 15.5f)) * density).roundToInt()) else IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
         Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal, lone) { b.undo() }
         if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal, lone) { b.redo() }
     }

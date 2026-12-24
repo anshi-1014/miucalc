@@ -151,16 +151,19 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, se
                 item {
                     Group(tr("颜色", "Colour")) {
                         Pick(b, null, listOf("system" to tr("跟随系统", "System"), "light" to tr("浅色", "Light"), "dark" to tr("深色", "Dark")), l.theme) { set(l.copy(theme = it), false) }
-                        if (tone != null) Toggle(l.auto, { set(l.copy(auto = it), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("换壁纸时，主题色一起换", "The theme colour changes with your wallpaper"))
+                        val phone = android.os.Build.VERSION.SDK_INT >= 31; val sys = l.sys && phone
+                        if (tone != null) Toggle(l.auto && !sys, { set(l.copy(auto = it, sys = false), false) }, tr("主题色跟着壁纸", "Match wallpaper"), summary = tr("跟着 Miucalc 里的壁纸换", "Uses the wallpaper you set in Miucalc"))
+                        if (phone) Toggle(sys, { set(l.copy(sys = it, auto = if (it) false else l.auto), false) }, tr("主题色跟着手机", "Match your phone"), summary = tr("用系统从桌面壁纸取的颜色", "Uses the colours your phone takes from its home screen"))
                         Text(tr("主题色", "Theme colour"), Modifier.padding(start = 16.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val auto = l.auto && tone != null
-                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, !auto && l.accent == c.c) { set(l.copy(accent = c.c, auto = false), false) }
+                            val auto = l.auto && tone != null || sys
+                            for (c in swatches) Dot(Brush.linearGradient(listOf(Color(c.c), Color(c.c))), Color(c.c), if (b.zh) c.zh else c.en, !auto && l.accent == c.c) { set(l.copy(accent = c.c, auto = false, sys = false), false) }
                             val own = !auto && swatches.none { it.c == l.accent }
                             Dot(if (own) Brush.linearGradient(listOf(Color(l.accent), Color(l.accent))) else Brush.sweepGradient(listOf(0xFFFF4433, 0xFFFFBB00, 0xFF33BB55, 0xFF00AADD, 0xFF6633FF, 0xFFEE44AA, 0xFFFF4433).map { Color(it) }), Color(l.accent), tr("自定义颜色", "Custom colour"), own, onColor)
                         }
                     }
                 }
+                item { Group(tr("图标", "App icon")) { IconPicker(b) } }
                 item {
                     Group(tr("按键外观", "Key style")) {
                         Slide(tr("圆角", "Corner radius"), 0..100, 2, l.r, pct) { set(l.copy(r = it), false) }
@@ -204,7 +207,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, se
                 item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "中文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, sys = l.sys, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }

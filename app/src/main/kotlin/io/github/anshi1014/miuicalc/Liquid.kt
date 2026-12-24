@@ -120,10 +120,16 @@ class Wet(b: Bitmap, thin: Bitmap, thick: Bitmap, private val size: IntSize, pri
             setInputShader("bg", source); setInputShader("body", BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }); setFloatUniform("cell", cx, cy); setFloatUniform("wide", size.width / t.width.toFloat(), size.height / t.height.toFloat())
             setFloatUniform("u", d); setFloatUniform("dark", if (dark) 1f else 0f); val v = if (dark) 0f else 1f; setFloatUniform("fill", v, v, v, haze)
         }
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val calm = BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }; private val m = android.graphics.Matrix(); private val mid = Paint(); private val tx = size.width / t.width.toFloat(); private val ty = size.height / t.height.toFloat()
         fun draw(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, open: Boolean) {
             val e = min(min(rim, 16 * d), min(w, h) * .32f); s.setFloatUniform("size", w, h); s.setFloatUniform("at", x, y); s.setFloatUniform("r", r); s.setFloatUniform("H", e); s.setFloatUniform("A", min(amount, min(w, h) * .6f)); s.setFloatUniform("open", if (open) 1f else 0f)
-            p.shader = s; c.drawRoundRect(0f, 0f, w, h, r, r, p)
+            p.shader = s
+            // 中间没有折射，直接贴图就好；只有靠边的一圈才要算。圆角比边宽时，中间那块再往里收一点
+            val q = ceil(e + max(0f, r - e) * .3f) + 1; val a = ceil(w - q) - 1; val z = ceil(h - q) - 1
+            if (a - q < 24 * d || z - q < 24 * d) { c.drawRoundRect(0f, 0f, w, h, r, r, p); return }
+            fun part(l: Float, t: Float, b: Float, o: Float) { c.save(); c.clipRect(l, t, b, o); c.drawRoundRect(0f, 0f, w, h, r, r, p); c.restore() }
+            part(-1f, -1f, w + 1, q); part(-1f, z, w + 1, h + 1); part(-1f, q, q, z); part(a, q, w + 1, z)
+            if (!open) { m.setScale(tx, ty); m.postTranslate(-x, -y); calm.setLocalMatrix(m); mid.shader = calm; c.drawRect(q, q, a, z, mid) }
         }
     }
     private val light by lazy { Slab(thin) }; private val heavy by lazy { Slab(thick) }
