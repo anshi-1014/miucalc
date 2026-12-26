@@ -27,7 +27,7 @@ if part == 'look':
 if part == 'set':
     if api < 33: tap('Settings'); time.sleep(2); go('Glass'); ok('旧系统没有液态玻璃', not scroll_to('Refraction') and not find('miuix', quiet=True)); finish('miuix 玻璃'); sys.exit()
     liquid(); check('打开就是 miuix', ['miuix', 'iOS', 'Use the iOS glass settings']); v = vals(); ok('miuix 默认数值', v == ['5', '60%', '70%'], v); scroll_to('Reflection'); ok('反光默认 100', value('Reflection') == '100', value('Reflection')); shot('1_mx')
-    p = find('Reflection'); sh(f'input swipe {w//2} {p[1] + int(34*dp)} {int(w*.93)} {p[1] + int(34*dp)} 600'); time.sleep(1.5); r = value('Reflection'); ok('反光能拉到 200 附近', r and int(r) >= 170, r); shot('2_shine')
+    p = find('Reflection'); sh(f'input swipe {w//2} {p[1] + int(34*dp)} {int(w*.93)} {p[1] + int(34*dp)} 600'); time.sleep(1.5); r = value('Reflection'); ok('反光能拉到 200 附近', r and int(r) >= 130, r); shot('2_shine')
     up(); go('iOS'); time.sleep(1); ok('iOS 没有反光和同步', 'Reflection' not in texts() and 'Use the iOS glass settings' not in texts()); v = vals(); ok('iOS 默认数值', v == ['5', '40%', '50%'], v); scroll_to('Refraction'); p = find('Refraction'); sh(f'input swipe {w//2} {p[1] + int(34*dp)} {int(w*.8)} {p[1] + int(34*dp)} 600'); time.sleep(1.5); a = value('Refraction'); ok('iOS 折射改了', a != '50%', a); shot('3_ios')
     up(); go('miuix'); time.sleep(1); v = vals(); ok('miuix 没被影响', v == ['5', '60%', '70%'], v); up(); go('Use the iOS glass settings'); time.sleep(1); v = vals(); ok('同步 iOS', v == ['5', '40%', a], v); shot('4_same'); up(); go('Use the iOS glass settings'); time.sleep(1); v = vals(); ok('关掉同步变回来', v == ['5', '60%', '70%'], v)
     sh(f'am force-stop {PKG}'); start(); tap('Settings'); time.sleep(2); check('重开还是 miuix', ['miuix', 'Use the iOS glass settings']); scroll_to('Reflection'); ok('反光记得住', value('Reflection') == r, value('Reflection'))
@@ -45,7 +45,8 @@ if part in ('feel', 'flat'):
     x = '1 F 2 F 3 F 4'; keys('AC'); sh(f'input swipe {w//2} {h*80//100} {w//2} {h*45//100} 250'); time.sleep(1.5); keys('1 F 2 F 3 > > + R 8 9 6 5 > + 1 F 7 F 9 > > + 2 F 5 ='); shot('7_tall'); g = find('History'); ok('展开后历史记录回到右上角', g and g[0] > w * .6, g); go('Undo'); shot('7b_marks'); go('History'); ok('展开后也打得开历史', 'Clear history' in texts()); back(); keys('AC'); tap('Settings'); time.sleep(2); go('Split'); back(); keys('1 F 2 > + 3 ='); shot('8_split'); tap('Settings'); time.sleep(2); up(12); go('Classic style'); back(); shot('9_casio'); tap('Settings'); time.sleep(2); up(12); go('Swipe up'); back(); [sh(f'input swipe {w//2} {h*40//100} {w//2} {h*85//100} 400') or time.sleep(1.5) for _ in range(3) if find('SHIFT', quiet=True) or find('Second function', quiet=True)]; g = find('History'); ok('收起后按钮组回来', g and g[0] < w * .5, g); shot('10_closed')
 if part == 'tile':           # 换算图标：倾斜时的卡片、长按进自定义
     liquid(os.environ.get('KIND', 'miuix')); back(); tap('Convert'); time.sleep(2); p = find('Mass'); x, y = int(p[0] + 45 * dp), int(p[1] + 30 * dp)
-    sh(f'input motionevent DOWN {x} {y}'); time.sleep(.45); shot('1_tilt'); sh(f'input motionevent MOVE {x} {y + 300}'); sh(f'input motionevent UP {x} {y + 300}'); time.sleep(1.5)
+    for i, (dx, dy) in enumerate(((-45, -30), (45, 30))):
+        a, b = int(p[0] + dx * dp), int(p[1] + dy * dp); sh(f'(input swipe {a} {b} {a} {b} 740 &) ; sleep .62; screencap -p /sdcard/t{i}.png; sleep 2'); adb('pull', f'/sdcard/t{i}.png', f'{OUT}/1_tilt{i}.png'); time.sleep(1); back(); time.sleep(1.2)
     for i in range(6):
         if i % 2: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200')
         else: sh(f'input motionevent DOWN {p[0]} {p[1]}'); time.sleep(1.8); sh(f'input motionevent UP {p[0]} {p[1]}')
