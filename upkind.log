@@ -1,0 +1,23 @@
+装旧版 Performing Streamed Install
+Success
+shot 1_old
+旧版 ['5', '40%', '90%']
+shot 1_old_calc
+Performing Streamed Install
+Success
+shot 2_new_calc
+OK   iOS 用户的数值不变 (['5', '40%', '90%'], ['5', '40%', '90%'])
+OK   还是 iOS 
+shot 2_new
+FAIL 切到 miuix 用自己的数值 ['13', '40%', None]
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/upkind.py", line 16, in <module>
+    print(install(new, '-r')); start(); shot('2_new_calc'); tap('Settings'); time.sleep(2); b = vals(); ok('iOS 用户的数值不变', a == b, (a, b)); up(); ok('还是 iOS', 'Reflection' not in texts() and 'iOS' in texts() and 'Use the iOS glass settings' not in texts()); shot('2_new'); go('miuix'); c = vals(); ok('切到 miuix 用自己的数值', c == ['5', '60%', '70%'], c); up(); go('iOS'); ok('切回来还是原来的', vals() == a)
+                                                                                                                                                                                                                                                                                                                                                                                    ~~^^^^^^^
+  File "/home/runner/work/miucalc/miucalc/ci/upkind.py", line 7, in go
+    if not p or p[1] > h * .93: p = scroll_to(n)
+                                    ~~~~~~~~~^^^
+  File "/home/runner/work/miucalc/miucalc/ci/ui.py", line 31, in scroll_to
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
