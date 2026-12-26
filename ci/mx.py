@@ -42,4 +42,14 @@ if part in ('feel', 'flat'):
     for n in ('5', 'Equals'): held(find(n), f'5_{n}')
     tap('Settings'); time.sleep(2); go('Rearrange keys'); shot('6_edit'); ok('排按键时按钮组收起来', find('History', quiet=True) is None); go('Done'); check('排完又出来', 'History'); tap('Convert'); time.sleep(2); ok('换算页没有按钮组', find('History', quiet=True) is None); tap('Calculate'); time.sleep(1.5)
     x = '1 F 2 F 3 F 4'; keys('AC'); sh(f'input swipe {w//2} {h*80//100} {w//2} {h*45//100} 250'); time.sleep(1.5); keys('1 F 2 F 3 > > + R 8 9 6 5 > + 1 F 7 F 9 > > + 2 F 5 ='); shot('7_tall'); g = find('History'); ok('展开后历史记录回到右上角', g and g[0] > w * .6, g); go('Undo'); shot('7b_marks'); go('History'); ok('展开后也打得开历史', 'Clear history' in texts()); back(); keys('AC'); tap('Settings'); time.sleep(2); go('Split'); back(); keys('1 F 2 > + 3 ='); shot('8_split'); tap('Settings'); time.sleep(2); up(12); go('Classic style'); back(); shot('9_casio'); tap('Settings'); time.sleep(2); up(12); go('Swipe up'); back(); [sh(f'input swipe {w//2} {h*40//100} {w//2} {h*85//100} 400') or time.sleep(1.5) for _ in range(3) if find('SHIFT', quiet=True) or find('Second function', quiet=True)]; g = find('History'); ok('收起后按钮组回来', g and g[0] < w * .5, g); shot('10_closed')
+if part == 'sync':           # 反复开关“同步”，每次都要生效
+    def state():
+        x = tree(); p = find('Use the iOS glass settings', x, quiet=True)
+        for n in re.findall(r'<node [^>]*checkable="true"[^>]*>', x):
+            a = list(map(int, re.findall(r'\d+', re.search(r'bounds="([^"]*)"', n).group(1))))
+            if p and a[1] <= p[1] <= a[3]: return 'checked="true"' in n, p
+        return None, p
+    liquid(); up(); go('iOS'); go('miuix')
+    for r in range(14):
+        fast = r % 2; up(2 if fast else 7); a, p = state(); sh(f'input tap {p[0]} {p[1]}'); time.sleep(.1 if fast else 2.5); fast and up(1); time.sleep(2); b, _ = state(); v = value('Refraction'); ok(f'第 {r} 次', a is not None and b == (not a) and v == ('50%' if b else '70%'), (a, b, v))
 finish('miuix 玻璃 ' + part)
