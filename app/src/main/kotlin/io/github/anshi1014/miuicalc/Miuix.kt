@@ -90,7 +90,8 @@ fun glaze(src: IntArray, wide: IntArray, dark: Boolean, clear: Int, sheet: Boole
         var l = lum(); val e = (l / .1f).coerceIn(0f, 1f); val g = .8f + .2f / max(l, .01f) * e * e * (3 - 2 * e); for (q in 0..2) v[q] *= g
         l = lum(); tone(bright(wide[i]), dark, t, if (sheet) 1.4f else 1.12f, if (sheet) .92f else 1f) { a, k -> for (q in 0..2) { var x = ((l + (v[q] - l) * sat) + lift) * (1 + (a - 1) * under); x = (x + (a - x) * k).coerceIn(0f, 1f); v[q] = if (dark) x * sqrt(x) else x } }
         l = lum(); if (dark) { if (l > lim) for (q in 0..2) v[q] *= lim / l } else if (l < lim) for (q in 0..2) v[q] += (1 - v[q]) * (lim - l) / (1 - l)
-        fun p(x: Float) = (x * 255 + .5f).toInt().coerceIn(0, 255); (255 shl 24) or (p(v[0]) shl 16) or (p(v[1]) shl 8) or p(v[2])
+        fun p(x: Float): Int { return (x * 255 + .5f).toInt().coerceIn(0, 255) }
+        (255 shl 24) or (p(v[0]) shl 16) or (p(v[1]) shl 8) or p(v[2])
     }
 }
 
