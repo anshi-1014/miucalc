@@ -1,0 +1,30 @@
+shot 00_flat
+shot 01_set
+shot 02_calc
+shot 03_done
+shot 04_key
+shot 05_seg
+shot 06_drag
+shot 07_conv
+shot 08_len
+shot 09_pad
+shot 10_cash
+shot 11_hist
+shot 12_vars
+shot 13_open
+shot 14_dark
+shot 15_dark_set
+shot 16_wall
+shot 17_pre
+shot 18_violet_dark
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/mx.py", line 24, in <module>
+    go('History'); shot('11_hist'); back(); go('Variables'); shot('12_vars'); back(); g = find('3', quiet=True); sh(f'input swipe {w//2} {h*80//100} {w//2} {h*45//100} 250'); time.sleep(1.5); shot('13_open'); sh('cmd uimode night yes'); time.sleep(4); shot('14_dark'); tap('Settings'); time.sleep(2); shot('15_dark_set'); go('Wallpaper'); shot('16_wall'); go('Violet'); shot('17_pre'); go('Apply'); time.sleep(2); back(); back(); shot('18_violet_dark'); go('History'); shot('19_hist_dark'); back(); sh('cmd uimode night no'); time.sleep(4); shot('20_violet')
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ~~^^^^^^^^^^^
+  File "/home/runner/work/miucalc/miucalc/ci/mx.py", line 7, in go
+    if not p or p[1] > h * .93: p = scroll_to(n)
+                                    ~~~~~~~~~^^^
+  File "/home/runner/work/miucalc/miucalc/ci/ui.py", line 31, in scroll_to
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
