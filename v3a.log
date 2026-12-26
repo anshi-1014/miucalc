@@ -1,0 +1,32 @@
+== 顶部切换
+shot 01_half
+OK   拖到换算 
+shot 02_halfway
+OK   过半就停在计算 
+OK   拖一点点会弹回 
+OK   点按还是可以 
+OK   点回计算 
+== 设置里的分段按钮
+shot 03_seg
+OK   拖到玻璃 
+OK   拖回扁平 
+OK   点按玻璃 
+shot 04_settings
+OK   按着它上下滑，页面会滚动 1983 [74, 1629, 208, 1681]
+OK   没有误触成经典样式 
+== 通透度
+shot 05_clear_set
+shot 05_clear
+shot 06_milky_set
+shot 06_milky
+== 撤销
+OK   还没输入时没有撤销 
+shot 07_undo
+OK   撤销一步 1+2 = 3
+OK   清除后撤销 1+2 = 3
+OK   算完重新输入后撤销 1+2 = 3
+OK   撤销完就收起来 
+shot 08_undo_classic
+shot 09_undo_classic2
+no crash 
+3.0 测试 a 全部通过
