@@ -1,0 +1,54 @@
+shot p_00
+shot land_01calc
+OK   land 按键排得下 16 个键，重叠 []
+OK   land 算得对 
+OK   land 上滑不会动 16 个键，重叠 []
+OK   land 位置一样 []
+shot land_02type
+shot land_03conv
+OK   land 换算首页 
+shot land_04len
+shot land_05cash
+shot land_06pick
+shot land_07fin
+shot land_08radix
+shot land_09date
+shot land_10pickdate
+shot land_11edit
+OK   land 长按进入自定义 
+shot land_12set
+shot land_13set
+land Wallpaper 在 None
+shot land_14wall
+shot land_15preview
+shot land_16about
+shot land_17hist
+shot land_18vars
+OK   land 回到计算页 
+shot land_20casio
+OK   land 经典样式排得下 16 个键，重叠 []
+shot land_21edit
+shot land_22light
+shot land_23light
+shot small_01calc
+OK   small 按键排得下 16 个键，重叠 []
+OK   small 算得对 
+OK   small 上滑不会动 16 个键，重叠 []
+OK   small 位置一样 []
+shot small_02type
+shot small_03conv
+OK   small 换算首页 
+shot small_04len
+shot small_05cash
+shot small_07fin
+shot small_08radix
+shot small_09date
+shot small_12set
+shot small_13set
+shot small_17hist
+shot small_18vars
+OK   small 回到计算页 
+shot p_99
+OK   转回直的 
+no crash 
+宽屏 phone 全部通过
