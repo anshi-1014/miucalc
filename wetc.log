@@ -1,0 +1,17 @@
+OK   有折射强度 
+shot 00_settings
+shot 01_calc
+['Events injected: 2500', '## Network stats: elapsed time=28158ms (0ms mobile, 0ms wifi, 28158ms not connected)']
+OK   乱点 0 3581 -> 3581
+['Events injected: 2500', '## Network stats: elapsed time=33352ms (0ms mobile, 0ms wifi, 33352ms not connected)']
+OK   乱点 1 3581 -> 3581
+['Events injected: 2500', '## Network stats: elapsed time=26171ms (0ms mobile, 0ms wifi, 26171ms not connected)']
+OK   乱点 2 3581 -> 3581
+['Events injected: 2500', '## Network stats: elapsed time=28243ms (0ms mobile, 0ms wifi, 28243ms not connected)']
+OK   乱点 3 3581 -> 3581
+['Events injected: 2500', '## Network stats: elapsed time=30337ms (0ms mobile, 0ms wifi, 30337ms not connected)']
+OK   乱点 4 3581 -> 3581
+shot 06_monkey
+闪退 0
+no crash 
+液态玻璃耐久 c 全部通过
