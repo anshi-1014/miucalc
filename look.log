@@ -1,0 +1,33 @@
+速度 ['100%', '50%', '22%']
+shot a_dark_flat_end
+OK   a_dark_flat 没有重开 
+shot a_light_flat_end
+OK   a_light_flat 没有重开 
+shot b_glass_end
+OK   b_glass 没有重开 
+shot b_liquid_end
+OK   b_liquid 没有重开 
+shot b_dark_end
+OK   b_dark 没有重开 
+shot b_unliquid_end
+OK   b_unliquid 没有重开 
+shot b_flat_end
+OK   b_flat 没有重开 
+shot b_glass2_end
+OK   b_glass2 没有重开 
+shot c_blue_end
+OK   c_blue 没有重开 
+shot c_dark_end
+OK   c_dark 没有重开 
+shot d_ocean_end
+OK   d_ocean 没有重开 
+shot d_sunset_end
+OK   d_sunset 没有重开 
+shot e_calc_dark_end
+OK   e_calc_dark 没有重开 
+shot e_calc_light_end
+OK   e_calc_light 没有重开 
+shot e_conv_dark_end
+OK   e_conv_dark 没有重开 
+no crash 
+过渡动画 look 全部通过
