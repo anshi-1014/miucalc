@@ -1,0 +1,85 @@
+OK   有折射强度 
+shot 00_settings
+shot 01_calc
+OK   拖切换 0 3151 -> 3151
+OK   拖切换 1 3151 -> 3151
+OK   拖切换 2 3151 -> 3151
+OK   拖切换 3 3151 -> 3151
+OK   拖切换 4 3151 -> 3151
+OK   拖切换 5 3151 -> 3151
+OK   拖切换 6 3151 -> 3151
+OK   拖切换 7 3151 -> 3151
+shot 02_drop
+OK   进设置 0 3151 -> 3151
+OK   设置来回滚 0 3151 -> 3151
+OK   进设置 1 3151 -> 3151
+OK   设置来回滚 1 3151 -> 3151
+!! 找不到 Settings
+OK   进设置 2 3151 -> 3151
+OK   设置来回滚 2 3151 -> 3151
+OK   进设置 3 3151 -> 3151
+OK   设置来回滚 3 3151 -> 3151
+OK   进设置 4 3151 -> 3151
+OK   设置来回滚 4 3151 -> 3151
+OK   进设置 5 3151 -> 3151
+OK   设置来回滚 5 3151 -> 3151
+shot 03_set0
+OK   设置 Dark 0 3151 -> 3151
+OK   设置 Classic style 0 3151 -> 3151
+OK   设置 Swipe up 0 3151 -> 3151
+OK   设置 Serif 0 3151 -> 3151
+OK   设置 System 0 3151 -> 3151
+OK   设置 Light 0 3151 -> 3151
+Style 的位置 [(114, 778), (114, 778), (114, 778), (114, 778)]
+shot 03b_0
+OK   拉模糊度 0 3151 -> 3151
+shot 03c_0
+shot 03d_0
+shot 04_fin0
+shot 05_fin0
+OK   理财 0 3151 -> 3151
+shot 06_cash0
+OK   汇率 0 3151 -> 3151
+OK   History 0 3151 -> 3151
+OK   Variables 0 3151 -> 3151
+shot 03_set1
+OK   设置 Dark 1 3151 -> 3151
+OK   设置 Classic style 1 3151 -> 3151
+OK   设置 Swipe up 1 3151 -> 3151
+OK   设置 Serif 1 3151 -> 3151
+OK   设置 System 1 3151 -> 3151
+OK   设置 Light 1 3151 -> 3151
+Style 的位置 [None, None, None, None]
+shot 03b_1
+OK   拉模糊度 1 3151 -> 3151
+shot 03c_1
+shot 03d_1
+shot 04_fin1
+shot 05_fin1
+OK   理财 1 3151 -> 3151
+shot 06_cash1
+OK   汇率 1 3151 -> 3151
+OK   History 1 3151 -> 3151
+OK   Variables 1 3151 -> 3151
+shot 03_set2
+OK   设置 Dark 2 3151 -> 3151
+OK   设置 Classic style 2 3151 -> 3151
+OK   设置 Swipe up 2 3151 -> 3151
+OK   设置 Serif 2 3151 -> 3151
+OK   设置 System 2 3151 -> 3151
+OK   设置 Light 2 3151 -> 3151
+Style 的位置 [(114, 778), (114, 778), (114, 778), (114, 778)]
+shot 03b_2
+OK   拉模糊度 2 3151 -> 3151
+shot 03c_2
+shot 03d_2
+shot 04_fin2
+shot 05_fin2
+OK   理财 2 3151 -> 3151
+shot 06_cash2
+OK   汇率 2 3151 -> 3151
+OK   History 2 3151 -> 3151
+OK   Variables 2 3151 -> 3151
+闪退 0
+no crash 
+液态玻璃耐久 b 全部通过
