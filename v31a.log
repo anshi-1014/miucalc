@@ -1,0 +1,54 @@
+== 按键和分段按钮
+shot key_0
+shot key_1
+shot key_2
+shot seg_0
+shot seg_1
+shot 01_home
+== 倾斜
+shot tilt_0
+    tl 打开了
+    tr 打开了
+    bl 打开了
+    br 打开了
+OK   移开手指不会打开 
+== 长按 0.8 秒
+shot 02_held
+shot 03_dragging
+OK   长按进入自定义 
+OK   不放手直接拖过去 {'Length': (202, 521), 'Mass': (540, 521), 'Area': (880, 521), 'Time': (201, 831), 'Data': (541, 831), 'Volume': (880, 831), 'Currency': (880, 1760)} {'Length': (202, 430), 'Mass': (879, 740), 'Area': (541, 430), 'Time': (879, 430), 'Data': (202, 740), 'Volume': (541, 740), 'Currency': (880, 1669)}
+shot 04_dropped
+== 外框
+OK   外框选项 
+shot 05_round
+shot 06_square
+OK   圆角调到最小 4%
+shot 07_none
+OK   无框没有圆角滑杆 
+shot 08_panel
+OK   整块有自己的圆角 
+OK   有框的圆角还记得 
+shot 09_hide_0
+   外框选项在 1625
+shot 09_hide_1
+   外框选项在 1625
+shot 09_hide_2
+   外框选项在 1394
+OK   少三个收一行 1625 [74, 1394, 288, 1446]
+shot 10_panel_done
+OK   退出后没有选项 
+shot 11_reopen
+OK   重开还记得 
+shot sink_panel
+shot 11_short
+OK   按不够久是打开 ['Back', 'Length', 'Centimetre', 'cm', '1', 'Inch']
+OK   按空白处也进入 
+OK   恢复默认 
+OK   外框也恢复 
+shot 12_reset
+OK   放回去 
+OK   返回是离开自定义 
+shot 13_dark
+shot 14_tool
+no crash 
+3.1 测试 a 全部通过
