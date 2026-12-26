@@ -1,0 +1,16 @@
+速度 ['100%', '50%', '22%']
+OK   连点后是玻璃 
+shot i_rapid
+OK   连点没有重开 
+shot i_night
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/fade.py", line 77, in <module>
+    time.sleep(6); shot('i_night'); scroll_to('Animations'); go('Animations'); top(); go('Flat'); check('关掉动画也能换', 'Advanced textures'); shot('i_still'); go('Glass'); back(); time.sleep(1); go('Convert'); go('Date'); go('Add or subtract'); check('没动画也有键盘', ['Result', '7']); back(); time.sleep(1); go('Calculate'); ok('全程没有重开', pid() == born)
+                                                             ~~^^^^^^^^^^^^^^
+  File "/home/runner/work/miucalc/miucalc/ci/fade.py", line 8, in go
+    else: scroll_to(n)
+          ~~~~~~~~~^^^
+  File "/home/runner/work/miucalc/miucalc/ci/ui.py", line 31, in scroll_to
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
