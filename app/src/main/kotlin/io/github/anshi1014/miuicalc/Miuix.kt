@@ -70,7 +70,7 @@ half4 main(float2 q) {
  * bend 折射 0 到 100，clear 通透度 0 到 100，shine 反光 1 到 200。
  */
 @RequiresApi(33)
-class Mx(fine: Bitmap, soft: Bitmap, private val wide: IntArray, private val ww: Int, private val wh: Int, private val size: IntSize, private val dark: Boolean, private val d: Float, bend: Int, clear: Int, shine: Int, private val sheet: Boolean) {
+class Mx(fine: Bitmap, soft: Bitmap, private val wide: IntArray, private val ww: Int, private val wh: Int, private val size: IntSize, private val dark: Boolean, private val d: Float, private val bend: Int, clear: Int, private val shine: Int, private val sheet: Boolean) {
     /** 底色有多浓：40 是样本里的一般浓度，越通透越淡 */
     private val thin = if (clear <= 40) 1.22f - .22f * clear / 40 else 1 - .88f * (clear - 40) / 60
     private inner class Brush(b: Bitmap, big: Boolean) {
