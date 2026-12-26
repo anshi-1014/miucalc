@@ -1,0 +1,31 @@
+速度 ['100%', '50%', '22%']
+shot f_loan_end
+OK   f_loan 没有重开 
+shot f_save_end
+OK   f_save 没有重开 
+OK   存款还在 
+shot g_add_end
+OK   g_add 没有重开 
+OK   键盘出来 
+shot g_gap_end
+OK   g_gap 没有重开 
+OK   键盘收起 
+shot h_edit
+shot h_none_end
+OK   h_none 没有重开 
+shot h_framed_end
+OK   h_framed 没有重开 
+shot h_panel_end
+OK   h_panel 没有重开 
+shot h_framed2_end
+OK   h_framed2 没有重开 
+shot h_panel2_end
+OK   h_panel2 没有重开 
+OK   圆角在 
+OK   圆角收起 
+shot h_hidden
+shot h_hidden_panel
+shot h_back
+shot h_done
+no crash 
+过渡动画 move 全部通过
