@@ -45,7 +45,11 @@ def check(name, want, x=None):
         if not miss: break
         time.sleep(1); x = None
     print('OK  ' if not miss else 'FAIL', name, '' if not miss else f'缺少 {miss}，画面是 {t}'); fails.extend([name] if miss else [])
-def start(): sh(f'am start -W -n {MAIN}'); time.sleep(3)
+def start():
+    for _ in range(3):      # 模拟器刚开机时桌面可能卡死，把画面抢走
+        sh(f'am start -W -n {MAIN}'); time.sleep(3)
+        if PKG in sh('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:"'): break
+        time.sleep(8)
 def back(): sh('input keyevent 4'); time.sleep(1)
 def ok(name, good, note=''): print('OK  ' if good else 'FAIL', name, note); fails.extend([] if good else [name])
 def finish(title):

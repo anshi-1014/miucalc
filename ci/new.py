@@ -54,7 +54,7 @@ def caret(name, x0, y0):
     """点算式最左边，再打 9，9 要在最前面"""
     keys('AC 1 2 3 4 5 6'); sh(f'input tap {x0} {y0}'); time.sleep(.5); keys('9'); t = shown(); ok(f'{name}：点哪里光标就到哪里', t is not None and t.startswith('9123456'), t)
 top = find('DEG')[1]
-layout('l', 'r', 'Split', 'split'); keys('AC 1 F 2 > + R 8 > * 3 2^ ='); shot('disp_split'); keys('AC 1 2 3 + 4 5 6'); shot('disp_split_typing'); caret('靠左分开', int(26 * dp), top + int(60 * dp))
+layout('l', 'r', 'Split', 'split'); keys('AC 1 F 2 > + R 8 > * 3 2^ ='); shot('disp_split'); keys('AC 1 2 3 + 4 5 6'); shot('disp_split_typing'); caret('靠左分开', int(26 * dp), top + int(102 * dp))
 keys('AC'); shot('disp_split_empty'); keys('1 2 3 4 5 6 7 8 9 + 1 2 3 4 5 6 7 8 9 * 1 2 3 4 5 6 7 8 9'); shot('disp_split_long'); keys('AC 1 / 0 ='); shot('disp_split_err')
 sh(f'input swipe {w//2} {mid} {w//2} {h*4//10} 250'); time.sleep(1.5); keys('AC 1 F 2 > + 3'); shot('disp_split_open'); sh('input keyevent 4'); time.sleep(1.2)
 layout('c', 'c', 'Middle', 'mid'); keys('AC 1 F 2 > + R 8 > * 3 2^ ='); shot('disp_mid'); keys('AC 1 + 2'); shot('disp_mid_typing'); keys('AC 1 / 0 ='); shot('disp_mid_err')

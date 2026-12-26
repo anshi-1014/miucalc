@@ -3,11 +3,12 @@ from ui import *
 part = sys.argv[2]; w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size')).groups()); dp = int(re.search(r'(\d+)', sh('wm density')).group(1)) / 160; api = int(sh('getprop ro.build.version.sdk'))
 if api >= 30: sh('settings put system screen_off_timeout 1800000')
 def go(n):
+    if 'x' not in sh('wm size'): print('模拟器断线：', n); os._exit(0)
     p = find(n, quiet=True)
     if not p or p[1] > h * .93: p = scroll_to(n)
     if not p: print('!! 找不到', n); return
     sh(f'input tap {p[0]} {p[1]}'); time.sleep(1.8)
-def up(n=7): [sh(f'input swipe {w//2} {h*45//100} {w//2} {h*88//100} 180') for _ in range(n)]; time.sleep(1.5)
+def up(n=7): [sh(f'input swipe {w//2} {h*45//100} {w//2} {h*88//100} 500') for _ in range(n)]; time.sleep(1.5)
 def held(p, name, to=None, wait=.7):
     """按住（或拖到一半）时截图"""
     q = to or p; sh(f'input swipe {p[0]} {p[1]} {q[0]} {q[1]} 3200 & sleep {wait}; screencap -p /sdcard/a.png; wait'); open(f'{OUT}/{name}.png', 'wb').write(adb('exec-out', 'cat', '/sdcard/a.png')); print('shot', name); time.sleep(1)
@@ -42,6 +43,14 @@ if part in ('feel', 'flat'):
     for n in ('5', 'Equals'): held(find(n), f'5_{n}')
     tap('Settings'); time.sleep(2); go('Rearrange keys'); shot('6_edit'); ok('排按键时按钮组收起来', find('History', quiet=True) is None); go('Done'); check('排完又出来', 'History'); tap('Convert'); time.sleep(2); ok('换算页没有按钮组', find('History', quiet=True) is None); tap('Calculate'); time.sleep(1.5)
     x = '1 F 2 F 3 F 4'; keys('AC'); sh(f'input swipe {w//2} {h*80//100} {w//2} {h*45//100} 250'); time.sleep(1.5); keys('1 F 2 F 3 > > + R 8 9 6 5 > + 1 F 7 F 9 > > + 2 F 5 ='); shot('7_tall'); g = find('History'); ok('展开后历史记录回到右上角', g and g[0] > w * .6, g); go('Undo'); shot('7b_marks'); go('History'); ok('展开后也打得开历史', 'Clear history' in texts()); back(); keys('AC'); tap('Settings'); time.sleep(2); go('Split'); back(); keys('1 F 2 > + 3 ='); shot('8_split'); tap('Settings'); time.sleep(2); up(12); go('Classic style'); back(); shot('9_casio'); tap('Settings'); time.sleep(2); up(12); go('Swipe up'); back(); [sh(f'input swipe {w//2} {h*40//100} {w//2} {h*85//100} 400') or time.sleep(1.5) for _ in range(3) if find('SHIFT', quiet=True) or find('Second function', quiet=True)]; g = find('History'); ok('收起后按钮组回来', g and g[0] < w * .5, g); shot('10_closed')
+if part == 'tile':           # 换算图标：倾斜时的卡片、长按进自定义
+    liquid(os.environ.get('KIND', 'miuix')); back(); tap('Convert'); time.sleep(2); p = find('Mass'); x, y = int(p[0] + 45 * dp), int(p[1] + 30 * dp)
+    sh(f'input motionevent DOWN {x} {y}'); time.sleep(.45); shot('1_tilt'); sh(f'input motionevent MOVE {x} {y + 300}'); sh(f'input motionevent UP {x} {y + 300}'); time.sleep(1.5)
+    for i in range(6):
+        if i % 2: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200')
+        else: sh(f'input motionevent DOWN {p[0]} {p[1]}'); time.sleep(1.8); sh(f'input motionevent UP {p[0]} {p[1]}')
+        time.sleep(1.5); e = find('Done', quiet=True); ok(f'长按进入自定义 {i}', e is not None); go('Done') if e else back(); time.sleep(1)
+    sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 150'); time.sleep(1.5); ok('轻点是打开', find('Kilogram', quiet=True) is not None); shot('2_open')
 if part == 'sync':           # 反复开关“同步”，每次都要生效
     def state():
         x = tree(); p = find('Use the iOS glass settings', x, quiet=True)

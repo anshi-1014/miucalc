@@ -185,7 +185,7 @@ fun ConvertHome(b: Board) {
         val morph = rememberMorph(frame, Tool.all.size, n, maxOf(1, rows)) { IntArray(Tool.all.size) { c.order.indexOf(Tool.all[it].id) } }
         Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit) {
             // 按住图标之间的空白处也可以进入自定义
-            awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
+            awaitEachGesture { val d = awaitFirstDown(); if (c.editing) return@awaitEachGesture; if (holds(d, HOLD) == null) { b.thud(); c.edit(true); if (currentEvent.changes.any { it.pressed }) do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
         }.padding(horizontal = 12.dp, vertical = if (sh.low) 6.dp else 12.dp).padding(bottom = nav)) {
             Box(Modifier.fillMaxWidth().height(if (open) h * rows + gap + bar + head + h * maxOf(1, low) else h * rows)) {
                 val slab by remember(morph) { androidx.compose.runtime.derivedStateOf { morph.tick; morph.whole > .5f && morph.shown > .004f } }
@@ -223,12 +223,12 @@ private fun Modifier.card(r: Dp, tile: Boolean = false): Modifier {
     return if (p == null) drawBehind { drawRoundRect(c, cornerRadius = CornerRadius(min(r.toPx(), size.minDimension / 2))) } else pane(if (tile && !flat) Pane.KEY else Pane.CARD, r)
 }
 
-/** 按住不动 ms 毫秒就返回 null；中途放手返回 true，手指移开或被别的手势拿走返回 false */
+/** 按住不动 ms 毫秒就返回 null（画面慢的时候可能已经放手了，用 pressed 再看一次）；中途放手返回 true，手指移开或被别的手势拿走返回 false */
 private suspend fun AwaitPointerEventScope.holds(d: PointerInputChange, ms: Long): Boolean? {
     val slop = viewConfiguration.touchSlop
     return withTimeoutOrNull(ms) {
         var r: Boolean? = null
-        while (r == null) { val c = awaitPointerEvent().changes.find { it.id == d.id }; r = if (c == null || c.isConsumed || (c.position - d.position).getDistance() > slop) false else if (!c.pressed) true else null }
+        while (r == null) { val c = awaitPointerEvent().changes.find { it.id == d.id }; r = if (c == null || c.isConsumed || (c.position - d.position).getDistance() > slop) false else if (!c.pressed) { if (c.uptimeMillis - d.uptimeMillis >= ms) return@withTimeoutOrNull null; true } else null }
         r
     }
 }
@@ -256,7 +256,7 @@ private fun Tile(b: Board, t: Tool, gone: Boolean, frame: Int, morph: Morph, all
                     try {
                         val up = holds(f, if (c.editing) 300L else HOLD); if (up == true) { currentEvent.changes.forEach { it.consume() }; click() }; if (up != null || away) return@awaitEachGesture
                         // 长按 0.8 秒进入自定义；手指不用放开，直接拖这个图标
-                        b.thud(); busy(true); if (!c.editing) c.edit(true); var pos = Offset(ax.value, ay.value); held = true
+                        b.thud(); if (!c.editing) c.edit(true); if (currentEvent.changes.none { it.id == f.id && it.pressed }) { currentEvent.changes.forEach { it.consume() }; return@awaitEachGesture }; busy(true); var pos = Offset(ax.value, ay.value); held = true
                         while (true) {
                             val e = awaitPointerEvent(); val p = e.changes.find { it.id == f.id } ?: break; p.consume(); if (!p.pressed) break
                             // 位置是相对图标自己的，图标一直在动，所以用这一次和上一次的差
