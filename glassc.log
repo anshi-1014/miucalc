@@ -1,0 +1,41 @@
+== 检查更新
+OK   版本 
+OK   自动检查 
+shot 20_about
+OK   手动检查 ["Couldn't check. Check your connection and try again"]
+shot 21_checked
+OK   没网时会说明 
+shot 22_offline
+shot 40_flat_again
+Performing Streamed Install
+Success
+FAIL 打开就提示新版本 None
+shot 30_hint
+   --- 系统记录
+    12-26 18:41:52.615   138   138 I lowmemorykiller: lmkd data connection established
+    12-26 18:42:00.640   520   596 I am_proc_died: [0,957,WebViewLoader-x86_64,-700,0]
+    12-26 18:42:25.291   520   576 I am_kill : [0,3803,com.android.intentresolver,0,change com.android.intentresolver]
+    12-26 18:42:26.103   520   576 I am_kill : [0,3889,com.android.nfc,0,change com.android.nfc]
+    12-26 18:42:26.595   520   576 I am_kill : [0,2284,com.google.android.gm,0,change com.google.android.gm]
+    12-26 18:42:28.943   520   576 I am_kill : [0,4164,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:42:50.170   520   576 I am_kill : [0,4217,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:42:56.394   138   138 I lowmemorykiller: lmkd data connection established
+    12-26 18:42:56.441   138   138 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:42:56.441   138   138 I lowmemorykiller: Properties reinitilized
+    12-26 18:42:56.442  5297  5297 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:42:56.442   138   138 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:42:56.442   138   138 I lowmemorykiller: closing lmkd data connection
+    12-26 18:42:58.155   520  1786 I am_proc_died: [0,1421,com.google.android.gms.persistent,0,5]
+    12-26 18:42:58.160   520  2429 I am_proc_died: [0,1473,com.google.android.gms,0,5]
+    12-26 18:42:58.381   520  2429 I am_proc_died: [0,4435,com.google.android.gms.ui,0,10]
+    12-26 18:46:27.872   520   552 I am_kill : [0,3299,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc due to installPackageLI]
+    12-26 18:46:28.512   520  1778 I am_proc_died: [0,1046,com.android.settings,999,8]
+    12-26 18:46:30.092   520  2610 I am_proc_died: [0,2434,com.android.externalstorage,999,19]
+    12-26 18:46:37.400   138   138 I lowmemorykiller: lmkd data connection established
+    12-26 18:46:37.437   138   138 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:46:37.437   138   138 I lowmemorykiller: Properties reinitilized
+    12-26 18:46:37.438  7389  7389 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:46:37.438   138   138 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:46:37.438   138   138 I lowmemorykiller: closing lmkd data connection
+no crash 
+试用版测试 有 1 项失败
