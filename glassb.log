@@ -1,0 +1,37 @@
+shot 07_dark
+shot 20_convert
+shot 20_length
+shot 20_settings
+shot 20_settings2
+shot 20_about
+shot 20_history
+shot 08_classic_dark
+shot 09_classic
+   --- 系统记录
+    12-26 18:41:46.609   133   133 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:41:46.609   133   133 I lowmemorykiller: Process polling is supported
+    12-26 18:41:46.609   133   133 I lowmemorykiller: Process reaper initialized with 2 threads in the pool
+    12-26 18:41:57.438   133   133 I lowmemorykiller: lmkd data connection established
+    12-26 18:42:04.260   519   977 I am_proc_died: [0,957,WebViewLoader-x86_64,-700,0]
+    12-26 18:42:22.814   519   569 I am_kill : [0,3590,com.android.intentresolver,0,change com.android.intentresolver]
+    12-26 18:42:23.139   519   569 I am_kill : [0,3629,com.android.nfc,0,change com.android.nfc]
+    12-26 18:42:23.673   519   569 I am_kill : [0,2821,com.google.android.gm,0,change com.google.android.gm]
+    12-26 18:42:24.991   519   569 I am_kill : [0,3812,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:42:53.311   519   569 I am_kill : [0,3905,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:42:59.043   519  1769 I am_proc_died: [0,1444,com.google.android.gms,0,5]
+    12-26 18:42:59.122   519  1769 I am_proc_died: [0,1407,com.google.android.gms.persistent,0,5]
+    12-26 18:42:59.539   519  1767 I am_proc_died: [0,4142,com.google.android.gms.ui,700,15]
+    12-26 18:43:07.503   133   133 I lowmemorykiller: lmkd data connection established
+    12-26 18:43:07.538   133   133 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:43:07.538   133   133 I lowmemorykiller: Properties reinitilized
+    12-26 18:43:07.538  5792  5792 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:43:07.538   133   133 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:43:07.538   133   133 I lowmemorykiller: closing lmkd data connection
+    12-26 18:46:54.880   133   133 I lowmemorykiller: lmkd data connection established
+    12-26 18:46:54.914   133   133 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:46:54.914   133   133 I lowmemorykiller: Properties reinitilized
+    12-26 18:46:54.914  7537  7537 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:46:54.914   133   133 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:46:54.914   133   133 I lowmemorykiller: closing lmkd data connection
+no crash 
+试用版测试 全部通过
