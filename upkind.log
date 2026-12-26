@@ -1,0 +1,22 @@
+装旧版 Performing Streamed Install
+Success
+shot 1_old
+旧版 ['5', '40%', '90%']
+shot 1_old_calc
+Performing Streamed Install
+Success
+shot 2_new_calc
+OK   iOS 用户的数值不变 (['5', '40%', '90%'], ['5', '40%', '90%'])
+OK   还是 iOS 
+shot 2_new
+OK   切到 miuix 用自己的数值 ['5', '60%', '70%']
+OK   切回来还是原来的 
+装旧版 Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+OK   没开过的还是关着 
+OK   打开就是 miuix 
+shot 3_mx
+no crash 
+更新后的玻璃种类 全部通过

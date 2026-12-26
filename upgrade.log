@@ -1,0 +1,48 @@
+装旧版 Performing Streamed Install
+Success
+{'versionName': '4.0.0', 'versionCode': '17 minSdk=24 targetSdk=37', 'firstInstallTime': '2026-12-26 16:40:13', 'lastUpdateTime': '2026-12-26 16:40:13'}
+shot 1_old
+OK   旧版选了蓝色 
+shot 2_old_blue
+OK   旧版选到照片 
+shot 2_old_convert
+shot 2_old_photo
+OK   旧版税率 
+OK   桌面放了图标 
+shot 2_old_home
+覆盖安装 Performing Streamed Install
+Success
+{'versionName': '4.1.0', 'versionCode': '18 minSdk=24 targetSdk=37', 'firstInstallTime': '2026-12-26 16:40:13', 'lastUpdateTime': '2026-12-26 16:42:47'}
+OK   是更新，不是重装 
+shot 3_home
+OK   更新后桌面图标还在 
+OK   点桌面图标打得开 
+算式 1/2+√8×3^2 = (1+36√2)/2 → 1/2+√8×3^2 = (1+36√2)/2
+shot 3_new
+OK   历史记录 ['History', '1/2+√8×3^2', '=(1+36√2)/2', '256×4', '=1024', 'Tap a calculation to edit it, or a result to use it. Swipe left to delete, right to pin.', 'Clear history']
+shot 4_new_history
+OK   变量 
+shot 5_new_settings
+OK   高级材质开着，照片还在用 
+OK   多了模糊度 
+OK   玻璃样式 
+shot 5_new_glass
+OK   液态玻璃默认关 
+OK   打开液态玻璃 
+shot 5_new_liquid
+OK   主题色还是蓝色 
+OK   可以打开跟着壁纸 
+shot 5_new_colour
+shot 6_new_convert
+OK   隐藏的还是隐藏 
+OK   改过的税率 
+shot 7_new_tax
+shot 6_new_frame
+OK   图标外框照旧 原来有圆角选项
+OK   照片还在 
+shot 8_new_walls
+OK   可以重新调整 
+shot 9_new_preview
+shot 10_new_history
+no crash 
+覆盖安装测试 全部通过
