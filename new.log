@@ -1,0 +1,71 @@
+== 拖键盘
+shot pull_closed_1
+shot pull_closed_2
+shot pull_closed_3
+OK   收起时往下拉：往下移 [291, 1439, 529, 1641] [[291, 1488, 529, 1690], [291, 1554, 529, 1756], [291, 1595, 529, 1797]]
+OK   按键没有变形 
+OK   越拉越重 [1488, 1554, 1595]
+OK   放手回原位 [291, 1439, 529, 1641]
+OK   上滑展开 
+shot pull_open_0
+shot pull_open_small_1
+shot pull_open_small_2
+shot pull_open_small_3
+OK   展开后往下拉：跟着手指收 [291, 1596, 529, 1759] [[291, 1572, 529, 1741], [291, 1549, 529, 1724], [291, 1526, 529, 1706]]
+shot pull_open_back_1
+OK   小拉放手还是展开 [291, 1596, 529, 1759]
+shot pull_open_big_1
+OK   大拉放手收起 None
+== 彩蛋
+OK   墨镜掉下来 [3, 141, 144, 0]
+OK   之后消失 [3, 141, 144, 0]
+OK   点别的键就取消 [99, 0, 0, 0]
+OK   1015 不会触发 
+== 显示区
+shot set_split
+shot disp_split
+shot disp_split_typing
+OK   靠左分开：点哪里光标就到哪里 9123456
+shot disp_split_empty
+shot disp_split_long
+shot disp_split_err
+shot disp_split_open
+shot set_mid
+shot disp_mid
+shot disp_mid_typing
+shot disp_mid_err
+shot set_left
+shot disp_left
+shot disp_left_err
+shot set_classic
+shot disp_classic
+shot disp_classic_reopen
+shot set_default
+shot disp_default
+== 换算排布
+shot arr_0
+OK   拖动换位 {'Length': (202, 430), 'Mass': (540, 430), 'Area': (880, 430), 'Time': (201, 740), 'Data': (541, 740), 'Volume': (880, 740)} {'Length': (880, 740), 'Mass': (201, 430), 'Area': (541, 430), 'Time': (879, 430), 'Data': (202, 740), 'Volume': (541, 740)}
+shot arr_1
+shot arr_hidden
+OK   隐藏了 ['Length', 'Mass', 'Area', 'Time', 'Data', 'Volume', 'Speed', 'Temperature', 'Number bases', 'Discount', 'Date', 'Finance', 'Currency', 'Calculate', 'Convert', 'Settings']
+shot arr_done
+OK   重开还记得 ['Length', 'Mass', 'Area', 'Time', 'Data', 'Volume', 'Speed', 'Temperature', 'Number bases', 'Discount', 'Date', 'Finance', 'Currency', 'Calculate', 'Convert', 'Settings']
+OK   还能正常打开 
+shot arr_restore
+OK   放回来 
+OK   恢复默认 
+== 关于
+shot about
+OK   关于 
+shot about_licence
+OK   Source code 打开浏览器 topResumedActivity=ActivityRecord{4a0ddd9 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t11}
+shot link_miucalc
+OK   Report a problem 打开浏览器 topResumedActivity=ActivityRecord{361641f u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t13}
+shot link_issues
+shot zh_about
+shot zh_display
+shot zh_keypad
+shot zh_arr
+shot zh_arr_dark
+no crash 
+新功能测试 全部通过
