@@ -1,0 +1,33 @@
+shot tabl_01calc
+OK   tabl 按键排得下 16 个键，重叠 []
+OK   tabl 算得对 
+OK   tabl 上滑不会动 16 个键，重叠 []
+OK   tabl 位置一样 []
+shot tabl_02type
+shot tabl_03conv
+OK   tabl 换算首页 
+shot tabl_04len
+shot tabl_05cash
+shot tabl_06pick
+shot tabl_07fin
+shot tabl_08radix
+shot tabl_09date
+shot tabl_10pickdate
+shot tabl_11edit
+OK   tabl 长按进入自定义 
+shot tabl_12set
+shot tabl_13set
+tabl Wallpaper 在 (1261, 708)
+shot tabl_14wall
+shot tabl_15preview
+shot tabl_16about
+shot tabl_17hist
+shot tabl_18vars
+OK   tabl 回到计算页 
+shot tabl_20casio
+OK   tabl 经典样式排得下 16 个键，重叠 []
+shot tabl_22light
+shot tabl_23light
+shot tabl_24light
+no crash 
+宽屏 tabletl 全部通过
