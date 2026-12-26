@@ -1,0 +1,14 @@
+shot 40_plain_sheet
+OK   高级材质默认开 
+shot 41_plain_settings
+shot 42_plain_scrolled
+shot 43_plain_scrolled
+shot preview_Ocean
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/v31.py", line 66, in <module>
+    wall('Ocean'); scroll_to('Match wallpaper'); shot('44_match'); swipe((w//2, h*8//10), (w//2, h*6//10), 600); shot('44_match2'); swipe((w//2, h*6//10), (w//2, h*8//10), 600); ok('跟着壁纸时没有单独选的颜色', not blue()); pages('ocean')
+                   ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/miucalc/miucalc/ci/ui.py", line 31, in scroll_to
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
