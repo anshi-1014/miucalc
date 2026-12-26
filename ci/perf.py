@@ -15,7 +15,7 @@ def cold(name, n=8):
     print(f'{tag:4} {name:14} {sorted(v)}  中位 {sorted(v)[n//2]} ms', flush=True)
 for tag, apk in (('旧', old), ('新', new), ('旧2', old), ('新2', new)):
     adb('uninstall', PKG); print(adb('install', '-r', apk).decode().strip()); start(); sh('cmd uimode night no'); time.sleep(2)
-    if look != 'Flat': tap('Settings'); time.sleep(2); up(); go('Wallpaper'); go('Ocean'); go('Apply'); back(); time.sleep(2); up(); go('Glass'); time.sleep(2); shot(f'{tag}_glass'); up(); look == 'Glass' or go(look); shot(f'{tag}_setup'); back(); time.sleep(3)
+    if look != 'Flat': tap('Settings'); time.sleep(2); up(); go('Wallpaper'); go('Ocean'); go('Apply'); back(); time.sleep(2); up(); go('Glass'); time.sleep(2); shot(f'{tag}_glass'); up(); look == 'Glass' or go(look); os.environ.get('KIND') and time.sleep(2) or os.environ.get('KIND') and find(os.environ['KIND'], quiet=True) and go(os.environ['KIND']); shot(f'{tag}_setup'); back(); time.sleep(3)
     k = tree(); shot(f'{tag}_ready'); p = [find(n, k) for n in '7 8 9 4 5 6 1 2 3 Plus 7 8'.split()]
     [sh(f'input tap {x} {y}') for x, y in p[:4]]; time.sleep(3); f = '' if '2' in tag else tag
     if f: shot({'旧': 'old', '新': 'new'}[f] + '_calc')

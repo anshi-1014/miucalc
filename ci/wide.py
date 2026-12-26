@@ -43,7 +43,7 @@ def tour(tag, full=True):
     back(); time.sleep(1); go('Finance'); shot(f'{tag}_07fin'); back(); time.sleep(1); go('Number bases'); shot(f'{tag}_08radix'); back(); time.sleep(1); go('Date'); shot(f'{tag}_09date')
     if full: go('Start date'); shot(f'{tag}_10pickdate'); back(); time.sleep(1)
     back(); time.sleep(1); p = find('Mass')
-    if full and p: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot(f'{tag}_11edit'); go('Done')
+    if full and p: sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot(f'{tag}_11edit'); e = find('Done', quiet=True); ok(f'{tag} 长按进入自定义', e is not None); go('Done') if e else back()
     go('Calculate'); go('Settings'); shot(f'{tag}_12set'); W, H = size(); x = W * 3 // 4 if W > H else W // 2; sh(f'input swipe {x} {int(H*.8)} {x} {int(H*.3)} 600'); time.sleep(1.5); shot(f'{tag}_13set')
     if full: print(tag, 'Wallpaper 在', find('Wallpaper', quiet=True)); [sh(f'input swipe {x} {int(H*.45)} {x} {int(H*.85)} 300') for _ in range(4)]; time.sleep(1.5); go('Wallpaper'); shot(f'{tag}_14wall'); go('Ocean'); shot(f'{tag}_15preview'); go('Cancel'); back(); time.sleep(1); seek('About Miucalc'); go('About Miucalc'); shot(f'{tag}_16about'); back(); time.sleep(1)
     back(); time.sleep(1); go('History'); shot(f'{tag}_17hist'); back(); time.sleep(1); go('Variables'); shot(f'{tag}_18vars'); back(); time.sleep(1); has(f'{tag} 回到计算页', 'Convert', 'Settings')
@@ -58,8 +58,9 @@ if not os.environ.get('OLD'): go('Settings'); go('Glass'); seek('Liquid glass');
 if part == 'phone':
     shot('p_00'); shape(1080, 2400, 420, 1); tour('land'); casio('land'); edit('land'); sh('cmd uimode night no'); time.sleep(3); shot('land_22light'); go('Convert'); shot('land_23light'); go('Calculate')
     shape(1080, 2400, 480, 1); tour('small', False); shape(1080, 2400, 420, 0); shot('p_99'); inside_portrait = find('7'); ok('转回直的', inside_portrait is not None)
-if part == 'tablet':
-    shape(1600, 2560, 320, 0); tour('tabp'); casio('tabp'); edit('tabp'); shape(1600, 2560, 320, 1); tour('tabl'); casio('tabl'); sh('cmd uimode night no'); time.sleep(3); shot('tabl_22light'); go('Convert'); shot('tabl_23light'); go('Calculate'); go('Settings'); shot('tabl_24light'); back()
+if part == 'tablet': shape(1600, 2560, 320, 0); tour('tabp'); casio('tabp'); edit('tabp')
+if part == 'tabletl':
+    shape(1600, 2560, 320, 1); tour('tabl'); casio('tabl'); sh('cmd uimode night no'); time.sleep(3); shot('tabl_22light'); go('Convert'); shot('tabl_23light'); go('Calculate'); go('Settings'); shot('tabl_24light'); back()
 if part == 'fold':
     shape(1768, 2208, 420, 0); tour('fold', False); casio('fold'); look('Flat'); shot('fold_25flat'); go('Convert'); shot('fold_26flat'); go('Calculate'); shape(1080, 2400, 420, 1); shot('land_27flat'); go('Settings'); shot('land_28flat'); back(); casio('flat')
 if part == 'flat':            # 没有液态玻璃时：扁平、普通玻璃，横屏和平板

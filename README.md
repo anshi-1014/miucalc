@@ -25,7 +25,7 @@ The app comes in English and Chinese. It follows your phone's language, and you 
 - **Two keypads**: swipe up for the scientific keys, or switch to the classic layout
 - **Landscape and tablets**: turn your phone sideways and the scientific keys open out to the left of the numbers
 - **Flat or glass**: switch styles at any time. Both use blur, which is worked out once and reused, so it stays smooth and works on older phones too. You can set how strong it is
-- **Liquid glass**: optional and off by default. Edges bend the wallpaper behind them, and buttons and sliders swell when you press. Needs Android 13 or later
+- **Liquid glass**: optional and off by default. Edges bend the wallpaper behind them. Pick the miuix or the iOS version, and set the blur, clarity and refraction. Needs Android 13 or later, and may lag on some phones
 - **Wallpapers**: built-in ones, or up to eight of your own photos, with a full-screen preview before you apply. The theme colour can follow that wallpaper or, on Android 12 or later, your phone's own colours
 - **App icons**: eight to choose from, and a hidden one to find
 - **Your own look**: move keys and converters around, pick a frame for the converter icons, choose where the text sits, change the theme colour, corners and font, and save it all as a preset
