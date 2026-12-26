@@ -33,4 +33,4 @@ jobs:
       - name: Save output
         if: always()
         run: |
-          mkdir -p out && cd out && echo "$GITHUB_SHA" > upgraded.txt && git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
+          mkdir -p out && cd out && echo "$GITHUB_SHA" > upgraded.txt && git init -q -b ci-up && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "ci output" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-up
