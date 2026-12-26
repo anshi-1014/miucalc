@@ -1,0 +1,52 @@
+shot 10_walls
+== 预设
+shot 11_preview
+OK   有取消和确认 
+OK   取消不会换 
+OK   预览按返回是取消 
+shot 12_Ocean
+shot 12_Ocean_dark
+OK   Ocean 套用了 
+shot 12_Mint
+shot 12_Mint_dark
+OK   Mint 套用了 
+shot 12_Violet
+shot 12_Violet_dark
+OK   Violet 套用了 
+shot 12_Sunset
+shot 12_Sunset_dark
+OK   Sunset 套用了 
+shot 12_Mono
+shot 12_Mono_dark
+OK   Mono 套用了 
+shot 12_Solid
+shot 12_Solid_dark
+OK   Solid 套用了 
+shot 12_Spots
+shot 12_Spots_dark
+OK   Spots 套用了 
+== 照片
+OK   相册里有图 
+shot 13_photo_preview
+OK   照片预览 
+shot 14_photo_moved
+OK   取消就不存 
+shot 15_photo_sharp
+OK   确认才存 
+shot 16_walls
+shot 17_photo
+shot 17_photo_dark
+shot 18_reopen
+shot 19_photo_convert
+shot 19_photo_length
+OK   重开后还是照片 
+shot 20_flat_photo
+shot 21_walls_flat
+shot 22_delete
+OK   删掉了 
+OK   回到没有壁纸 
+shot 23_flat_plain
+shot 24_flat_preview
+shot 25_flat_ocean
+no crash 
+3.0 测试 b 全部通过
