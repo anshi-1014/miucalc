@@ -1,0 +1,31 @@
+shot flatl_01calc
+OK   flatl 按键排得下 16 个键，重叠 []
+OK   flatl 算得对 
+OK   flatl 上滑不会动 16 个键，重叠 []
+OK   flatl 位置一样 []
+shot flatl_02type
+shot flatl_03conv
+OK   flatl 换算首页 
+shot flatl_04len
+shot flatl_05cash
+shot flatl_07fin
+shot flatl_08radix
+shot flatl_09date
+shot flatl_12set
+shot flatl_13set
+shot flatl_17hist
+shot flatl_18vars
+OK   flatl 回到计算页 
+shot flatl_20casio
+OK   flatl 经典样式排得下 16 个键，重叠 []
+shot flatl_22light
+shot flatl_23light
+shot glassl_01
+shot glassl_02
+shot glassl_03
+shot glasst_01
+shot glasst_02
+shot glasst_03
+shot glasst_04
+no crash 
+宽屏 flat 全部通过
