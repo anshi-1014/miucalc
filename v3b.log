@@ -1,0 +1,32 @@
+shot 10_walls
+== 预设
+shot 11_preview
+OK   有取消和确认 
+OK   取消不会换 
+OK   预览按返回是取消 
+shot 12_Ocean
+shot 12_Ocean_dark
+OK   Ocean 套用了 
+shot 12_Mint
+shot 12_Mint_dark
+OK   Mint 套用了 
+shot 12_Violet
+shot 12_Violet_dark
+OK   Violet 套用了 
+shot 12_Sunset
+shot 12_Sunset_dark
+OK   Sunset 套用了 
+shot 12_Mono
+shot 12_Mono_dark
+OK   Mono 套用了 
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/v3.py", line 40, in <module>
+    scroll_to(n); go(n); go('Apply'); back(); back(); time.sleep(1); shot(f'12_{n}')
+                  ~~^^^
+  File "/home/runner/work/miucalc/miucalc/ci/v3.py", line 12, in go
+    else: scroll_to(n)
+          ~~~~~~~~~^^^
+  File "/home/runner/work/miucalc/miucalc/ci/ui.py", line 31, in scroll_to
+    w, h = map(int, re.search(r'(\d+)x(\d+)', sh('wm size').splitlines()[-1]).groups())
+                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+IndexError: list index out of range
