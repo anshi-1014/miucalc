@@ -1,0 +1,11 @@
+速度 ['50%', '22%']
+OK   连点后是玻璃 
+shot i_rapid
+OK   连点没有重开 
+shot i_night
+OK   关掉动画也能换 
+shot i_still
+OK   没动画也有键盘 
+OK   全程没有重开 
+no crash 
+过渡动画 rapid 全部通过
