@@ -1,0 +1,24 @@
+!! 找不到 Glass
+!! 找不到 Liquid glass
+OK   有折射强度 
+shot 00_settings
+shot 01_calc
+!! 找不到 7
+!! 找不到 8
+!! 找不到 9
+!! 找不到 4
+!! 找不到 5
+!! 找不到 6
+!! 找不到 1
+!! 找不到 2
+!! 找不到 3
+!! 找不到 Convert
+!! 找不到 Calculate
+Traceback (most recent call last):
+  File "/home/runner/work/miucalc/miucalc/ci/wet.py", line 36, in <module>
+    for _ in range(3): swipe(K, C, 220); swipe(C, K, 220)
+                       ~~~~~^^^^^^^^^^^
+  File "/home/runner/work/miucalc/miucalc/ci/wet.py", line 22, in swipe
+    def swipe(a, b, ms=250): sh(f'input swipe {int(a[0])} {int(a[1])} {int(b[0])} {int(b[1])} {ms}')
+                                                   ~^^^
+TypeError: 'NoneType' object is not subscriptable
