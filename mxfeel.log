@@ -1,0 +1,26 @@
+OK   还没输入时不能撤销 
+OK   历史记录按钮在 
+OK   按钮组在显示区上面 (351, 330)
+OK   撤销两步 ['1+', 'Fraction', 'Square', 'Square root', 'Move left', 'Move right', 'Clear all', 'Delete']
+OK   重做两步 
+OK   没得重做 
+shot 1_group
+shot 2_undo
+shot 3_hist
+shot 4_sheet
+shot 5_5
+shot 5_Equals
+shot 6_edit
+OK   排按键时按钮组收起来 
+OK   排完又出来 
+OK   换算页没有按钮组 
+shot 7_tall
+OK   展开后历史记录回到右上角 (867, 210)
+shot 7b_marks
+OK   展开后也打得开历史 
+shot 8_split
+shot 9_casio
+OK   收起后按钮组回来 (351, 330)
+shot 10_closed
+no crash 
+miuix 玻璃 feel 全部通过
