@@ -524,7 +524,7 @@ private fun Pad(b: Board, pal: Palette, height: Dp) {
 private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: Boolean = true) {
     val glass = LocalPage.current != null
     val k = Keys.get(id); val name = if (b.zh) k.zh else k.en; val path = remember { Path() }; val scope = rememberCoroutineScope(); val look = b.s.look
-    val wet = LocalPage.current?.kit?.wet != null; var down by remember { mutableStateOf(false) }; val sink = pressed(down, wet); val live by rememberUpdatedState(on); val drop = remember(sink) { Live(sink) }; drop.tint = pal.wash(id); drop.ta = pal.dye(id)
+    val wet = LocalPage.current?.kit?.wet != null; val soak = LocalPage.current?.kit?.soaked == true; var down by remember { mutableStateOf(false) }; val sink = pressed(down, wet); val live by rememberUpdatedState(on); val drop = remember(sink) { Live(sink) }; drop.tint = pal.wash(id); drop.ta = pal.dye(id)
     val tap = { b.s.conv.press(if (id == "swap") "next" else id) }; val act by rememberUpdatedState(tap)
     Spacer(
         modifier.spot(pct = look.r).zIndex(if (wet && down) 1f else 0f).graphicsLayer { if (wet) { val z = swell(size.height / density, sink.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, sink.value); scaleY = Press.tall(sink.value) }; alpha = if (on) 1f else .35f }
@@ -537,7 +537,7 @@ private fun PadKey(b: Board, pal: Palette, id: String, modifier: Modifier, on: B
                 }
             }
             .pane(Pane.KEY, pct = look.r, live = drop)
-            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass, wet = wet) },
+            .drawBehind { val w = size.width / density; val h = min(size.height / density, w); val f = if (k.kind == Kind.FN) min(h * .43f, w * .3f).coerceIn(9f, 20f) else min(h * .46f, w * .4f).coerceIn(14f, 34f); keyCap(b.pen, look, pal, id, true, f, path, glow = if (down) 1f else 0f, glassy = glass && look.isGlass, round = glass, wet = soak, drip = wet) },
     )
 }
 

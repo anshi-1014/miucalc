@@ -66,7 +66,9 @@ enum class Pane { KEY, PILL, CARD, SHEET, RIM }
 
 /** 一套模糊好的背景，以及画玻璃要用的画笔。只在界面线程用 */
 /** flat 是扁平样式的高级材质：只有高斯模糊，没有边线、反光和阴影 */
-class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, private val d: Float, val flat: Boolean = false, val wet: Wet? = null) {
+class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, private val d: Float, val flat: Boolean = false, val wet: Wet? = null, val mx: Mx? = null) {
+    /** 开着液态玻璃，不管哪一种。wet 只是 iOS 那种：水滴的手感只看它 */
+    val soaked get() = wet != null || mx != null
     private class Cut(b: Bitmap, val sx: Float, val sy: Float) { val shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).also { it.shader = shader } }
     private val thinCut = Cut(thin, size.width / thin.width.toFloat(), size.height / thin.height.toFloat()); private val thickCut = Cut(thick, size.width / thick.width.toFloat(), size.height / thick.height.toFloat())
     private val m = Matrix(); private val box = RectF()
@@ -77,7 +79,7 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
     private val edge = if (dark) column(0f to .30f, .3f to .12f, .7f to .12f, 1f to .26f) else column(0f to .95f, .3f to .5f, .7f to .5f, 1f to .9f)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = glow }
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = edge; it.style = Paint.Style.STROKE; it.strokeWidth = max(1f, .9f * d) }
-    private val inner = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = if (dark) white(if (wet != null) .07f else .09f) else white(if (wet != null) .38f else .6f) }
+    private val inner = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = if (dark) white(if (soaked) .07f else .09f) else white(if (soaked) .38f else .6f) }
     private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     /** 在 (0,0) 画一块 w×h 的玻璃；它左上角在背景的 (x, y)。inset 是放在另一块玻璃上，只盖一层白 */
@@ -88,10 +90,11 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
             if (inset) { if (kind != Pane.RIM && kind != Pane.PILL) c.drawRoundRect(0f, 0f, w, low, q, q, inner) } else { val cut = if (kind == Pane.KEY) thinCut else thickCut; m.setScale(cut.sx, cut.sy); m.postTranslate(-x, -y); cut.shader.setLocalMatrix(m); c.drawRoundRect(0f, 0f, w, low, q, q, cut.paint) }
             return
         }
-        val l = wet
-        if (l != null && canLiquid && !inset && !still) {
+        val l = wet; val n = mx
+        if (soaked && canLiquid && !inset && !still) {
             if (kind == Pane.KEY) { val s = min(SPREAD * d, h * .32f); box.set(-s, -s + 2 * d, w + s, h + s + 2 * d); c.drawBitmap(shade, null, box, shadePaint) }
-            return l.slab(c, x, y, w, low, q, kind == Pane.CARD || kind == Pane.SHEET, kind == Pane.RIM)
+            val big = kind == Pane.CARD || kind == Pane.SHEET; if (n != null) n.slab(c, x, y, w, low, q, big, kind == Pane.RIM) else l?.slab(c, x, y, w, low, q, big, kind == Pane.RIM)
+            return
         }
         if (inset) { if (kind != Pane.RIM) c.drawRoundRect(0f, 0f, w, low, q, q, inner) }
         else if (kind != Pane.RIM) {
@@ -108,8 +111,8 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
     fun floor(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, inset: Boolean) { if (w < 1 || h < 1) return; m.setScale(thickCut.sx, thickCut.sy); m.postTranslate(-x, -y); thickCut.shader.setLocalMatrix(m); c.drawRect(0f, 0f, w, h, thickCut.paint); if (inset) c.drawRect(0f, 0f, w, h, inner) }
     /** 按键：开了液态玻璃就用折射的那一种 */
     fun key(c: android.graphics.Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, tint: Int = 0, ta: Float = 0f, p: Float = 0f, tx: Float = 0f, ty: Float = 0f) {
-        val l = wet; if (l == null || !canLiquid) return draw(c, Pane.KEY, x, y, w, h, r); if (w < 1 || h < 1) return
-        val s = min(SPREAD * d, h * .32f); box.set(-s, -s + 2 * d, w + s, h + s + 2 * d); c.drawBitmap(shade, null, box, shadePaint); l.draw(c, x, y, w, h, r, tint, ta, p, tx, ty)
+        val l = wet; val n = mx; if (!soaked || !canLiquid) return draw(c, Pane.KEY, x, y, w, h, r); if (w < 1 || h < 1) return
+        val s = min(SPREAD * d, h * .32f); box.set(-s, -s + 2 * d, w + s, h + s + 2 * d); c.drawBitmap(shade, null, box, shadePaint); if (n != null) n.draw(c, x, y, w, h, r, tint, ta) else l?.draw(c, x, y, w, h, r, tint, ta, p, tx, ty)
     }
 
     companion object {
@@ -129,7 +132,7 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
                 val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); return Triple(px, w, h)
             }
             val own = (photo?.blur ?: 0) * .6f; val cell = Frost.cell(sqrt(look.blur * look.blur + own * own)); val (px, w, h) = paint(cell, true)
-            if (look.wet) { val c = Frost.cell(look.blurLiquid.toFloat()); val (q, a, e) = paint(c, false); return clear(q, a, e, c, dark, size, density, look) }
+            if (look.wet) { val c = Frost.cell(look.wetBlur.toFloat()); val (q, a, e) = paint(c, false); return clear(q, a, e, c, dark, size, density, look) }
             return cook(px, w, h, cell, dark, size, density, look, own)
         }
         /** 用截下来的画面做，给弹窗用。shot 一格是 GRID 的一半 */
@@ -148,10 +151,15 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
         }
         /** 液态玻璃的一套：边缘折射用最清楚的那张，图标和小按钮模糊一点，卡片再多一点，都不掺灰 */
         private fun clear(px: IntArray, w: Int, h: Int, cell: Float, dark: Boolean, size: IntSize, density: Float, look: Look, sheet: Boolean = false): GlassKit {
-            val b = look.blurLiquid.toFloat(); val fine = bmp(Frost.blur(px, w, h, b / cell), w, h); val two = Frost.half(px, w, h); val small = cell * 2
-            fun soft(s: Float) = Frost.clean(Frost.blur(two, w / 2, h / 2, s / small), dark, look.clear, sheet)
+            val b = look.wetBlur.toFloat(); val fine = bmp(Frost.blur(px, w, h, b / cell), w, h); val two = Frost.half(px, w, h); val small = cell * 2
+            fun soft(s: Float) = Frost.clean(Frost.blur(two, w / 2, h / 2, s / small), dark, look.wetClear, sheet)
             val thin = bmp(soft(max(b * 1.2f, 2f)), w / 2, h / 2); val thick = bmp(soft(max(b * 1.8f, if (sheet) 18f else 7f)), w / 2, h / 2)
-            return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid) Wet(fine, thin, thick, size, dark, density, look.bend, look.clear, Frost.haze(dark, look.clear, sheet)) else null)
+            if (canLiquid && look.wetKind == "miuix") {
+                // 弹窗后面有字，要模糊得多一点；卡片比按键多一点点
+                val soft = bmp(Frost.blur(two, w / 2, h / 2, max(b * 1.8f, if (sheet) 18f else 7f) / small), w / 2, h / 2); val far = Frost.blur(two, w / 2, h / 2, 34f / small)
+                return GlassKit(thin, thick, size, dark, density, mx = Mx(if (sheet) soft else fine, soft, far, w / 2, h / 2, size, dark, density, look.wetBend, look.wetClear, look.shine, sheet))
+            }
+            return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid) Wet(fine, thin, thick, size, dark, density, look.wetBend, look.wetClear, Frost.haze(dark, look.wetClear, sheet)) else null)
         }
         private const val GRID = 5f
     }
@@ -179,7 +187,7 @@ private class PaneNode(var page: Page, var kind: Pane, var r: Dp, var pct: Int, 
     override fun ContentDrawScope.draw() {
         page.tick(); at = page.where(me)
         val q = if (pct >= 0) min(size.width, size.height) / 2 * pct / 100f else r.toPx(); val l = live; val k = page.kit; val c = drawContext.canvas.nativeCanvas
-        if (l != null && k?.wet != null && !page.inset) k.key(c, at.x, at.y, size.width, size.height, q, l.tint, l.ta, l.sink.value, l.x, l.y) else k?.draw(c, kind, at.x, at.y, size.width, size.height, q, page.inset)
+        if (l != null && k?.soaked == true && !page.inset) k.key(c, at.x, at.y, size.width, size.height, q, l.tint, l.ta, l.sink.value, l.x, l.y) else k?.draw(c, kind, at.x, at.y, size.width, size.height, q, page.inset)
         drawContent()
     }
 }

@@ -80,8 +80,10 @@ class Board(val s: CalcState, val pen: Pen) {
     val wake = Channel<Unit>(Channel.CONFLATED)
     fun kick() { wake.trySend(Unit) }
     var haptic: () -> Unit = {}
-    /** 液态玻璃：按下去是鼓起来，会弹一下 */
+    /** iOS 玻璃：按下去是鼓起来，会弹一下。扁平、普通玻璃和 miuix 玻璃共用往里收的那一套 */
     var liquid = false
+    /** 两种液态玻璃的折射都比较花时间，按键不动时存成贴图 */
+    var cached = false
     var copy: (String) -> Unit = {}
     var pickKey: (String) -> Unit = {}
 
@@ -119,7 +121,9 @@ class Board(val s: CalcState, val pen: Pen) {
     /** 顶部一排有多高 */
     val head get() = if (low) 54f else 56f
     /** 显示区的顶端。平板直放的经典样式很高，屏幕那一块只留一截，不会空空一大片 */
-    val roof get() = max(insTop + head, if (wide && s.look.isCasio) padTop - 364 else 0f)
+    val roof get() = max(insTop + head + bar, if (wide && s.look.isCasio) padTop - 364 else 0f)
+    /** 显示区上面的按钮组（撤销、重做、历史记录）占多高。矮的手机放不下，就是 0，照旧放在原来的地方 */
+    var bar by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     /** 撤销和重做放得进顶部一排 */
     val roomy get() = W - insL - insR >= 636f
     private var baseTop = 0f
@@ -176,7 +180,7 @@ class Board(val s: CalcState, val pen: Pen) {
         val list = s.look.keys; val live = list.toSet()
         for (id in list) if (id !in byId) Cell(id).also { byId[id] = it; cells += it }
         for (c in cells) { c.dead = c.id !in live; c.slot = list.indexOf(c.id) }
-        span = max(1f, geo(0f).first - geo(1f).first); val g = geo(open.v); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
+        val full = geo(1f).first; bar = if (!wide && full - insTop - head - BAR >= ROOM) BAR else 0f; span = max(1f, geo(0f).first - full); val g = geo(open.v); val oldTop = baseTop + topOff.v; baseTop = g.first; rects = g.second
         for (c in cells) {
             val o = c.base; val r = if (c.dead) null else rects[c.slot]
             if (r == null) { if (o != null && o.a != 0f) { c.a.v += o.a; c.base = Rect6(o.x, o.y, o.w, o.h, 0f, o.f) }; if (!flip) c.a.snap(0f); continue }
@@ -231,7 +235,7 @@ class Board(val s: CalcState, val pen: Pen) {
         // 位置变了，玻璃里的背景就要重算；停下来以后，一帧存几颗，不要挤在同一帧
         val drifts = drifting(); if (flowing() || drifts) flow++
         if (drifts) { drift++; stale = true; for (c in cells) c.rest(false) }
-        else if (liquid && !s.editing && deck == 0) { var n = 6; for (c in cells) if (!c.rest && c.calm && n-- > 0) c.rest(true); if (cells.any { !it.rest && it.calm }) on = true }
+        else if (cached && !s.editing && deck == 0) { var n = 6; for (c in cells) if (!c.rest && c.calm && n-- > 0) c.rest(true); if (cells.any { !it.rest && it.calm }) on = true }
         if (stale) { stale = false; frame++ }
         return on
     }
@@ -337,3 +341,6 @@ class Board(val s: CalcState, val pen: Pen) {
         }
     }
 }
+
+/** 按钮组这一排的高度，和键盘展开后显示区至少要剩多少 */
+private const val BAR = 42f; private const val ROOM = 94f

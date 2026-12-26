@@ -131,12 +131,15 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, se
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
                         Fold(!calm.isGlass) { Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar")) }
+                        if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("整个界面的边缘都会折射背景", "Edges bend the background throughout the app")) }
+                        Fold(calm.wet) { Pick(b, null, listOf("miuix" to "miuix", "ios" to "iOS"), l.kind) { set(l.copy(kind = it), false) } }
+                        Fold(calm.wetKind == "miuix") { Toggle(l.same, { set(l.copy(same = it), false) }, tr("同步 iOS 玻璃的设置", "Use the iOS glass settings"), summary = tr("模糊、通透度和折射两边一起变", "Shares blur, clarity and refraction")) }
                         Fold(calm.isGlass || calm.frost) {
-                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (shown.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.blurLiquid, { "$it" }) { set(l.copy(blurLiquid = it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
+                            if (!glass) Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurFlat, { "$it" }) { set(l.copy(blurFlat = it), false) } else if (shown.wet) Slide(tr("模糊度", "Blur"), 0..20, 1, l.wetBlur, { "$it" }) { set(l.wetBlur(it), false) } else Slide(tr("模糊度", "Blur"), 0..40, 1, l.blurGlass, { "$it" }) { set(l.copy(blurGlass = it), false) }
                         }
-                        Fold(calm.isGlass) { Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) } }
-                        if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("iOS 风格，整个界面的边缘都会折射背景", "iOS style. Edges bend the background throughout the app")) }
-                        Fold(calm.wet) { Slide(tr("折射强度", "Refraction"), 0..100, 5, l.bend, pct) { set(l.copy(bend = it), false) } }
+                        Fold(calm.isGlass) { if (shown.wet) Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.wetClear, pct) { set(l.wetClear(it), false) } else Slide(tr("玻璃通透度", "Glass clarity"), 0..100, 5, l.clear, pct) { set(l.copy(clear = it), false) } }
+                        Fold(calm.wet) { Slide(tr("折射强度", "Refraction"), 0..100, 5, l.wetBend, pct) { set(l.wetBend(it), false) } }
+                        Fold(calm.wetKind == "miuix") { Slide(tr("反光", "Reflection"), 1..200, 1, l.shine, { "$it" }) { set(l.copy(shine = it), false) } }
                         val w = s.wallId(); val named = if (w.startsWith("p:")) tr("我的照片", "My photo") else Scenery.all.find { it.id == w }?.let { tr(it.zh, it.en) } ?: tr("无", "None")
                         ArrowPreference(tr("壁纸", "Wallpaper"), summary = named, onClick = { b.showWall(true) })
                     }
@@ -207,7 +210,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, se
                 item { Group(tr("语言", "Language")) { Pick(b, null, listOf("system" to tr("跟随系统", "System"), "zh" to "中文", "en" to "English"), s.lang, onLang) } }
                 item {
                     Group(tr("外观方案", "Saved looks")) {
-                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, sys = l.sys, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
+                        for (p in built) ArrowPreference(if (b.zh) p.zh else p.en, onClick = { set(p.look.copy(flow = l.flow, casio = l.casio, haptic = l.haptic, anim = l.anim, skin = l.skin, frost = l.frost, auto = l.auto, sys = l.sys, clear = l.clear, blurFlat = l.blurFlat, blurGlass = l.blurGlass, blurLiquid = l.blurLiquid, liquid = l.liquid, bend = l.bend, kind = l.kind, mxBlur = l.mxBlur, mxClear = l.mxClear, mxBend = l.mxBend, shine = l.shine, same = l.same), true); s.toast("已套用“${p.zh}”", "Applied “${p.en}”") })
                         for (p in s.presets) Row(Modifier.fillMaxWidth().clickable { set(p.look, true); s.toast("已套用“${p.name}”", "Applied “${p.name}”") }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium); TextButton(tr("删除", "Delete"), { s.presets.remove(p); s.save() }, minHeight = 40.dp, insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
                         }
@@ -267,9 +270,9 @@ private fun Modifier.fadeTop() = graphicsLayer { compositingStrategy = Compositi
 
 /** 显示区顶端的小提示，不挡按键 */
 @Composable
-fun UpdateHint(r: Release, open: () -> Unit, skip: () -> Unit) {
+fun UpdateHint(r: Release, low: Float, open: () -> Unit, skip: () -> Unit) {
     val no = tr("跳过这个版本", "Skip this version")
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = (58 + low).dp), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh)).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("有新版本 ", "Update available: ") + r.version, Modifier.clickable(role = Role.Button, onClick = open).padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), color = vivid(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             Box(Modifier.size(38.dp).clickable(role = Role.Button, onClick = skip).semantics { contentDescription = no }, contentAlignment = Alignment.Center) { Text("×", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 18.sp) }
@@ -315,7 +318,7 @@ fun About(s: CalcState, onUpdate: () -> Unit, onLicense: () -> Unit) {
 @Composable
 private fun Preview(b: Board, pal: Palette) {
     val l = b.s.look; val path = remember { Path() }; val ids = listOf("frac", "sqrt", "7", "8", "add", "eq"); val sample = remember { rowOf(listOf(Node(T.SQRT, "", listOf(chars("8"))), ch("×"), ch("3"), Node(T.POW, "", listOf(chars("2"))))) }; val answer = remember { rowOf(listOf(Node(T.VAR, "=")) + chars("18") + Node(T.SQRT, "", listOf(chars("2")))) }
-    val glass = LocalPage.current != null; val wet = LocalPage.current?.kit?.wet != null
+    val glass = LocalPage.current != null; val wet = LocalPage.current?.kit?.soaked == true
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).spot(16.dp).pane(if (l.isGlass) Pane.RIM else Pane.KEY, 16.dp), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = if (glass && !l.isGlass) (if (pal.dark) Color(0x3D000000) else Color(0x14000000)) else clearIfGlass(if (pal.dark) Color(0xFF111111) else Color(0xFFEFEFF1)))) {
         Column(Modifier.padding(14.dp)) {
             Spacer(Modifier.fillMaxWidth().height(92.dp).drawBehind {

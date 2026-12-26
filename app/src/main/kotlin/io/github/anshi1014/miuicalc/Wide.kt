@@ -34,4 +34,4 @@ class Shape(val w: Float, val h: Float) {
     return padding(horizontal = with(d) { m.toDp() }).consumeWindowInsets(all)
 }
 /** 写在卡片上的主题色。液态玻璃很通透，底下可能刚好是同一个颜色，所以深色时提亮、浅色时压暗 */
-@Composable fun vivid(): Color { val c = MiuixTheme.colorScheme.primary; val k = LocalPage.current?.kit; return if (k?.wet == null) c else lerp(c, if (k.dark) Color.White else Color.Black, if (k.dark) .42f else .38f) }
+@Composable fun vivid(): Color { val c = MiuixTheme.colorScheme.primary; val k = LocalPage.current?.kit; return if (k?.soaked != true) c else lerp(c, if (k.dark) Color.White else Color.Black, if (k.dark) .42f else .38f) }

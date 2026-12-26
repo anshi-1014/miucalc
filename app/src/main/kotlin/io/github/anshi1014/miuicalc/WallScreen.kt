@@ -162,6 +162,6 @@ fun WallPreview(b: Board, was: Palette, dark: Boolean, d: Draft, win: IntSize, d
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.keypad(b: Board, look: Look, pal: Palette, kit: GlassKit?) {
     val path = Path()
     for (c in b.cells) { if (c.pa < .05f || c.ph < 4) continue; val x = c.px * density; val y = c.py * density; val w = c.pw * density; val h = c.ph * density
-        inset(x, y, size.width - x - w, size.height - y - h) { kit?.key(drawContext.canvas.nativeCanvas, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f, pal.wash(c.id), pal.dye(c.id)); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null, wet = kit?.wet != null) }
+        inset(x, y, size.width - x - w, size.height - y - h) { kit?.key(drawContext.canvas.nativeCanvas, x, y, size.width, size.height, min(size.width, size.height) / 2 * look.r / 100f, pal.wash(c.id), pal.dye(c.id)); keyCap(b.pen, look, pal, c.id, b.s.rules.deg, c.pf, path, glassy = kit != null && !kit.flat, round = kit != null, wet = kit?.soaked == true) }
     }
 }

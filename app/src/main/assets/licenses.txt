@@ -5,7 +5,7 @@ https://github.com/anshi-1014/miucalc
 
 This app includes:
 
-miuix 0.9.5-rc06
+miuix 0.9.5-rc06 (including the glass shader, adapted)
 Copyright compose-miuix-ui contributors
 Apache License 2.0
 https://github.com/compose-miuix-ui/miuix

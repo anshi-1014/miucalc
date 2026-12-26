@@ -67,7 +67,21 @@ data class Look(
     val blurFlat: Int = 22, val blurGlass: Int = 13, val blurLiquid: Int = 5,
     /** iOS 那种液态玻璃，和它的折射强度 */
     val liquid: Boolean = false, val bend: Int = 50,
+    /** 液态玻璃的种类：miuix 或 ios。miuix 有自己的数值，same 是改用 iOS 那一套 */
+    val kind: String = "miuix", val mxBlur: Int = 5, val mxClear: Int = 60, val mxBend: Int = 70, val shine: Int = 100, val same: Boolean = false,
 ) {
+    /** 两种液态玻璃各自的数值；kind 是 ios，或者打开了同步，就读同一份 */
+    private val own get() = kind != "ios" && !same
+    val wetBlur get() = if (own) mxBlur else blurLiquid
+    val wetClear get() = if (own) mxClear else clear
+    val wetBend get() = if (own) mxBend else bend
+    fun wetBlur(v: Int) = if (own) copy(mxBlur = v) else copy(blurLiquid = v)
+    fun wetClear(v: Int) = if (own) copy(mxClear = v) else copy(clear = v)
+    fun wetBend(v: Int) = if (own) copy(mxBend = v) else copy(bend = v)
+    /** 正在用哪一种，没开是空的 */
+    val wetKind get() = if (!wet) "" else if (kind == "ios") "ios" else "miuix"
+    /** 改了就要重做玻璃底图的数值 */
+    val feel get() = listOf(clear, blur, wetBlur, wetClear, wetBend, shine)
     val isGlass get() = skin != "flat"
     /** 卡片、弹窗和一般按键用的模糊 */
     val blur get() = if (isGlass) blurGlass else blurFlat
