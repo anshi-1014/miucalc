@@ -1,0 +1,49 @@
+shot 00_calc
+shot 01_home
+OK   首页 14 项 
+OK   长度默认 
+OK   25 cm 
+OK   25 in 
+shot 02_length
+shot 03_units
+OK   25 ft 
+OK   清除 
+OK   删除 
+OK   反过来输入 
+OK   Mass 
+OK   Area 
+OK   Time 
+OK   Data 
+OK   Volume 
+OK   Speed 
+OK   −40 
+shot 04_temp
+shot 05_zero
+OK   绝对零度 
+OK   进制 
+OK   十六进制 
+shot 06_radix
+OK   折扣 
+shot 07_discount
+OK   默认 8% 
+OK   税 
+shot 08_tax
+OK   已含税 
+OK   改税率 
+OK   BMI 
+shot 09_bmi
+OK   存款 
+shot 10_savings
+OK   贷款 
+shot 11_loan
+OK   日期 
+shot 12_date
+shot 13_picker
+shot 14_picked
+shot 15_between
+shot 16_add
+OK   返回到计算器 
+OK   税率有记住 
+shot 17_kept
+no crash 
+换算测试 全部通过
