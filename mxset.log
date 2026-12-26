@@ -1,0 +1,22 @@
+OK   打开就是 miuix 
+OK   miuix 默认数值 ['5', '60%', '70%']
+OK   反光默认 100 100
+shot 1_mx
+OK   反光能拉到 200 附近 181
+shot 2_shine
+OK   iOS 没有反光和同步 
+OK   iOS 默认数值 ['5', '40%', '50%']
+OK   iOS 折射改了 90%
+shot 3_ios
+OK   miuix 没被影响 ['5', '60%', '70%']
+OK   同步 iOS ['5', '40%', '90%']
+shot 4_same
+OK   关掉同步变回来 ['5', '60%', '70%']
+OK   重开还是 miuix 
+OK   反光记得住 181
+OK   换一圈样式还在 
+OK   连着换很多次 
+shot 5_after
+shot 6_calc
+no crash 
+miuix 玻璃 set 全部通过
