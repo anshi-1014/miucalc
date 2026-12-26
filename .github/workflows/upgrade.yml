@@ -11,7 +11,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Last release
@@ -29,7 +29,7 @@ jobs:
           profile: pixel_7
           disable-animations: false
           script: |
-            mkdir -p out && python3 -u ci/upgrade.py out last.apk signed.apk 2>&1 | tee out/upgrade.log
+            mkdir -p out && python3 -u ci/upgrade.py out last.apk signed.apk 2>&1 | tee out/upgrade.log; python3 -u ci/upkind.py out/kind last.apk signed.apk 2>&1 | tee out/upkind.log
       - name: Save output
         if: always()
         run: |

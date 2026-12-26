@@ -156,8 +156,8 @@ class GlassKit(thin: Bitmap, thick: Bitmap, size: IntSize, val dark: Boolean, pr
             val thin = bmp(soft(max(b * 1.2f, 2f)), w / 2, h / 2); val thick = bmp(soft(max(b * 1.8f, if (sheet) 18f else 7f)), w / 2, h / 2)
             if (canLiquid && look.wetKind == "miuix") {
                 // 弹窗后面有字，要模糊得多一点；卡片比按键多一点点
-                val soft = bmp(Frost.blur(two, w / 2, h / 2, max(b * 1.8f, if (sheet) 18f else 7f) / small), w / 2, h / 2); val far = Frost.blur(two, w / 2, h / 2, 34f / small)
-                return GlassKit(thin, thick, size, dark, density, mx = Mx(if (sheet) soft else fine, soft, far, w / 2, h / 2, size, dark, density, look.wetBend, look.wetClear, look.shine, sheet))
+                val far = Frost.blur(two, w / 2, h / 2, 34f / small); val soft = bmp(glaze(Frost.blur(two, w / 2, h / 2, max(b * 1.8f, if (sheet) 18f else 7f) / small), far, dark, look.wetClear, sheet), w / 2, h / 2)
+                return GlassKit(thin, thick, size, dark, density, mx = Mx(if (sheet) bmp(Frost.blur(px, w, h, 18f / cell), w, h) else fine, soft, far, w / 2, h / 2, size, dark, density, look.wetBend, look.wetClear, look.shine))
             }
             return GlassKit(thin, thick, size, dark, density, wet = if (canLiquid) Wet(fine, thin, thick, size, dark, density, look.wetBend, look.wetClear, Frost.haze(dark, look.wetClear, sheet)) else null)
         }
