@@ -1,0 +1,50 @@
+OK   有折射强度 
+shot 00_settings
+shot 01_calc
+OK   水滴里有字 light_0drop 0..252
+shot light_1set
+OK   水滴里有字 light_1seg 0..252
+OK   拖滑杆 3328 -> 3328
+shot light_3set
+shot light_4set
+shot light_5set
+OK   开关 3328 -> 3328
+OK   开关 3328 -> 3328
+shot light_6set
+shot light_7about
+shot light_7b
+OK   关于 3328 -> 3328
+shot light_8hist
+shot light_9vars
+shot light_10calc
+shot light_11conv
+shot light_12len
+shot light_13fin
+OK   换算 3328 -> 3328
+shot light_14land
+OK   横屏 3328 -> 3328
+OK   水滴里有字 dark_0drop 89..242
+shot dark_1set
+OK   水滴里有字 dark_1seg 98..240
+OK   拖滑杆 3328 -> 3328
+shot dark_3set
+shot dark_4set
+shot dark_5set
+OK   开关 3328 -> 3328
+OK   开关 3328 -> 3328
+shot dark_6set
+shot dark_7about
+shot dark_7b
+OK   关于 3328 -> 3328
+shot dark_8hist
+shot dark_9vars
+shot dark_10calc
+shot dark_11conv
+shot dark_12len
+shot dark_13fin
+OK   换算 3328 -> 3328
+shot dark_14land
+OK   横屏 3328 -> 3328
+闪退 0
+no crash 
+液态玻璃耐久 e 全部通过
