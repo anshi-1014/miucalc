@@ -77,7 +77,7 @@ class Mx(fine: Bitmap, soft: Bitmap, private val wide: IntArray, private val ww:
         val s = RuntimeShader(MX_SHADER).apply {
             setInputShader("bg", BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }); setFloatUniform("cell", size.width / b.width.toFloat(), size.height / b.height.toFloat())
             val e = shine / 50f; setFloatUniform("far", 200 * d); setFloatUniform("ior", 3f); setFloatUniform("mirror", .8f * e); setFloatUniform("light", e); setFloatUniform("glow", (shine / 100f - 1).coerceIn(0f, 1f)); setFloatUniform("bend", bend / 50f)
-            setFloatUniform("gamma", if (dark) 1.5f else 1f); setFloatUniform("dark", if (dark) 1f else 0f); setFloatUniform("sat", if (dark) 1.9f else 2f); setFloatUniform("lift", if (dark) .12f else .2f); setFloatUniform("under", if (dark) .9f else 1f); setFloatUniform("lamp", if (dark) 2.4f else 1.4f, if (dark) 1.6f else .8f)
+            setFloatUniform("gamma", if (dark) 1.5f else 1f); setFloatUniform("dark", if (dark) 1f else 0f); setFloatUniform("sat", if (sheet) 1.15f else if (dark) 1.9f else 2f); setFloatUniform("lift", if (dark) .12f else .2f); setFloatUniform("under", if (dark) .9f else 1f); setFloatUniform("lamp", if (dark) 2.4f else 1.4f, if (dark) 1.6f else .8f)
             setFloatUniform("lim", if (dark) (if (sheet) .24f else if (big) .34f else .42f) else if (sheet) .74f else if (big) .6f else .5f)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -89,7 +89,7 @@ class Mx(fine: Bitmap, soft: Bitmap, private val wide: IntArray, private val ww:
         val m = min(w, h) / 2; val e = min(20 * d, m * .95f); val l = lum(x + w / 2, y + h / 2); val u = sqrt(l) - .5f; val cr = .8f * (l + (1 - l) * (1.587f * u * u * u + .5f)); val grey = 1 - cr + l * cr
         val k = if (dark) .4f else (thin * .75f + .25f).coerceIn(0f, 1f); val base = if (dark) .06f else .9f
         val s = b.s; s.setFloatUniform("size", w, h); s.setFloatUniform("at", x, y); s.setFloatUniform("r", r); s.setFloatUniform("E", e); s.setFloatUniform("thick", max(26.7f * d, e)); s.setFloatUniform("open", if (open) 1f else 0f)
-        s.setFloatUniform("tone", grey + (base - grey) * k, (.8f * thin * cr * if (big) 1.12f else 1f).coerceIn(0f, if (sheet) .92f else 1f)); s.setFloatUniform("tint", (tint shr 16 and 255) / 255f, (tint shr 8 and 255) / 255f, (tint and 255) / 255f); s.setFloatUniform("ta", ta)
+        s.setFloatUniform("tone", grey + (base - grey) * k, (.8f * thin * cr * if (sheet) 1.4f else if (big) 1.12f else 1f).coerceIn(0f, if (sheet) .92f else 1f)); s.setFloatUniform("tint", (tint shr 16 and 255) / 255f, (tint shr 8 and 255) / 255f, (tint and 255) / 255f); s.setFloatUniform("ta", ta)
         b.paint.shader = s; c.drawRoundRect(0f, 0f, w, h, r, r, b.paint)
     }
     /** 在 (0,0) 画一块按键；左上角在壁纸的 (x, y)。tint 是按键自己的颜色，ta 是它有多浓 */

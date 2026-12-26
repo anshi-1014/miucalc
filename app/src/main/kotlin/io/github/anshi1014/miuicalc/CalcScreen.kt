@@ -1,6 +1,7 @@
 package io.github.anshi1014.miuicalc
 
 import android.graphics.Paint
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
@@ -185,7 +186,7 @@ fun TopBar(b: Board, dark: Boolean, onHistory: () -> Unit, onVars: () -> Unit, o
             }
             Box(Modifier.align(Alignment.Center)) { ModeSwitch(b, dark, (room - 208.dp).coerceIn(104.dp, 176.dp)) }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-                if (b.calcShown && b.bar == 0f) { val lone = b.wide && b.roomy; IconButton(onHistory, if (lone) fade.pane(Pane.PILL, pct = 100) else fade, enabled = on, backgroundColor = if (lone) clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh) else Color.Transparent, minHeight = if (lone) TOOL.dp else 46.dp, minWidth = if (lone) TOOL.dp else 46.dp) { Icon(Icons.Recent(), hist, Modifier.size(if (lone) 20.dp else 25.dp)) }; if (lone) Spacer(Modifier.width(6.dp)) }
+                val away by animateFloatAsState(if (b.bar == 0f) 1f else 0f, tween(180), label = "history"); if (b.calcShown && away > .01f) { val lone = b.wide && b.roomy; IconButton(onHistory, fade.graphicsLayer { alpha = away }.then(if (lone) Modifier.pane(Pane.PILL, pct = 100) else Modifier), enabled = on && b.bar == 0f, backgroundColor = if (lone) clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh) else Color.Transparent, minHeight = if (lone) TOOL.dp else 46.dp, minWidth = if (lone) TOOL.dp else 46.dp) { Icon(Icons.Recent(), hist, Modifier.size(if (lone) 20.dp else 25.dp)) }; if (lone) Spacer(Modifier.width(6.dp)) }
                 IconButton({ b.showPage(true) }, minHeight = 46.dp, minWidth = 46.dp) { Icon(Icons.Settings(), set, Modifier.size(25.dp)) }
             }
         }
@@ -226,26 +227,23 @@ private fun KeyView(b: Board, c: Cell, pal: Palette) {
 
 /**
  * 按钮组：撤销和重做合成一颗，历史记录单独一颗圆的，放在显示区上面。
- * 宽屏放进顶部一排，历史记录在右上角。矮的手机放不下，撤销和重做就照旧放在小横条左边，有得撤销才出现。
+ * 宽屏放进顶部一排，历史记录在右上角。键盘展开时显示区要留给算式，撤销和重做就回到小横条左边，有得撤销才出现。
  */
 @Composable
 private fun Tools(b: Board, pal: Palette, onHistory: () -> Unit) {
-    val s = b.s; val top = b.wide && b.roomy; val group = b.bar > 0f || top; val can = !s.editing && (group || s.canUndo || s.canRedo)
-    val a by animateFloatAsState(if (can) 1f else 0f, label = "undo"); val again by animateFloatAsState(if (s.canRedo && can) 1f else 0f, label = "redo"); if (!can && a < .01f) return
-    if (!group) {
-        Row(Modifier.offset { b.flow; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
-            Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can, a, pal) { b.undo() }
-            if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && can, again, pal) { b.redo() }
-        }
-        return
-    }
-    Row(Modifier.offset { b.flow; if (top) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + (b.head - TOOL) / 2) * density).roundToInt()) else IntOffset((14 * density).roundToInt(), ((b.insTop + b.head) * density).roundToInt()) }.graphicsLayer { alpha = a }, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        val w = if (top) 43.dp else 47.dp; Bubble(listOf(Btn(rememberVectorPainter(Icons.Undo), tr("撤销", "Undo"), s.canUndo && can) { b.undo() }, Btn(rememberVectorPainter(Icons.Redo), tr("重做", "Redo"), s.canRedo && can) { b.redo() }), w)
-        if (!top) Bubble(listOf(Btn(Icons.Recent(), tr("历史记录", "History"), can) { onHistory() }), TOOL.dp)
-    }
+    val s = b.s; val top = b.wide && b.roomy; val group = b.bar > 0f || top; val some = s.canUndo || s.canRedo
+    val a by animateFloatAsState(if (group && !s.editing) 1f else 0f, tween(180), label = "group"); val m by animateFloatAsState(if (!group && !s.editing && some) 1f else 0f, tween(180), label = "undo"); val again by animateFloatAsState(if (!group && !s.editing && s.canRedo) 1f else 0f, label = "redo")
+    if (m > .01f) { val on = !group && !s.editing; Row(Modifier.offset { b.flow; val k = b.lcd.v.coerceIn(0f, 1f); IntOffset(((10 + 6 * k) * density).roundToInt(), ((b.padTop - 5 + (b.insTop + 61 - b.padTop + 5) * k) * density).roundToInt()) }) {
+        Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && on, m, pal) { b.undo() }
+        if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && on, again, pal) { b.redo() }
+    } }
+    if (a > .01f) { val on = group && !s.editing; Row(Modifier.offset { b.flow; if (top) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + (b.head - TOOL) / 2) * density).roundToInt()) else IntOffset((14 * density).roundToInt(), ((b.insTop + b.head) * density).roundToInt()) }.graphicsLayer { alpha = a }, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        val w = if (top) 43.dp else 47.dp; Bubble(listOf(Btn(rememberVectorPainter(Icons.Undo), tr("撤销", "Undo"), s.canUndo && on) { b.undo() }, Btn(rememberVectorPainter(Icons.Redo), tr("重做", "Redo"), s.canRedo && on) { b.redo() }), w)
+        if (!top) Bubble(listOf(Btn(Icons.Recent(), tr("历史记录", "History"), on, false) { onHistory() }), TOOL.dp)
+    } }
 }
 private const val TOOL = 36
-private class Btn(val icon: androidx.compose.ui.graphics.painter.Painter, val name: String, val on: Boolean, val act: () -> Unit)
+private class Btn(val icon: androidx.compose.ui.graphics.painter.Painter, val name: String, val on: Boolean, val fade: Boolean = true, val act: () -> Unit)
 /** 一颗玻璃，里面有一个或几个按钮。按哪一个，那一格稍微变暗，整颗一起往里收；iOS 玻璃是鼓起来 */
 @Composable
 private fun Bubble(tools: List<Btn>, w: androidx.compose.ui.unit.Dp) {
@@ -253,7 +251,7 @@ private fun Bubble(tools: List<Btn>, w: androidx.compose.ui.unit.Dp) {
     val down = touch.map { it.collectIsPressedAsState().value }; val p = pressed(down.any { it }, ios)
     Row(Modifier.graphicsLayer { if (ios) { val z = swell(size.height / density, p.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, p.value); scaleY = Press.tall(p.value) } }.spot(pct = 100).pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh))) {
         tools.forEachIndexed { i, t ->
-            val dim by animateFloatAsState(if (t.on) 1f else .3f, label = "dim"); val lit = pressed(down[i])
+            val dim by animateFloatAsState(if (t.on || !t.fade) 1f else .3f, label = "dim"); val lit = pressed(down[i])
             Box(Modifier.size(w, TOOL.dp).drawBehind { if (lit.value > .01f) drawRect(if (dark || ios) Color.White else Color.Black, alpha = (if (ios) .22f else .1f) * lit.value) }.clickable(touch[i], null, enabled = t.on, role = Role.Button, onClick = t.act).then(if (t.on) Modifier.semantics { contentDescription = t.name } else Modifier), contentAlignment = Alignment.Center) { Icon(t.icon, null, Modifier.size(20.dp).graphicsLayer { alpha = dim }, MiuixTheme.colorScheme.onBackground) }
         }
     }

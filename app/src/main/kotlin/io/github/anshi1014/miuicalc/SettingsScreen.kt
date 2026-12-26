@@ -131,7 +131,7 @@ fun SettingsScreen(b: Board, pal: Palette, tone: Int?, calm: Look, aim: Look, se
                     Group(tr("样式", "Style")) {
                         Pick(b, null, listOf("flat" to tr("扁平", "Flat"), "glass" to tr("玻璃", "Glass")), l.skin) { set(l.copy(skin = it), false) }
                         Fold(!calm.isGlass) { Toggle(l.frost, { set(l.copy(frost = it), false) }, tr("高级材质", "Advanced textures"), summary = tr("卡片、弹窗和标题栏用高斯模糊", "Blur behind cards, sheets and the title bar")) }
-                        if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("整个界面的边缘都会折射背景", "Edges bend the background throughout the app")) }
+                        if (canLiquid) Fold(calm.isGlass) { Toggle(l.liquid, { set(l.copy(liquid = it), false) }, tr("液态玻璃", "Liquid glass"), summary = tr("边缘会折射背景。需要安卓 13 以上，有些手机可能会卡顿", "Edges bend the background. Needs Android 13 or later and may lag on some phones")) }
                         Fold(calm.wet) { Pick(b, null, listOf("miuix" to "miuix", "ios" to "iOS"), l.kind) { set(l.copy(kind = it), false) } }
                         Fold(calm.wetKind == "miuix") { Toggle(l.same, { set(l.copy(same = it), false) }, tr("同步 iOS 玻璃的设置", "Use the iOS glass settings"), summary = tr("模糊、通透度和折射两边一起变", "Shares blur, clarity and refraction")) }
                         Fold(calm.isGlass || calm.frost) {
