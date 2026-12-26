@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -239,15 +240,15 @@ private fun Tools(b: Board, pal: Palette, onHistory: () -> Unit) {
         return
     }
     Row(Modifier.offset { b.flow; if (top) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + (b.head - TOOL) / 2) * density).roundToInt()) else IntOffset((14 * density).roundToInt(), ((b.insTop + b.head) * density).roundToInt()) }.graphicsLayer { alpha = a }, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        val w = if (top) 43.dp else 47.dp; Bubble(listOf(Tool(Icons.Undo, tr("撤销", "Undo"), s.canUndo && can) { b.undo() }, Tool(Icons.Redo, tr("重做", "Redo"), s.canRedo && can) { b.redo() }), w)
-        if (!top) Bubble(listOf(Tool(Icons.Recent(), tr("历史记录", "History"), can) { onHistory() }), TOOL.dp)
+        val w = if (top) 43.dp else 47.dp; Bubble(listOf(Btn(rememberVectorPainter(Icons.Undo), tr("撤销", "Undo"), s.canUndo && can) { b.undo() }, Btn(rememberVectorPainter(Icons.Redo), tr("重做", "Redo"), s.canRedo && can) { b.redo() }), w)
+        if (!top) Bubble(listOf(Btn(Icons.Recent(), tr("历史记录", "History"), can) { onHistory() }), TOOL.dp)
     }
 }
 private const val TOOL = 36
-private class Tool(val icon: androidx.compose.ui.graphics.vector.ImageVector, val name: String, val on: Boolean, val act: () -> Unit)
+private class Btn(val icon: androidx.compose.ui.graphics.painter.Painter, val name: String, val on: Boolean, val act: () -> Unit)
 /** 一颗玻璃，里面有一个或几个按钮。按哪一个，那一格稍微变暗，整颗一起往里收；iOS 玻璃是鼓起来 */
 @Composable
-private fun Bubble(tools: List<Tool>, w: androidx.compose.ui.unit.Dp) {
+private fun Bubble(tools: List<Btn>, w: androidx.compose.ui.unit.Dp) {
     val kit = LocalPage.current?.kit; val ios = kit?.wet != null; val dark = MiuixTheme.colorScheme.onBackground.red > .5f; val touch = remember(tools.size) { List(tools.size) { androidx.compose.foundation.interaction.MutableInteractionSource() } }
     val down = touch.map { it.collectIsPressedAsState().value }; val p = pressed(down.any { it }, ios)
     Row(Modifier.graphicsLayer { if (ios) { val z = swell(size.height / density, p.value); scaleX = z; scaleY = z } else { scaleX = Press.wide(size.width / density, p.value); scaleY = Press.tall(p.value) } }.spot(pct = 100).pane(Pane.PILL, pct = 100).clip(CircleShape).background(clearIfGlass(MiuixTheme.colorScheme.surfaceContainerHigh))) {
