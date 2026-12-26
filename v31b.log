@@ -1,0 +1,51 @@
+== 重做
+shot 20_redo
+OK   重做一步 ['1+2 = 3', 'Fraction', 'Square', 'Square root']
+OK   重做完就没有了 
+OK   新输入后不能重做 
+== 历史记录
+OK   空的 
+OK   空的没有清空 
+shot 21_empty
+shot 22_history
+shot 23_swiping
+OK   拉回来就不删 
+OK   左滑删除 
+OK   不见了 
+OK   撤销回来 
+OK   连删两条 
+shot 24_restored
+OK   撤销都回来 
+OK   右滑置顶 
+shot 25_pinned
+OK   先问 
+shot 26_ask
+OK   取消不删 
+OK   清空留下置顶 ['History', 'Pinned', '1+1', '=2', 'Deleted 3 entries', 'Undo']
+OK   清空也能撤销 
+OK   按返回等于取消 
+OK   提示会自己消失 
+OK   只剩置顶就没有清空 
+OK   重开还在置顶 
+OK   取消置顶 
+OK   点了可以编辑 
+== 汇率
+shot 30_money
+OK   四种货币 {'SGD': 3.2014, 'USD': 4.1606, 'CNY': 0.62222}
+OK   写明日期 ['Rates from 2026-12-27. Pull down to update', 'These are reference rates. Banks and money changers will differ.']
+OK   100 马币换新元 [100.0, 31.24, 24.03, 160.71, 7.0, 8.0, 9.0, 4.0, 5.0, 6.0, 1.0, 2.0, 3.0, 0.0, 0.0]
+OK   点新元就用新元输入 [32.01, 10.0, 7.69, 51.45, 7.0, 8.0, 9.0, 4.0, 5.0, 6.0, 1.0, 2.0, 3.0, 0.0, 0.0]
+shot 31_sgd
+shot 32_next
+shot 33_pick
+shot 34_search
+OK   勾选 ['Back', 'Currency', 'Malaysian Ringgit', '1 MYR = 0.24035 USD', '32.01', 'Singapore Dollar', '1 SGD = 0.76947 USD', '10.00', 'US Dollar', 'USD', '7.69', 'Japanese Yen', '1 JPY = 0.0061747 USD', '1246.15', 'Choose currencies', 'Rates from 2026-12-27. Pull down to update', 'These are reference rates. Banks and money changers will differ.', '7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', 'Decimal point', 'Delete', 'Clear all', 'Next field']
+shot 35_picked
+shot 36_pull
+shot 38_after
+OK   别的换算照旧 
+OK   没网用上次的 
+OK   没网会说明 ['Offline. Using rates from 2026-12-27. Pull down to try again', 'These are reference rates. Banks and money changers will differ.']
+shot 39_offline
+no crash 
+3.1 测试 b 全部通过
