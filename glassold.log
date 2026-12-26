@@ -1,0 +1,80 @@
+shot 01_flat
+   速度 扁平 {'Total frames rendered': '92', '50th percentile': '81ms', '90th percentile': '101ms', '50th gpu percentile': '?', '90th gpu percentile': '?'}
+shot 02_flat_settings
+shot 03_glass
+   速度 玻璃 {'Total frames rendered': '68', '50th percentile': '117ms', '90th percentile': '150ms', '50th gpu percentile': '?', '90th gpu percentile': '?'}
+shot 04_open
+OK   重开后还是玻璃 
+shot 06_reopen
+shot 10_convert
+shot 10_length
+shot 10_settings
+shot 10_settings2
+shot 10_about
+shot 10_history
+shot 07_dark
+shot 20_convert
+shot 20_length
+shot 20_settings
+shot 20_settings2
+shot 20_about
+shot 20_history
+shot 08_classic_dark
+shot 09_classic
+== 检查更新
+OK   版本 
+OK   自动检查 
+shot 20_about
+OK   手动检查 ["Couldn't check. Check your connection and try again"]
+shot 21_checked
+OK   没网时会说明 
+shot 22_offline
+shot 40_flat_again
+   --- 系统记录
+    12-26 16:32:40.219  1610  1999 I am_kill : [0,2061,com.android.settings,906,empty #17]
+    12-26 16:32:40.268  1610  1938 I am_proc_died: [0,2061,com.android.settings,906,17]
+    12-26 16:32:40.488  1610  1975 I am_kill : [0,3268,com.android.camera2,906,empty #17]
+    12-26 16:32:40.568  1610  1975 I am_proc_died: [0,3268,com.android.camera2,906,17]
+    12-26 16:32:41.220  1610  3119 I am_kill : [0,3297,com.android.contacts,906,empty #17]
+    12-26 16:32:41.268  1610  1938 I am_proc_died: [0,3297,com.android.contacts,906,17]
+    12-26 16:32:41.871  1610  3119 I am_kill : [0,2780,com.android.managedprovisioning,906,empty #17]
+    12-26 16:32:41.908  1610  1786 I am_proc_died: [0,2780,com.android.managedprovisioning,906,17]
+    12-26 16:32:42.183  1610  3805 I am_kill : [0,3464,com.google.android.apps.wallpaper,906,empty #17]
+    12-26 16:32:42.198  1610  1665 I am_kill : [0,3168,com.google.android.gm,902,change com.google.android.gm]
+    12-26 16:32:42.239  1610  1991 I am_proc_died: [0,3464,com.google.android.apps.wallpaper,906,17]
+    12-26 16:32:52.287  1610  1665 I am_kill : [0,3630,com.google.android.videos,900,change com.google.android.videos]
+    12-26 16:32:52.293  1610  1665 I am_kill : [0,3335,com.google.android.apps.maps,902,change com.google.android.apps.maps]
+    12-26 16:32:52.298  1610  1665 I am_kill : [0,3682,com.google.android.youtube,100,change com.google.android.youtube]
+    12-26 16:33:04.312  1610  3136 I am_kill : [0,3543,com.google.android.onetimeinitializer,906,empty #17]
+    12-26 16:33:04.365  1610  4744 I am_proc_died: [0,3543,com.google.android.onetimeinitializer,906,17]
+    12-26 16:33:07.121  1610  3119 I am_kill : [0,3536,com.android.chrome,906,empty #17]
+    12-26 16:33:07.165  1610  3119 I am_proc_died: [0,3536,com.android.chrome,906,17]
+    12-26 16:33:08.665  1610  3947 I am_kill : [0,3815,com.android.cellbroadcastreceiver,906,empty #17]
+    12-26 16:33:08.667  1610  3947 I am_kill : [0,3140,com.google.process.gapps,906,empty #18]
+    12-26 16:33:08.667  1610  3947 I am_kill : [0,3574,com.google.android.packageinstaller,906,empty #19]
+    12-26 16:33:08.715  1610  3947 I am_proc_died: [0,3815,com.android.cellbroadcastreceiver,906,17]
+    12-26 16:33:08.720  1610  1975 I am_proc_died: [0,3140,com.google.process.gapps,906,17]
+    12-26 16:33:08.735  1610  3947 I am_proc_died: [0,3574,com.google.android.packageinstaller,906,17]
+    12-26 16:33:13.795  1610  4274 I am_kill : [0,3100,com.android.defcontainer,906,empty #17]
+    12-26 16:33:13.815  1610  4274 I am_proc_died: [0,3100,com.android.defcontainer,906,17]
+    12-26 16:33:19.796  1610  1643 I am_kill : [0,3965,com.google.android.gms.ui,906,empty #17]
+    12-26 16:33:19.818  1610  1786 I am_proc_died: [0,3965,com.google.android.gms.ui,906,17]
+    12-26 16:33:26.587  1610  4608 I am_kill : [0,2737,com.google.android.partnersetup,906,empty #17]
+    12-26 16:33:26.615  1610  4608 I am_proc_died: [0,2737,com.google.android.partnersetup,906,17]
+    12-26 16:33:32.257  1610  4608 I am_kill : [0,3931,com.google.android.gm,906,empty #17]
+    12-26 16:33:32.285  1610  4279 I am_proc_died: [0,3931,com.google.android.gm,906,17]
+    12-26 16:33:33.376  1610  1621 I am_kill : [0,4418,com.android.documentsui,906,empty #17]
+    12-26 16:33:33.405  1610  3805 I am_proc_died: [0,4418,com.android.documentsui,906,17]
+    12-26 16:33:36.900  1610  1621 I am_kill : [0,4439,com.android.externalstorage,906,empty #17]
+    12-26 16:33:36.925  1610  2004 I am_proc_died: [0,4439,com.android.externalstorage,906,17]
+    12-26 16:33:39.864  1610  2004 I am_kill : [0,4460,com.android.mtp,906,empty #17]
+    12-26 16:33:39.905  1610  4279 I am_proc_died: [0,4460,com.android.mtp,906,17]
+    12-26 16:34:07.393  1610  1786 I am_kill : [0,4360,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc]
+    12-26 16:35:16.955  1610  1938 I am_kill : [0,4511,com.google.android.apps.maps,906,empty #17]
+    12-26 16:35:16.995  1610  3901 I am_proc_died: [0,4511,com.google.android.apps.maps,906,17]
+    12-26 16:38:26.303  1610  2004 I am_kill : [0,2294,com.google.android.deskclock,906,empty #17]
+    12-26 16:38:26.355  1610  2004 I am_proc_died: [0,2294,com.google.android.deskclock,906,17]
+    12-26 16:42:51.672  9726  9726 E AndroidRuntime: *** FATAL EXCEPTION IN SYSTEM PROCESS: main
+    12-26 16:43:15.139  9814  9814 E AndroidRuntime: *** FATAL EXCEPTION IN SYSTEM PROCESS: main
+no crash 
+试用版测试 全部通过
