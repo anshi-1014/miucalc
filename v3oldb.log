@@ -1,0 +1,14 @@
+shot 10_walls
+== 预设
+shot 11_preview
+OK   有取消和确认 
+OK   取消不会换 
+OK   预览按返回是取消 
+shot 12_Ocean
+OK   Ocean 套用了 
+shot 12_Mint
+OK   Mint 套用了 
+shot 12_Violet
+OK   Violet 套用了 
+no crash 
+3.0 测试 b 全部通过
