@@ -1,0 +1,39 @@
+shot 01_flat
+   速度 扁平 {'Total frames rendered': '66', '50th percentile': '89ms', '90th percentile': '200ms', '50th gpu percentile': '20ms', '90th gpu percentile': '4950ms'}
+shot 02_flat_settings
+shot 03_glass
+   速度 玻璃 {'Total frames rendered': '51', '50th percentile': '105ms', '90th percentile': '250ms', '50th gpu percentile': '4950ms', '90th gpu percentile': '4950ms'}
+shot 04_open
+OK   重开后还是玻璃 
+shot 06_reopen
+shot 10_convert
+shot 10_length
+shot 10_settings
+shot 10_settings2
+shot 10_about
+shot 10_history
+   --- 系统记录
+    12-26 16:32:46.048   133   133 I lowmemorykiller: lmkd data connection established
+    12-26 16:32:54.612   520   892 I am_proc_died: [0,950,WebViewLoader-x86_64,-700,0]
+    12-26 16:33:05.656   520   622 I WindowManager: ANR in ActivityRecord{672971f u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}.  Reason: Input dispatching timed out (Application does not have a focused window)
+    12-26 16:33:05.729   520  2720 I am_anr  : [0,1087,com.google.android.apps.nexuslauncher,885767749,Input dispatching timed out (Application does not have a focused window)]
+    12-26 16:33:14.126   520  2720 E ActivityManager: ANR in com.google.android.apps.nexuslauncher (com.google.android.apps.nexuslauncher/.NexusLauncherActivity)
+    12-26 16:33:14.285   520   540 I am_kill : [0,1087,com.google.android.apps.nexuslauncher,0,user request after error]
+    12-26 16:33:14.633   520  1914 I am_proc_died: [0,1087,com.google.android.apps.nexuslauncher,0,2]
+    12-26 16:33:22.644   520   574 I am_kill : [0,3767,com.android.intentresolver,0,change com.android.intentresolver]
+    12-26 16:33:23.062   520   574 I am_kill : [0,3790,com.android.nfc,905,change com.android.nfc]
+    12-26 16:33:26.435   520   574 I am_kill : [0,4060,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 16:33:52.932   520   574 I am_kill : [0,2647,com.google.android.gm,0,change com.google.android.gm]
+    12-26 16:33:56.569   520   574 I am_kill : [0,4109,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 16:34:05.740   133   133 I lowmemorykiller: lmkd data connection established
+    12-26 16:34:05.771   133   133 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 16:34:05.771   133   133 I lowmemorykiller: Properties reinitilized
+    12-26 16:34:05.771  5587  5587 I lowmemorykiller: lmkd updated properties successfully
+    12-26 16:34:05.772   133   133 I lowmemorykiller: lmkd data connection dropped
+    12-26 16:34:05.772   133   133 I lowmemorykiller: closing lmkd data connection
+    12-26 16:34:08.214   520  2513 I am_proc_died: [0,1453,com.google.android.gms,0,5]
+    12-26 16:34:08.240   520   890 I am_proc_died: [0,1402,com.google.android.gms.persistent,0,5]
+    12-26 16:34:08.552   520  1914 I am_proc_died: [0,4342,com.google.android.gms.ui,0,10]
+    12-26 16:35:00.391   520  2388 I am_kill : [0,3470,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc due to from pid 6572]
+no crash 
+试用版测试 全部通过
