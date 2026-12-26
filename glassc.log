@@ -1,0 +1,55 @@
+== 检查更新
+OK   版本 
+OK   自动检查 
+shot 20_about
+OK   手动检查 ['You have the latest version']
+shot 21_checked
+OK   没网时会说明 
+shot 22_offline
+shot 40_flat_again
+Performing Streamed Install
+Success
+OK   打开就提示新版本 Update available: 4.0.0
+shot 30_hint
+OK   提示不挡计算 
+OK   更新内容 
+shot 31_notes
+OK   去下载会开浏览器 topResumedActivity=ActivityRecord{c333ca5 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t10}
+OK   没处理会再提示 
+OK   跳过就不见 
+OK   跳过后不再提示 
+   --- 系统记录
+    12-26 16:32:35.635   132   132 I lowmemorykiller: lmkd data connection established
+    12-26 16:32:48.274   521   929 I am_proc_died: [0,961,WebViewLoader-x86_64,-700,0]
+    12-26 16:33:24.199   521   575 I am_kill : [0,3816,com.android.intentresolver,925,change com.android.intentresolver]
+    12-26 16:33:24.203   521   575 I am_kill : [0,3843,com.android.nfc,905,change com.android.nfc]
+    12-26 16:33:25.163   521   575 I am_kill : [0,2079,com.google.android.gm,0,change com.google.android.gm]
+    12-26 16:33:27.943   521   575 I am_kill : [0,4105,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 16:34:09.119   521   575 I am_kill : [0,4176,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 16:34:15.453   132   132 I lowmemorykiller: lmkd data connection established
+    12-26 16:34:15.490   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 16:34:15.490   132   132 I lowmemorykiller: Properties reinitilized
+    12-26 16:34:15.491  5485  5485 I lowmemorykiller: lmkd updated properties successfully
+    12-26 16:34:15.491   132   132 I lowmemorykiller: lmkd data connection dropped
+    12-26 16:34:15.491   132   132 I lowmemorykiller: closing lmkd data connection
+    12-26 16:34:20.832   521   929 I am_proc_died: [0,1472,com.google.android.gms,0,5]
+    12-26 16:34:20.857   521   596 I am_proc_died: [0,1421,com.google.android.gms.persistent,0,5]
+    12-26 16:34:21.387   521   595 I am_proc_died: [0,4499,com.google.android.gms.ui,0,10]
+    12-26 16:37:21.501   132   132 I lowmemorykiller: lmkd data connection established
+    12-26 16:37:21.530   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 16:37:21.530   132   132 I lowmemorykiller: Properties reinitilized
+    12-26 16:37:21.531  7443  7443 I lowmemorykiller: lmkd updated properties successfully
+    12-26 16:37:21.531   132   132 I lowmemorykiller: lmkd data connection dropped
+    12-26 16:37:21.531   132   132 I lowmemorykiller: closing lmkd data connection
+    12-26 16:37:40.463   521   551 I am_kill : [0,3339,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc due to installPackageLI]
+    12-26 16:37:41.738   521   595 I am_proc_died: [0,1072,com.android.settings,995,8]
+    12-26 16:37:43.927   521   595 I am_proc_died: [0,3076,com.android.externalstorage,999,19]
+    12-26 16:38:33.149   521  2009 I am_kill : [0,8157,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1,0,isolated not needed]
+    12-26 16:38:33.177   521  2009 I am_proc_died: [0,8157,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1,0,10]
+    12-26 16:38:33.211   521  2009 I am_kill : [0,8166,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2,0,isolated not needed]
+    12-26 16:38:33.225   521  2460 I am_proc_died: [0,8166,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2,0,10]
+    12-26 16:38:33.268   521  2009 I am_kill : [0,8187,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:3,0,isolated not needed]
+    12-26 16:38:33.277   521  2009 I am_proc_died: [0,8187,com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:3,0,10]
+    12-26 16:38:37.138   521   595 I am_kill : [0,7639,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc due to from pid 8236]
+no crash 
+试用版测试 全部通过
