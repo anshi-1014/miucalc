@@ -1,0 +1,35 @@
+shot 01_home
+OK   长按进入自定义 
+== 外框
+OK   外框选项 
+shot 05_round
+shot 06_square
+OK   圆角调到最小 2%
+shot 07_none
+OK   无框没有圆角滑杆 
+shot 08_panel
+OK   整块有自己的圆角 
+OK   有框的圆角还记得 
+shot 09_hide_0
+   外框选项在 1088
+shot 09_hide_1
+   外框选项在 1088
+shot 09_hide_2
+   外框选项在 856
+OK   少三个收一行 1088 [74, 856, 284, 908]
+shot 10_panel_done
+OK   退出后没有选项 
+shot 11_reopen
+OK   重开还记得 
+shot 11_short
+OK   按不够久是打开 ['Back', 'Length', 'Centimetre', 'cm', '1', 'Inch']
+OK   按空白处也进入 
+OK   恢复默认 
+OK   外框也恢复 
+shot 12_reset
+OK   放回去 
+OK   返回是离开自定义 
+shot 13_dark
+shot 14_tool
+no crash 
+3.1 测试 a 全部通过
