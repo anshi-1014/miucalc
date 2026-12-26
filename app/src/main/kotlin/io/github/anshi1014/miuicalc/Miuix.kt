@@ -93,7 +93,12 @@ class Mx(fine: Bitmap, soft: Bitmap, private val wide: IntArray, private val ww:
         b.paint.shader = s; c.drawRoundRect(0f, 0f, w, h, r, r, b.paint)
     }
     /** 在 (0,0) 画一块按键；左上角在壁纸的 (x, y)。tint 是按键自己的颜色，ta 是它有多浓 */
-    fun draw(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, tint: Int = 0, ta: Float = 0f) { if (w >= 1 && h >= 1) paint(key, c, x, y, w, h, min(r, min(w, h) / 2), false, false, tint, ta) }
+    fun draw(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, tint: Int = 0, ta: Float = 0f) {
+        if (w < 1 || h < 1) return
+        // 浅色时玻璃偏白，经典样式的深灰键要浓一点，上面的白字才清楚
+        val deep = !dark && ta > .5f && (tint shr 16 and 255) * .2126f + (tint shr 8 and 255) * .7152f + (tint and 255) * .0722f < 90
+        paint(key, c, x, y, w, h, min(r, min(w, h) / 2), false, false, tint, if (deep) ta + (1 - ta) * .5f else ta)
+    }
     /** 卡片、弹窗、图标和小按钮；open 只画一圈边 */
     fun slab(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, big: Boolean, open: Boolean = false) { if (w >= 1 && h >= 1) paint(if (big) card else key, c, x, y, w, h, min(r, min(w, h) / 2), big, open, 0, 0f) }
 }
