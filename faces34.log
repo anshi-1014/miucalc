@@ -1,0 +1,31 @@
+一开始 ['MainActivity'] 1 activities found:
+  Activity #0:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    io.github.anshi1014.miuicalc/.MainActivity
+
+shot 1_row
+OK   没触发彩蛋看不到隐藏款 
+OK   隐藏款没出现 
+shot 2_IconWhite
+OK   换成 IconWhite ['IconWhite']
+shot 3_home_IconWhite
+OK   没有被关掉 
+shot 4_again_IconWhite
+shot 2_IconOrange
+OK   换成 IconOrange ['IconOrange']
+shot 3_home_IconOrange
+OK   没有被关掉 
+shot 4_again_IconOrange
+OK   换回原本 ['MainActivity']
+shot 5_egg
+shot 6_hidden
+OK   隐藏款出现了 
+OK   换成隐藏款 ['IconEgg']
+shot 7_home_egg
+shot 8_sys
+shot 8_sys_green
+shot 8_sys_pink
+shot 8_sys_dark
+shot 9_calc_dark
+no crash 
+图标和系统取色 全部通过
