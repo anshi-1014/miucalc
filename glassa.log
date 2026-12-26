@@ -1,0 +1,62 @@
+shot 01_flat
+   速度 扁平 {'Total frames rendered': '63', '50th percentile': '105ms', '90th percentile': '150ms', '50th gpu percentile': '19ms', '90th gpu percentile': '4950ms'}
+shot 02_flat_settings
+shot 03_glass
+   速度 玻璃 {'Total frames rendered': '57', '50th percentile': '113ms', '90th percentile': '250ms', '50th gpu percentile': '4950ms', '90th gpu percentile': '4950ms'}
+shot 04_open
+OK   重开后还是玻璃 
+shot 06_reopen
+shot 10_convert
+shot 10_length
+shot 10_settings
+shot 10_settings2
+shot 10_about
+shot 10_history
+   --- 系统记录
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #13 pc 0000000000437b1a  /product/priv-app/Velvet/Velvet.apk (com.google.android.libraries.web.webview.i.a.a.a.invokeSuspend+10)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #14 pc 000000000036fa88  /apex/com.android.art/lib64/libart.so (nterp_helper+3736) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #15 pc 00000000000da95e  /product/priv-app/Velvet/Velvet.apk (i.c.b.a.a.resumeWith+26)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #16 pc 00000000003707e5  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #17 pc 0000000000147c9c  /product/priv-app/Velvet/Velvet.apk (kotlinx.coroutines.bk.run+216)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #18 pc 00000000003707e5  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #19 pc 0000000000504188  /product/priv-app/Velvet/Velvet.apk (com.google.apps.tiktok.coroutines.f.run+4)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #20 pc 00000000003707e5  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #21 pc 00000000003bcef0  /product/priv-app/Velvet/Velvet.apk (com.google.android.libraries.i.ae.run+4)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #22 pc 00000000002f2a29  /system/framework/x86_64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+857) (BuildId: c78b6b6270062f2e659e76e5f8dac6d757f47ca6)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #23 pc 00000000002ef4f4  /system/framework/x86_64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+68) (BuildId: c78b6b6270062f2e659e76e5f8dac6d757f47ca6)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #24 pc 000000000037084a  /apex/com.android.art/lib64/libart.so (nterp_helper+7258) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #25 pc 00000000003c058a  /product/priv-app/Velvet/Velvet.apk (com.google.android.libraries.i.k.run+14)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #26 pc 00000000003707e5  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #27 pc 00000000003c0a5e  /product/priv-app/Velvet/Velvet.apk (com.google.android.libraries.i.p.run+46)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #28 pc 0000000000175324  /system/framework/x86_64/boot.oat (java.lang.Thread.run+84) (BuildId: c78b6b6270062f2e659e76e5f8dac6d757f47ca6)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #29 pc 00000000003784c4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+756) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.430  2899  2899 F DEBUG   :       #30 pc 00000000003c535c  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+204) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.431  2899  2899 F DEBUG   :       #31 pc 0000000000853176  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1510) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+    12-26 18:42:10.431  2899  2899 F DEBUG   :       #32 pc 00000000000cd06a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58) (BuildId: fa337969c798946280caa45e2d71a2e7)
+    12-26 18:42:10.431  2899  2899 F DEBUG   :       #33 pc 0000000000062d88  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+56) (BuildId: fa337969c798946280caa45e2d71a2e7)
+    12-26 18:42:10.530   520  3378 I am_crash: [520,0,com.google.android.googlequicksearchbox:search,953925189,Native crash,Illegal instruction,unknown,0,0]
+    12-26 18:42:10.707   520  1825 I am_proc_died: [0,1762,com.google.android.googlequicksearchbox:search,100,3]
+    12-26 18:42:22.420   520   573 I am_kill : [0,3991,com.android.intentresolver,0,change com.android.intentresolver]
+    12-26 18:42:22.693   520   573 I am_kill : [0,4014,com.android.nfc,905,change com.android.nfc]
+    12-26 18:42:23.447   520   573 I am_kill : [0,2305,com.google.android.gm,0,change com.google.android.gm]
+    12-26 18:42:24.707   520   573 I am_kill : [0,3858,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:42:48.796   520   573 I am_kill : [0,4281,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+    12-26 18:43:00.183   132   132 I lowmemorykiller: lmkd data connection established
+    12-26 18:43:00.211   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:43:00.211   132   132 I lowmemorykiller: Properties reinitilized
+    12-26 18:43:00.211  5588  5588 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:43:00.211   132   132 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:43:00.211   132   132 I lowmemorykiller: closing lmkd data connection
+    12-26 18:43:03.320   520  1831 I am_proc_died: [0,1449,com.google.android.gms,0,5]
+    12-26 18:43:03.358   520  1832 I am_proc_died: [0,1398,com.google.android.gms.persistent,0,5]
+    12-26 18:43:04.562   520  1832 I am_proc_died: [0,4574,com.google.android.gms.ui,0,10]
+    12-26 18:43:55.117   520  2658 I am_kill : [0,3262,io.github.anshi1014.miuicalc,0,stop io.github.anshi1014.miuicalc due to from pid 6606]
+    12-26 18:43:56.364   520  1831 I am_proc_died: [0,1043,com.android.settings,999,8]
+    12-26 18:46:37.287   132   132 I lowmemorykiller: lmkd data connection established
+    12-26 18:46:37.315   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+    12-26 18:46:37.315   132   132 I lowmemorykiller: Properties reinitilized
+    12-26 18:46:37.315  7850  7850 I lowmemorykiller: lmkd updated properties successfully
+    12-26 18:46:37.315   132   132 I lowmemorykiller: lmkd data connection dropped
+    12-26 18:46:37.315   132   132 I lowmemorykiller: closing lmkd data connection
+no crash 
+试用版测试 全部通过
