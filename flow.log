@@ -1,0 +1,29 @@
+速度 ['100%', '50%', '22%']
+shot k1_glass_end
+OK   k1_glass 没有重开 
+shot k2_flip_end
+OK   k2_flip 没有重开 
+OK   最后是玻璃 
+shot k3_liquid_end
+OK   k3_liquid 没有重开 
+shot k3b_dark_end
+OK   k3b_dark 没有重开 
+shot k3c_drag_end
+OK   k3c_drag 没有重开 
+shot k4_colours_end
+OK   k4_colours 没有重开 
+shot k5_dark_end
+OK   k5_dark 没有重开 
+shot k5b_light_end
+OK   k5b_light 没有重开 
+shot k6_scroll_end
+OK   k6_scroll 没有重开 
+shot k7_back_end
+OK   k7_back 没有重开 
+OK   回到计算 
+shot k8_drag_end
+OK   k8_drag 没有重开 
+OK   拖到玻璃 
+OK   没有重开 
+no crash 
+过渡动画 flow 全部通过
