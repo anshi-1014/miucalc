@@ -237,7 +237,7 @@ private fun Tools(b: Board, pal: Palette, onHistory: () -> Unit) {
         Mark(Icons.Undo, tr("撤销", "Undo"), s.canUndo && on, m, pal) { b.undo() }
         if (s.canRedo || again > .01f) Mark(Icons.Redo, tr("重做", "Redo"), s.canRedo && on, again, pal) { b.redo() }
     } }
-    if (a > .01f) { val on = group && !s.editing; Row(Modifier.offset { b.flow; if (top) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + (b.head - TOOL) / 2) * density).roundToInt()) else IntOffset((14 * density).roundToInt(), ((b.insTop + b.head) * density).roundToInt()) }.graphicsLayer { alpha = a }, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+    if (a > .01f) { val on = group && !s.editing; Row(Modifier.offset { b.flow; if (top) IntOffset(((b.insL + if (b.head < 55) 122 else 130) * density).roundToInt(), ((b.insTop + (b.head - TOOL) / 2 + if (b.head < 55) 3 else 0) * density).roundToInt()) else IntOffset((14 * density).roundToInt(), ((b.insTop + b.head) * density).roundToInt()) }.graphicsLayer { alpha = a }, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         val w = if (top) 43.dp else 47.dp; Bubble(listOf(Btn(rememberVectorPainter(Icons.Undo), tr("撤销", "Undo"), s.canUndo && on) { b.undo() }, Btn(rememberVectorPainter(Icons.Redo), tr("重做", "Redo"), s.canRedo && on) { b.redo() }), w)
         if (!top) Bubble(listOf(Btn(Icons.Recent(), tr("历史记录", "History"), on, false) { onHistory() }), TOOL.dp)
     } }
